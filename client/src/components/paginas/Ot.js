@@ -11,6 +11,9 @@ const Ot = () => {
     const [cargo, setCargo] = useState("");
     const [anios, setanios] = useState();
     const [Id, setId] = useState();
+    const [fechaInicio, setFechaInicio] = useState("");
+    const [fechaFin, setFechaFin] = useState("");
+
       
     const [editar, setEditar] = useState(false);
     const [busqueda, setBusqueda] = useState("");
@@ -161,6 +164,16 @@ const Ot = () => {
               setanios(event.target.value);
               }} 
               aria-label="Años" className="form-control" value={anios ?? ""}/>
+            <input type="date"
+              onChange={(event)=>{
+              setFechaInicio(event.target.value);
+              }} 
+              aria-label="Fecha inicio" className="form-control" value={fechaInicio ?? ""}/>  
+            <input type="date"
+              onChange={(event)=>{
+              setFechaFin(event.target.value);
+              }} 
+              aria-label="Fin" className="form-control" value={fechaFin ?? ""}/>  
           </div>
         </div>
         <div className="card-footer text-muted">
