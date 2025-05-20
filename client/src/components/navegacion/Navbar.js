@@ -1,10 +1,11 @@
 import React from 'react'
+import './Navbar.css'
 import { Link } from 'react-router-dom'
 
 const Navbar = () => {
   return (
     <div>
-        <nav className="navbar navbar-expand-md navbar-dark" style={{ backgroundColor: "#4479d9" }}>
+        <nav className="navbar navbar-expand-md " style={{ backgroundColor: "#4479d9" }}>
             <div className="container-fluid">
                 <Link to='/'>
                     <img src='Logo_smartek.png' width='200'></img>
@@ -13,17 +14,22 @@ const Navbar = () => {
                         <span className="navbar-toggler-icon"></span>
                     </button>
                 <div className="collapse navbar-collapse" id="navbarNav">
-                    <ul className="navbar-nav">
+                    <ul className="navbar-nav ms-auto">
                         <li className="nav-item">
-                            <Link className="nav-link" to='/'>Inicio</Link>
+                            <Link className="nav-link nav-link-custom" to='/'>Inicio</Link>
                         </li>
                         <li className="nav-item">
-                            <Link className="nav-link" to='/ot'>OTs</Link>
+                            <Link className="nav-link nav-link-custom" to='/ot'>OTs</Link>
                         </li>
                         <li className="nav-item">
-                            <Link className="nav-link" to='/equipos'>Home</Link>
+                            <Link className="nav-link nav-link-custom" to='/equipos'>Home</Link>
                         </li>
                     </ul>
+                    <div className="nav-item ms-auto">
+                        <button className="btn btn-outline-light ms-2">
+                            Logout
+                        </button>
+                    </div>
                 </div>
             </div>
         </nav>
