@@ -22,7 +22,7 @@ const Navbar = () => {
                             <Link className="nav-link nav-link-custom" to='/ot'>OTs</Link>
                         </li>
                         <li className="nav-item">
-                            <Link className="nav-link nav-link-custom" to='/equipos'>Home</Link>
+                            <Link className="nav-link nav-link-custom" to='/equipos'>Equipos</Link>
                         </li>
                     </ul>
                     <div className="nav-item ms-auto">
