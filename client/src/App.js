@@ -4,6 +4,7 @@ import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import Navbar from './components/navegacion/Navbar';
 import Principal from './components/paginas/Principal';
 import Ot from './components/paginas/Ot';
+import Equipo from './components/paginas/Equipo';
 
 function App() {
 
@@ -14,6 +15,7 @@ function App() {
         <Routes>
           <Route path='/' element={<Principal/>}/>
           <Route path='/ot' element={<Ot/>}/>
+          <Route path='/equipos' element={<Equipo/>}/>
         </Routes>
       </Router>
     </div>  
