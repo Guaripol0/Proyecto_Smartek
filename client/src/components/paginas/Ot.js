@@ -8,285 +8,290 @@ import PaginacionOT from "../ot/PaginacionOT";
 import AccionesFormularioOT from "../ot/AccionesFormularioOT";
 
 
-  
+
 const Ot = () => {
-    const registroVacio = { ot: '', nombre: '', cliente: '', fecha_inicio: '', fecha_fin: '', presupuesto: '' };
-    //control dinamico
-    const [registros, setRegistros] = useState([registroVacio]);
-    //control de paginas
-    const [paginaActual, setPaginaActual] = useState(1);
-    const [totalPaginas, setTotalPaginas] = useState(1);
-    const [limite] = useState(10);
-    //control funciones
-    const [registroEditando, setRegistroEditando] = useState(null); // null si no se está editando
-    const [masivo, setMasivo] = useState(false);
-    const [busqueda, setBusqueda] = useState("");
-    const [OTList, setOtList] = useState([]);
+  const registroVacio = { ot: '', nombre: '', cliente: '', fecha_inicio: '', fecha_fin: '', presupuesto: '' };
+  //control dinamico
+  const [registros, setRegistros] = useState([registroVacio]);
+  //control de paginas
+  const [paginaActual, setPaginaActual] = useState(1);
+  const [totalPaginas, setTotalPaginas] = useState(1);
+  const [limite] = useState(10);
+  //control funciones
+  const [registroEditando, setRegistroEditando] = useState(null); // null si no se está editando
+  const [masivo, setMasivo] = useState(false);
+  const [busqueda, setBusqueda] = useState("");
+  const [OTList, setOtList] = useState([]);
+  const [filtroEstado, setFiltroEstado] = useState("activas")
 
-    // Actualizar el estado de los registros al pegar múltiples filas
-    const actualizarCampo = (index, campo, valor) => {
-      setRegistros(prev => {
-        const nuevos = [...prev];
-        nuevos[index][campo] = valor;
-        return nuevos;
-      });
-    };
+  // Actualizar el estado de los registros al pegar múltiples filas
+  const actualizarCampo = (index, campo, valor) => {
+    setRegistros(prev => {
+      const nuevos = [...prev];
+      nuevos[index][campo] = valor;
+      return nuevos;
+    });
+  };
 
-    // Manejar el pegado de múltiples filas desde Excel
+  // Manejar el pegado de múltiples filas desde Excel
 
-    const handlePasteEnCampo = (e, startIndex = 0) => {
-      e.preventDefault();
-      const texto = e.clipboardData.getData("Text");
-      const filas = texto.trim().split("\n");
-    
-      const nuevos = filas.map((fila) => {
-        const cols = fila.split("\t");
-        return {
-          ot: cols[0]?.trim() || "",
-          nombre: cols[1]?.trim() || "",
-          cliente: cols[2]?.trim() || "",
-          fecha_inicio: cols[3]?.trim() || "",
-          fecha_fin: cols[4]?.trim() || "",
-          presupuesto: cols[5]?.trim() || ""
-        };
-      });
-      if (filas.length > 1) setMasivo(true);
-    
-      setRegistros(prev => {
-        const actualizados = [...prev];
-        while (actualizados.length < startIndex + nuevos.length) {
-          actualizados.push(registroVacio);
-        }
-        for (let i = 0; i < nuevos.length; i++) {
-          actualizados[startIndex + i] = nuevos[i];
-        }
-        return actualizados;
-      });
-    };
-    
-    const mostrarDatos = useCallback((page = paginaActual) => {
+  const handlePasteEnCampo = (e, startIndex = 0) => {
+    e.preventDefault();
+    const texto = e.clipboardData.getData("Text");
+    const filas = texto.trim().split("\n");
+
+    const nuevos = filas.map((fila) => {
+      const cols = fila.split("\t");
+      return {
+        ot: cols[0]?.trim() || "",
+        nombre: cols[1]?.trim() || "",
+        cliente: cols[2]?.trim() || "",
+        fecha_inicio: cols[3]?.trim() || "",
+        fecha_fin: cols[4]?.trim() || "",
+        presupuesto: cols[5]?.trim() || ""
+      };
+    });
+    if (filas.length > 1) setMasivo(true);
+
+    setRegistros(prev => {
+      const actualizados = [...prev];
+      while (actualizados.length < startIndex + nuevos.length) {
+        actualizados.push(registroVacio);
+      }
+      for (let i = 0; i < nuevos.length; i++) {
+        actualizados[startIndex + i] = nuevos[i];
+      }
+      return actualizados;
+    });
+  };
+
+
+  const buscarOT = useCallback(() => {
+    const estado = filtroEstado === "todas" ? "" : (filtroEstado === "activas" ? "true" : "false");
       axios
-        .get(`http://localhost:3001/ot/paged?page=${page}&limit=${limite}`)
+        .get(`http://localhost:3001/ot/search?q=${busqueda}&estado=${estado}&page=${paginaActual}&limit=${limite}`)
         .then((res) => {
           setOtList(res.data.data);
           setTotalPaginas(res.data.totalPages);
         });
-    }, [paginaActual, limite]);
+    
+  }, [busqueda, paginaActual, limite, filtroEstado]);
 
-    const buscarOT = useCallback(() => {
-      if (busqueda.trim() === "") {
-        mostrarDatos(paginaActual);
-      } else {
-        axios
-          .get(`http://localhost:3001/ot/search?q=${busqueda}&page=${paginaActual}&limit=${limite}`)
-          .then((res) => {
-            setOtList(res.data.data);
-            setTotalPaginas(res.data.totalPages);
+  const editarDatos = (val) => {
+    setMasivo(false);
+    setRegistroEditando(val.id_ot);
+    setRegistros([{ ...val, fecha_inicio: val.fecha_inicio?.split("T")[0], fecha_fin: val.fecha_fin?.split("T")[0] }]);
+  };
+
+  const eliminarDatos = (val) => {
+    if (!val.id_ot || isNaN(val.id_ot)) {
+      Swal.fire("ID inválido");
+      return;
+    }
+    Swal.fire({
+      icon: 'warning',
+      html: `¿Estás seguro de eliminar esta OT <b>${val.ot}</b>?`,
+      showCancelButton: true,
+      confirmButtonText: 'Sí',
+      cancelButtonText: 'No',
+    }).then((result) => {
+      if (result.isConfirmed) {
+        axios.delete(`http://localhost:3001/ot/delete/${val.id_ot}`)
+          .then(() => {
+            Swal.fire({
+              icon: 'success',
+              title: 'OT eliminado',
+              html: `La OT <b>${val.ot}</b> fue eliminada correctamente.`,
+              timer: 900,
+              timerProgressBar: true,
+              showConfirmButton: false
+            });
+            buscarOT();
+          })
+          .catch((error) => {
+            Swal.fire({
+              icon: 'error',
+              title: 'Oops...',
+              text: JSON.parse(JSON.stringify(error)).message === "Network Error" ? "Error de conexión, intente más tarde" : JSON.parse(JSON.stringify(error)).message,
+            });
           });
       }
-    }, [busqueda, paginaActual, limite, mostrarDatos]);
+    });
+  };
 
-    const editarDatos = (val) => {
-      setMasivo(false);
-      setRegistroEditando(val.id_ot);
-      setRegistros([{ ...val, fecha_inicio: val.fecha_inicio?.split("T")[0], fecha_fin: val.fecha_fin?.split("T")[0] }]);
-    };
 
-    const eliminarDatos = (val) => {
-      if (!val.id_ot || isNaN(val.id_ot)) {
-        Swal.fire("ID inválido");
-        return;
-      }
+
+  const limpiarCampos = () => {
+    setRegistroEditando(null);
+    setRegistros([registroVacio]);
+    setMasivo(false);
+  };
+
+  useEffect(() => {
+    buscarOT();
+  }, [paginaActual, busqueda, filtroEstado, buscarOT]);
+
+  const esFechaValida = (fecha) => {
+    const regex = /^\d{4}-\d{2}-\d{2}$/;
+    if (!regex.test(fecha)) return false;
+    const date = new Date(fecha);
+    return !isNaN(date.getTime());
+  };
+
+  // Validación de campos
+  const validarRegistro = (reg) => {
+    const { ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto } = reg;
+    if (!ot || !nombre || !cliente || !fecha_inicio || !fecha_fin || !presupuesto) return "Campos incompletos";
+    if (!esFechaValida(fecha_inicio) || !esFechaValida(fecha_fin)) return "Formato de fecha incorrecto";
+    if (new Date(fecha_inicio) > new Date(fecha_fin)) return "Fecha de inicio posterior a entrega";
+    return null;
+  };
+
+
+  const registrar = () => {
+    const errores = registros.map(validarRegistro).map((err, i) => err ? `Fila ${i + 1}: ${err}` : null).filter(Boolean);
+    if (errores.length > 0) {
+      Swal.fire({ icon: 'error', title: 'Errores de validación', html: errores.join("<br/>") });
+      return;
+    }
+
+    const url = registros.length === 1 ? "/create" : "/create-multiple";
+    const payload = registros.length === 1
+      ? { ...registros[0], estado_ot: true, coste_ot: 0 }
+      : registros.map(r => ({ ...r, estado_ot: true, coste_ot: 0 }));
+
+    axios.post(`http://localhost:3001/ot${url}`, payload)
+      .then(() => {
+        Swal.fire({ icon: 'success', title: 'Registro exitoso' });
+        buscarOT();
+        setRegistros([registroVacio]);
+        setMasivo(false);
+      })
+      .catch(() => {
+        Swal.fire({ icon: 'error', title: 'Error', text: 'Hubo un problema al registrar.' });
+      });
+  };
+
+  const actualizarDatos = () => {
+    const r = registros[0];
+    if (validarRegistro(r)) {
       Swal.fire({
         icon: 'warning',
-        html: `¿Estás seguro de eliminar esta OT <b>${val.ot}</b>?`,
-        showCancelButton: true,
-        confirmButtonText: 'Sí',
-        cancelButtonText: 'No',
-      }).then((result) => {
-        if (result.isConfirmed) {
-          axios.delete(`http://localhost:3001/ot/delete/${val.id_ot}`)
-            .then(() => {
-              Swal.fire({
-                icon: 'success',
-                title: 'OT eliminado',
-                html: `La OT <b>${val.ot}</b> fue eliminada correctamente.`,
-                timer: 900,
-                timerProgressBar: true,
-                showConfirmButton: false
-              });
-              mostrarDatos();
-            })
-            .catch((error) => {
-              Swal.fire({
-                icon: 'error',
-                title: 'Oops...',
-                text: JSON.parse(JSON.stringify(error)).message==="Network Error" ? "Error de conexión, intente más tarde" : JSON.parse(JSON.stringify(error)).message,
-            });
-            });
-        }
+        title: 'Campos inválidos',
+        text: validarRegistro(r)
       });
-    };
-
-
-
-    const limpiarCampos = () => {
-      setRegistroEditando(null);
-      setRegistros([registroVacio]);
-      setMasivo(false);
-    };
-
-    useEffect(() => {
+      return;
+    }
+    axios.put(`http://localhost:3001/ot/update/${registroEditando}`, {
+      ...r,
+      estado_ot: true,
+      coste_ot: 0
+    }).then(() => {
+      Swal.fire({
+        icon: 'success',
+        title: 'OT actualizada correctamente'
+      });
       buscarOT();
-    }, [paginaActual, busqueda, buscarOT]);  
-
-    const esFechaValida = (fecha) => {
-      const regex = /^\d{4}-\d{2}-\d{2}$/;
-      if (!regex.test(fecha)) return false;
-      const date = new Date(fecha);
-      return !isNaN(date.getTime());
-    };
-
-    // Validación de campos
-    const validarRegistro = (reg) => {
-      const { ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto } = reg;
-      if (!ot || !nombre || !cliente || !fecha_inicio || !fecha_fin || !presupuesto) return "Campos incompletos";
-      if (!esFechaValida(fecha_inicio) || !esFechaValida(fecha_fin)) return "Formato de fecha incorrecto";
-      if (new Date(fecha_inicio) > new Date(fecha_fin)) return "Fecha de inicio posterior a entrega";
-      return null;
-    };
-    
-    
-    const registrar = () => {
-      const errores = registros.map(validarRegistro).map((err, i) => err ? `Fila ${i + 1}: ${err}` : null).filter(Boolean);
-      if (errores.length > 0) {
-        Swal.fire({ icon: 'error', title: 'Errores de validación', html: errores.join("<br/>") });
-        return;
-      }
-    
-      const url = registros.length === 1 ? "/create" : "/create-multiple";
-      const payload = registros.length === 1
-        ? { ...registros[0], estado_ot: true, coste_ot: 0 }
-        : registros.map(r => ({ ...r, estado_ot: true, coste_ot: 0 }));
-    
-      axios.post(`http://localhost:3001/ot${url}`, payload)
-        .then(() => {
-          Swal.fire({ icon: 'success', title: 'Registro exitoso' });
-          mostrarDatos();
-          setRegistros([registroVacio]);
-          setMasivo(false);
-        })
-        .catch(() => {
-          Swal.fire({ icon: 'error', title: 'Error', text: 'Hubo un problema al registrar.' });
-        });
-    };
-        
-    const actualizarDatos = () => {
-      const r=registros[0];
-      if (validarRegistro(r)) {
-        Swal.fire({
-          icon: 'warning',
-          title: 'Campos inválidos',
-          text: validarRegistro(r)
-        });
-        return;
-      }
-      axios.put(`http://localhost:3001/ot/update/${registroEditando}`, {
-        ...r,
-        estado_ot: true,
-        coste_ot: 0
-      }).then(() => {
-        Swal.fire({
-          icon: 'success',
-          title: 'OT actualizada correctamente'
-        });
-        mostrarDatos();
-        limpiarCampos();
-      }).catch((error) => {
-        Swal.fire({
-          icon: 'error',
-          title: 'Oops...',
-          text: JSON.parse(JSON.stringify(error)).message === "Network Error"
-            ? "Error de conexión, intente más tarde"
-            : JSON.parse(JSON.stringify(error)).message,
-        });
+      limpiarCampos();
+    }).catch((error) => {
+      Swal.fire({
+        icon: 'error',
+        title: 'Oops...',
+        text: JSON.parse(JSON.stringify(error)).message === "Network Error"
+          ? "Error de conexión, intente más tarde"
+          : JSON.parse(JSON.stringify(error)).message,
       });
-    };
-  
-    return (
-      <div className="container">
-        <div className="card text-center">
-          <div className="card-header">
-            <h5 className="card-title">Gestión de OTs</h5>
-          </div>
-    
-          <div className="card-body">
-            <h5 className="card-title">Registro de OTs</h5>
-            <FormularioOT
-              registros={registros}
-              masivo={masivo}
-              actualizarCampo={actualizarCampo}
-              handlePasteEnCampo={handlePasteEnCampo}
-              setRegistros={setRegistros}
-              registroVacio={registroVacio}
-            />
-          </div>
-    
-          <div className="card-footer text-muted">
-            <AccionesFormularioOT
-              masivo={masivo}
-              registroEditando={registroEditando}
-              registrar={registrar}
-              actualizarDatos={actualizarDatos}
-              limpiarCampos={limpiarCampos}
-              registros={registros}
-              setMasivo={setMasivo}
-              setRegistros={setRegistros}
-              registroVacio={registroVacio}
-            />
-          </div>
-                  {/* Buscador */}
-          <div className="row my-3">
-            <div className="col-md-6 offset-md-3">
-              <div className="input-group">  
-                <input
-                  type="text"
-                  className="form-control"
-                  autoComplete="off"
-                  placeholder="Buscar por número OT, proyecto o cliente..."
-                  value={busqueda}
-                  onChange={(e) => setBusqueda(e.target.value)}
-                />
-                {busqueda && (
-                  <button
-                    className="btn btn-outline-secondary btn-sm"
-                    onClick={() => setBusqueda("")}
-                    title="Limpiar búsqueda"
-                  >
-                    <i className="bi bi-x-circle"></i>
-                  </button>
-                )}
-              </div>
+    });
+  };
+
+  return (
+    <div className="container">
+      <div className="card text-center">
+        <div className="card-header">
+          <h5 className="card-title">Gestión de OTs</h5>
+        </div>
+
+        <div className="card-body">
+          <h5 className="card-title">Registro de OTs</h5>
+          <FormularioOT
+            registros={registros}
+            masivo={masivo}
+            actualizarCampo={actualizarCampo}
+            handlePasteEnCampo={handlePasteEnCampo}
+            setRegistros={setRegistros}
+            registroVacio={registroVacio}
+            setMasivo={setMasivo}
+          />
+        </div>
+
+        <div className="card-footer text-muted">
+          <AccionesFormularioOT
+            masivo={masivo}
+            registroEditando={registroEditando}
+            registrar={registrar}
+            actualizarDatos={actualizarDatos}
+            limpiarCampos={limpiarCampos}
+            registros={registros}
+            setMasivo={setMasivo}
+            setRegistros={setRegistros}
+            registroVacio={registroVacio}
+          />
+        </div>
+        {/* Buscador */}
+        <div className="row my-3">
+          <div className="col-md-8 offset-md-2">
+            <div className="input-group">
+              <select
+                className="form-select"
+                style={{ maxWidth: "200px" }}
+                value={filtroEstado}
+                onChange={(e) => {
+                  setFiltroEstado(e.target.value);
+                  setPaginaActual(1);
+                }}
+              >
+                <option value="activas">Activas</option>
+                <option value="cerradas">Cerradas</option>
+                <option value="todas">Todas</option>
+              </select>
+              <input
+                type="text"
+                className="form-control"
+                autoComplete="off"
+                placeholder="Buscar por número OT, proyecto o cliente..."
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+              />
+              {busqueda && (
+                <button
+                  className="btn btn-outline-secondary btn-sm"
+                  onClick={() => setBusqueda("")}
+                  title="Limpiar búsqueda"
+                >
+                  <i className="bi bi-x-circle"></i>
+                </button>
+              )}
             </div>
           </div>
-    
-            {/* Tabla y Paginación */}
-            <TablaOT
-              OTList={OTList}
-              editarDatos={editarDatos}
-              eliminarDatos={eliminarDatos}
-            />
-        
-            <PaginacionOT
-              paginaActual={paginaActual}
-              totalPaginas={totalPaginas}
-              setPaginaActual={setPaginaActual}
-            />
         </div>
-      </div>      
-    );
-    
-  }
+
+        {/* Tabla y Paginación */}
+        <TablaOT
+          OTList={OTList}
+          editarDatos={editarDatos}
+          eliminarDatos={eliminarDatos}
+        />
+
+        <PaginacionOT
+          paginaActual={paginaActual}
+          totalPaginas={totalPaginas}
+          setPaginaActual={setPaginaActual}
+        />
+      </div>
+    </div>
+  );
+
+}
 
 
 export default Ot

@@ -9,6 +9,7 @@ router.post('/create-multiple', otController.createMultiple);
 // Leer con paginación o búsqueda
 router.get('/paged', otController.getPaged);
 router.get('/search', otController.search);
+router.get('/activas', otController.findActive)
 
 // Actualizar y eliminar
 router.put('/update/:id_ot', otController.update);

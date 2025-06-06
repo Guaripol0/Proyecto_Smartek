@@ -66,27 +66,33 @@ exports.getPaged = async (req, res) => {
 
 // Buscar OTs
 exports.search = async (req, res) => {
-  const { q = "", page = 1, limit = 10 } = req.query;
+  const { q = "",estado="", page = 1, limit = 10 } = req.query;
   const offset = (page - 1) * limit;
   const queryParam = `%${q.toLowerCase()}%`;
 
+  let whereClause = ` 
+  (LOWER(nombre) LIKE $1 OR LOWER(ot) LIKE $1 OR LOWER(cliente) LIKE $1)
+  `;
+
+  const params= [queryParam];
+
+  if (estado === "true" || estado === "false") {
+    whereClause += ` AND estado_ot = $${params.length + 1}`;
+    params.push(estado === "true");
+  }
+
   try {
-    const total = await pool.query(
-      `SELECT COUNT(*) FROM ot
-       WHERE LOWER(nombre) LIKE $1 OR LOWER(ot) LIKE $1 OR LOWER(cliente) LIKE $1`,
-      [queryParam]
-    );
-    const totalPages = Math.ceil(total.rows[0].count / limit);
+    // Total
+    const totalQuery = `SELECT COUNT(*) FROM ot WHERE ${whereClause}`;
+    const totalResult = await pool.query(totalQuery, params);
+    const totalPages = Math.ceil(totalResult.rows[0].count / limit);
 
-    const result = await pool.query(
-      `SELECT * FROM ot
-       WHERE LOWER(nombre) LIKE $1 OR LOWER(ot) LIKE $1 OR LOWER(cliente) LIKE $1
-       ORDER BY id_ot ASC
-       LIMIT $2 OFFSET $3`,
-      [queryParam, limit, offset]
-    );
+    // Datos
+    const dataQuery = `SELECT * FROM ot WHERE ${whereClause} ORDER BY id_ot ASC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+    const dataParams = [...params, limit, offset];
+    const dataResult = await pool.query(dataQuery, dataParams);
 
-    res.status(200).json({ data: result.rows, totalPages });
+    res.status(200).json({ data: dataResult.rows, totalPages });
   } catch (err) {
     console.error(err);
     res.status(500).send("Error al buscar OTs");
@@ -126,5 +132,17 @@ exports.remove = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).send("Error al eliminar OT");
+  }
+};
+
+exports.findActive = async (req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT id_ot, ot FROM ot WHERE estado_ot = true ORDER BY id_ot ASC'
+    );
+    res.status(200).json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error al obtener OTs activas");
   }
 };
