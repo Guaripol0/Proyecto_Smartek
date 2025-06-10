@@ -48,7 +48,7 @@ const Equipo = () => {
 		}
 	}, [otSeleccionada, paginaEquipos, limite]);
 
-	
+
 	useEffect(() => {
 		cargarEquipos();
 	}, [cargarEquipos]);
@@ -192,7 +192,7 @@ const Equipo = () => {
 			nombre_equipo: equipo.nombre_equipo
 		}]);
 	};
-	
+
 
 
 	return (
@@ -202,34 +202,39 @@ const Equipo = () => {
 					<h5 className='card-title'>Gestión de equipos</h5>
 				</div>
 				<div className="card-body">
-					<div className="position-relative mb-3">
-						<button
-							className="btn btn-secondary dropdown-toggle position-absolute start-0"
-							type="button"
-							id="dropdownMenuButton1"
-							data-bs-toggle="dropdown"
-							aria-expanded="false"
-						>
-							{otSeleccionada ? `OT seleccionada: ${otSeleccionada.ot}` : "Seleccione una OT"}
-						</button>
-						<ul
-							className="dropdown-menu"
-							aria-labelledby="dropdownMenuButton1"
-							style={{ maxHeight: '200px', overflowY: 'auto' }}
-						>
-							{otsDisponibles.map((ot) => (
-								<li key={ot.id_ot}>
-									<button
-										className="dropdown-item"
-										onClick={() => setOtSeleccionada(ot)}
-									>
-										OT {ot.ot}
-									</button>
-								</li>
-							))}
-						</ul>
+					<div className="text-start border-bottom pb-2 mb-3">
 						<h5 className="text-center">Registro de Equipos</h5>
 					</div>
+					<div className="mb-3 d-flex justify-content-start">
+						<div className="dropdown">
+							<button
+								className="btn btn-secondary dropdown-toggle"
+								type="button"
+								id="dropdownMenuButton1"
+								data-bs-toggle="dropdown"
+								aria-expanded="false"
+							>
+								{otSeleccionada ? `OT seleccionada: ${otSeleccionada.ot}` : "Seleccione una OT"}
+							</button>
+							<ul
+								className="dropdown-menu"
+								aria-labelledby="dropdownMenuButton1"
+								style={{ maxHeight: '200px', overflowY: 'auto' }}
+							>
+								{otsDisponibles.map((ot) => (
+									<li key={ot.id_ot}>
+										<button
+											className="dropdown-item"
+											onClick={() => setOtSeleccionada(ot)}
+										>
+											OT {ot.ot}
+										</button>
+									</li>
+								))}
+							</ul>
+						</div>
+					</div>
+
 					<FormularioEquipo
 						registros={registros}
 						masivo={masivo}
@@ -255,9 +260,9 @@ const Equipo = () => {
 				</div>
 				{otSeleccionada ? (
 					<>
-						<TablaEquipo 
-							equipoList={equiposPaginados} 
-							editarDatos={editarDatos} 
+						<TablaEquipo
+							equipoList={equiposPaginados}
+							editarDatos={editarDatos}
 							eliminarDatos={eliminarDatos}
 						/>
 						<PaginacionEquipo

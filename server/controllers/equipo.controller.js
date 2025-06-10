@@ -55,7 +55,7 @@ exports.createMultiple = async (req, res) => {
 }
 
 exports.findByOtId = async (req, res) => {
-	const id_ot = req.params;
+	const { id_ot } = req.params;
 	try {
 		const result = await pool.query(
 			"SELECT * FROM equipo WHERE id_ot = $1 ORDER BY id_equipo ASC",
