@@ -1,73 +1,69 @@
-import React, {useState} from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Swal from "sweetalert2";
 import axios from "axios";
-import FormularioEquipo from "../equipo/FormularioEquipo";
+import { useNavigate } from "react-router-dom";
+import TablaEquipoModal from "../ot/TablaEquipoModal";
+import PaginacionEquipo from "../equipo/PaginacionEquipo";
 
 function InformacionOtModal({ ot }) {
   const restante = ot.presupuesto - ot.coste_ot;
-  const registroVacioEquipo = { nro_equipo: "", nombre_equipo: "" };
-  const [registrosEquipo, setRegistrosEquipo] = useState([registroVacioEquipo]);
+  const [equipos, setEquipos] = useState([]);
+  const [paginaEquipos, setPaginaEquipos] = useState(1);
+  const [totalPaginasEquipos, setTotalPaginasEquipos] = useState(1);
+  const limiteEquipos = 10;
+  const modalRef = useRef(null);
+  const navigate = useNavigate();
 
-  const actualizarCampoEquipo = (index, campo, valor) => {
-    setRegistrosEquipo((prev) => {
-      const actualizados = [...prev];
-      actualizados[index][campo] = valor;
-      return actualizados;
-    });
-  };
 
-  const handlePasteEnCampoEquipo = (e, startIndex = 0) => {
-    e.preventDefault();
-    const texto = e.clipboardData.getData("Text");
-    const filas = texto.trim().split("\n");
-
-    const nuevos = filas.map((fila) => {
-      const cols = fila.split("\t");
-      return {
-        nro_equipo: cols[0]?.trim() || "",
-        nombre_equipo: cols[1]?.trim() || "",
-      };
-    });
-
-    setRegistrosEquipo((prev) => {
-      const actualizados = [...prev];
-      while (actualizados.length < startIndex + nuevos.length) {
-        actualizados.push(registroVacioEquipo);
-      }
-      for (let i = 0; i < nuevos.length; i++) {
-        actualizados[startIndex + i] = nuevos[i];
-      }
-      return actualizados;
-    });
-  };
-
-  const guardarEquipos = () => {
-    const payload = registrosEquipo.map((r) => ({ ...r, id_ot: ot.id_ot }));
-    axios.post("http://localhost:3001/equipo/create-multiple", payload)
-      .then(() => {
-        Swal.fire("Equipos registrados exitosamente", "", "success").then(() => {
-          window.location.reload();
-        });
+  const cargarEquipos = useCallback(() => {
+    axios
+      .get(`http://localhost:3001/equipo/ot/paged/${ot.id_ot}?page=${paginaEquipos}&limit=${limiteEquipos}`)
+      .then((res) => {
+        setEquipos(res.data.data);
+        setTotalPaginasEquipos(res.data.totalPages);
       })
       .catch(() => {
-        Swal.fire("Error al registrar equipos", "Intenta nuevamente", "error");
+        setEquipos([]);
+        setTotalPaginasEquipos(1);
       });
-  };
+  }, [ot.id_ot, paginaEquipos, limiteEquipos]);
 
-  const confirmarCierreOT = (ot) => {
+  useEffect(() => {
+    if (ot?.id_ot) {
+      cargarEquipos();
+    }
+  }, [ot, cargarEquipos]);
+
+  useEffect(() => {
+    const modalNode = modalRef.current;
+    const handler = () => setPaginaEquipos(1);
+
+    if (modalNode) {
+      modalNode.addEventListener("hidden.bs.modal", handler);
+    }
+
+    return () => {
+      if (modalNode) {
+        modalNode.removeEventListener("hidden.bs.modal", handler);
+      }
+    };
+  }, []);
+
+  const confirmarCierreOT = () => {
     Swal.fire({
       icon: "warning",
-      title: `¿<Estás seguro que quieres cerrar la OT <b>${ot.ot}</b>?`,
-      text: 'Cuando una OT se cierra, no se puede volver a abrir',
+      title: `¿Estás seguro que quieres cerrar la OT <b>${ot.ot}</b>?`,
+      html: 'Cuando una OT se cierra, no se puede volver a abrir',
       showCancelButton: true,
-      confirmButtonText: "Si, cerrar OT",
+      confirmButtonText: "Sí, cerrar OT",
       cancelButtonText: "No",
     }).then((result) => {
       if (result.isConfirmed) {
-        axios.put(`http://localhost:3001/ot/update/${ot.id_ot}`, {
-          ...ot,
-          estado_ot: false
-        })
+        axios
+          .put(`http://localhost:3001/ot/update/${ot.id_ot}`, {
+            ...ot,
+            estado_ot: false,
+          })
           .then(() => {
             Swal.fire("OT cerrada correctamente", "", "success").then(() => {
               window.location.reload();
@@ -82,7 +78,6 @@ function InformacionOtModal({ ot }) {
 
   return (
     <>
-      {/* Botón que abre el modal */}
       <button
         type="button"
         className="btn btn-secondary"
@@ -92,7 +87,6 @@ function InformacionOtModal({ ot }) {
         <i className="bi bi-search"></i>
       </button>
 
-      {/* Modal Bootstrap */}
       <div
         className="modal fade"
         id={`modalOT-${ot.id_ot}`}
@@ -101,6 +95,7 @@ function InformacionOtModal({ ot }) {
         tabIndex="-1"
         aria-labelledby={`modalOTLabel-${ot.id_ot}`}
         aria-hidden="true"
+        ref={modalRef}
       >
         <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
           <div className="modal-content">
@@ -127,44 +122,49 @@ function InformacionOtModal({ ot }) {
                   <strong>Restante: $</strong> {restante}
                 </li>
               </ul>
-              {ot.estado_ot && (
-                <FormularioEquipo
-                  registros={registrosEquipo}
-                  masivo={true}
-                  actualizarCampo={actualizarCampoEquipo}
-                  handlePasteEnCampo={handlePasteEnCampoEquipo}
-                  setRegistros={setRegistrosEquipo}
-                  registroVacio={registroVacioEquipo}
-                />
+              <div className="d-flex justify-content-between align-items-center mt-3">
+                <h6 className="mb-0">Equipos registrados</h6>
+                {ot.estado_ot && (
+                  <button
+                    className="btn btn-sm btn-outline-primary"
+                    data-bs-dismiss="modal"
+                    onClick={() => navigate("/equipos", { state: { otSeleccionada: ot } })}
+                  >
+                    Agregar equipos
+                  </button>
+                )}
+              </div>
+              {equipos.length > 0 ? (
+                <>
+                  <TablaEquipoModal equipoList={equipos} simple />
+                  <PaginacionEquipo
+                    paginaActual={paginaEquipos}
+                    totalPaginas={totalPaginasEquipos}
+                    setPaginaActual={setPaginaEquipos}
+                  />
+                </>
+              ) : (
+                <p className="text-muted text-center">No hay equipos registrados para esta OT.</p>
               )}
             </div>
-            {ot.estado_ot ? (
-              <>
-                <div className="modal-footer d-flex justify-content-between">
-                  <button
-                    type="button"
-                    className="btn btn-outline-danger"
-                    onClick={() => confirmarCierreOT(ot)}
-                  >
-                    Cerrar OT
-                  </button>
-                  <div>
-                    <button type="button" className="btn btn-outline-secondary" data-bs-dismiss="modal">
-                      Salir
-                    </button>
-                    <button type="button" className="btn btn-outline-primary ms-2">
-                      Guardar
-                    </button>
-                  </div>
-                </div>
-              </>)
-              : (
-                <div className="modal-footer">
-                  <button type="button" className="btn btn-outline-secondary" data-bs-dismiss="modal">
-                    Salir
-                  </button>
-                </div>
+
+            <div className="modal-footer d-flex justify-content-between">
+              {ot.estado_ot ? (
+                <button
+                  type="button"
+                  className="btn btn-outline-danger"
+                  onClick={confirmarCierreOT}
+                >
+                  Cerrar OT
+                </button> 
+              ) : (
+                <div />  // espacio reservado para mantener alineación
               )}
+              <button type="button" className="btn btn-outline-secondary" data-bs-dismiss="modal">
+                Salir
+              </button>
+            </div>
+
           </div>
         </div>
       </div>

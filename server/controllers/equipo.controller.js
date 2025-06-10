@@ -1,9 +1,19 @@
 const pool = require("../db");
 
+// Validar si la OT está cerrada antes de permitir insertar
+async function verificarOtActiva(client, id_ot) {
+  const { rows } = await client.query("SELECT estado_ot FROM ot WHERE id_ot = $1", [id_ot]);
+  if (!rows[0]?.estado_ot) {
+    throw new Error("La OT está cerrada. No se pueden registrar equipos.");
+  }
+}
+
 // Crear un solo equipo
 exports.create = async (req, res) => {
 	const { nro_equipo, nombre_equipo, id_ot } = req.body;
 	try {
+		await verificarOtActiva(client, id_ot);
+
 		await pool.query(
 			"INSERT INTO equipo (nro_equipo, nombre_equipo, costo, id_ot) VALUES ($1, $2, 0, $3)",
 			[nro_equipo, nombre_equipo, id_ot]
@@ -22,6 +32,8 @@ exports.createMultiple = async (req, res) => {
 	const registros = req.body;
 	const client = await pool.connect();
 	try {
+    await verificarOtActiva(client, id_ot);
+
 		await client.query("BEGIN");
 
 		for (const reg of registros){
@@ -56,16 +68,6 @@ exports.findByOtId = async (req, res) => {
 	}
 }
 
-exports.findAll = async (req, res) => {
-	try {
-		const result = await pool.query("SELECT * FROM equipo ORDER BY id_equipo ASC");
-		res.status(200).json(result.rows);
-	} catch (err) {
-		console.error(err);
-		res.status(500).send("Error al obtener equipos");
-	}
-};
-
 exports.update = async (req, res) => {
 	const { id_equipo } = req.params;
 	const { nro_equipo, nombre_equipo, costo, id_ot } = req.body;
@@ -92,5 +94,26 @@ exports.remove = async (req, res) => {
 	} catch (err) {
 		console.error(err);
 		res.status(500).send("Error al eliminar el equipo");
+	}
+}
+
+exports.findByOtIdPaged = async (req, res) => {
+	const {id_ot} = req.params;
+	const { page = 1, limit = 10 } = req.query;
+	const offset = (page - 1) * limit;
+
+	try{
+		const total = await pool.query("SELECT COUNT(*) FROM equipo WHERE id_ot = $1", [id_ot]);
+		const totalPages = Math.ceil(total.rows[0].count / limit);
+
+		const result = await pool.query(
+			"SELECT * FROM equipo WHERE id_ot = $1 ORDER BY id_equipo ASC LIMIT $2 OFFSET $3",
+			[id_ot, limit, offset]
+		);
+
+		res.status(200).json({ data: result.rows, totalPages});
+	} catch(err){
+		console.error(err);
+		res.status(500).send("Error al obtener equipos por OT con paginación");
 	}
 }

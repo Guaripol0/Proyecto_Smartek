@@ -16,7 +16,7 @@ const Ot = () => {
   //control de paginas
   const [paginaActual, setPaginaActual] = useState(1);
   const [totalPaginas, setTotalPaginas] = useState(1);
-  const [limite] = useState(10);
+  const [limite] = useState(5);
   //control funciones
   const [registroEditando, setRegistroEditando] = useState(null); // null si no se está editando
   const [masivo, setMasivo] = useState(false);

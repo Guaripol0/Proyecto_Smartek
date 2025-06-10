@@ -32,9 +32,8 @@ const FormularioEquipo = ({
 		}
 	}, [masivo, registros.length]);
 
-	const handleArrowNavigation = (e, index, campo) => {
+  const handleArrowNavigation = (e, index, campo) => {
     const campoIndex = campos.indexOf(campo);
-  
     let targetIndex = index;
     let targetCampoIndex = campoIndex;
   
@@ -53,7 +52,20 @@ const FormularioEquipo = ({
         break;
       default:
         return;
-    }};
+    }
+  
+    const ref = inputRefs.current.find(
+      (r) =>
+        parseInt(r.dataset.index) === targetIndex &&
+        r.dataset.campo === campos[targetCampoIndex]
+    );
+  
+    if (ref) {
+      e.preventDefault();
+      ref.focus();
+    }
+  };
+  
 
 		const handleKeyDown = (e) => {
 			if (e.key === "Enter") {
@@ -81,18 +93,18 @@ const FormularioEquipo = ({
                   value={registro[campo]}
                   onChange={(e) => actualizarCampo(index, campo, e.target.value)}
                   onPaste={campo === "nro_equipo" ? (e) => handlePasteEnCampo(e, index) : undefined}
-                  ref={(el) => {
-										if (el) {
-											el.dataset.index = index;
-											el.dataset.campo = campo;
-										}
-										inputRefs.current = inputRefs.current.filter((r) => r !== null); // limpia anteriores
-										inputRefs.current.push(el);
-									}}
 									onKeyDown={(e) => {
 										lastFocused.current = { index, campo };
                     handleArrowNavigation(e, index, campo);
                     handleKeyDown(e, index, campo);
+                  }}
+                  ref={(el) => {
+                    if (el) {
+                      el.dataset.index = index;
+                      el.dataset.campo = campo;
+                    }
+                    inputRefs.current = inputRefs.current.filter((r) => r !== null); // limpia anteriores
+                    inputRefs.current.push(el);
                   }}
                 />
               ))}

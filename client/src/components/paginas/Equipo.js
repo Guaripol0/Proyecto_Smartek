@@ -4,28 +4,54 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import Swal from 'sweetalert2';
 import FormularioEquipo from '../equipo/FormularioEquipo';
 import AccionesFormularioEquipo from '../equipo/AccionesFormularioEquipo';
+import TablaEquipo from '../equipo/TablaEquipo';
+import PaginacionEquipo from '../equipo/PaginacionEquipo';
+import { useLocation } from "react-router-dom";
 
 const Equipo = () => {
 	const registroVacio = { nro_equipo: '', nombre_equipo: '' }
 	//control dinamico
 	const [registros, setRegistros] = useState([registroVacio]);
 	//control de paginas
-	const [paginaActual] = useState(1);
-	const [totalPaginas] = useState(1);
+	const [equiposPaginados, setEquiposPaginados] = useState([]);
+	const [paginaEquipos, setPaginaEquipos] = useState(1);
+	const [totalPaginasEquipos, setTotalPaginasEquipos] = useState(1);
 	const [limite] = useState(10);
 	//control funciones
 	const [registroEditando, setRegistroEditando] = useState(null);
 	const [masivo, setMasivo] = useState(false);
-	const [busqueda, setBusqueda] = useState("");
-	const [equipoList, setEquipoList] = useState([]);
 	const [otsDisponibles, setOtsDisponibles] = useState([]);
 	const [otSeleccionada, setOtSeleccionada] = useState(null);
+	const location = useLocation();
+
 
 	useEffect(() => {
 		axios.get("http://localhost:3001/ot/activas")
 			.then(res => setOtsDisponibles(res.data))
 			.catch(err => console.error("Error al cargar OTs", err));
 	}, []);
+
+	useEffect(() => {
+		if (location.state?.otSeleccionada) {
+			setOtSeleccionada(location.state.otSeleccionada);
+		}
+	}, [location.state]);
+
+	const cargarEquipos = useCallback(() => {
+		if (otSeleccionada) {
+			axios.get(`http://localhost:3001/equipo/ot/paged/${otSeleccionada.id_ot}?page=${paginaEquipos}&limit=${limite}`)
+				.then(res => {
+					setEquiposPaginados(res.data.data);
+					setTotalPaginasEquipos(res.data.totalPages);
+				})
+				.catch(err => console.error("Error al obtener equipos paginados", err));
+		}
+	}, [otSeleccionada, paginaEquipos, limite]);
+
+	
+	useEffect(() => {
+		cargarEquipos();
+	}, [cargarEquipos]);
 
 	const actualizarCampo = (index, campo, valor) => {
 		setRegistros(prev => {
@@ -73,8 +99,8 @@ const Equipo = () => {
 			Swal.fire({ icon: 'error', title: 'Error de validacion', html: errores.join("br/>") });
 			return;
 		}
-		if(!otSeleccionada){
-			Swal.fire({ icon: 'warning', title: 'Debe seleccionar una OT'});
+		if (!otSeleccionada) {
+			Swal.fire({ icon: 'warning', title: 'Debe seleccionar una OT' });
 			return;
 		}
 		const url = registros.length === 1 ? "/create" : "/create-multi	ple";
@@ -84,7 +110,6 @@ const Equipo = () => {
 		axios.post(`http://localhost:3001/equipo${url}`, payload)
 			.then(() => {
 				Swal.fire({ icon: 'success', title: 'Registro exitoso' });
-				mostrarDatos();
 				setRegistros([registroVacio]);
 				setMasivo(false);
 			})
@@ -93,7 +118,7 @@ const Equipo = () => {
 			});
 	}
 
-	const mostrarDatos = () => { };
+
 
 	const limpiarCampos = () => {
 		setRegistroEditando(null);
@@ -111,17 +136,17 @@ const Equipo = () => {
 			});
 			return;
 		}
-		axios.put(`hhtp://localhost:3001/equipo/update/${registroEditando}`, {
+		axios.put(`http://localhost:3001/equipo/update/${registroEditando}`, {
 			...r,
 			costo: 0,
-			id_ot: 46
+			id_ot: otSeleccionada?.id_ot
 		}).then(() => {
 			Swal.fire({
 				icon: 'success',
 				title: 'Equipo actualizado correcctamente'
 			});
-			mostrarDatos();
 			limpiarCampos();
+			cargarEquipos();
 		}).catch((error) => {
 			Swal.fire({
 				icon: 'error',
@@ -133,6 +158,41 @@ const Equipo = () => {
 		});
 	};
 
+	const eliminarDatos = (equipo) => {
+		Swal.fire({
+			icon: 'warning',
+			title: `¿Eliminar equipo ${equipo.nro_equipo}?`,
+			showCancelButton: true,
+			confirmButtonText: 'Sí',
+			cancelButtonText: 'No'
+		}).then((result) => {
+			if (result.isConfirmed) {
+				axios.delete(`http://localhost:3001/equipo/delete/${equipo.id_equipo}`)
+					.then(() => {
+						Swal.fire({ icon: 'success', title: 'Equipo eliminado correctamente' });
+						// Refrescar la tabla después de eliminar
+						axios.get(`http://localhost:3001/equipo/ot/paged/${otSeleccionada.id_ot}?page=${paginaEquipos}&limit=${limite}`)
+							.then(res => {
+								setEquiposPaginados(res.data.data);
+								setTotalPaginasEquipos(res.data.totalPages);
+							});
+					})
+					.catch(() => {
+						Swal.fire({ icon: 'error', title: 'Error al eliminar equipo' });
+					});
+			}
+		});
+	};
+
+	const editarDatos = (equipo) => {
+		setMasivo(false);
+		setRegistroEditando(equipo.id_equipo);
+		setRegistros([{
+			nro_equipo: equipo.nro_equipo,
+			nombre_equipo: equipo.nombre_equipo
+		}]);
+	};
+	
 
 
 	return (
@@ -143,31 +203,31 @@ const Equipo = () => {
 				</div>
 				<div className="card-body">
 					<div className="position-relative mb-3">
-							<button
-								className="btn btn-secondary dropdown-toggle position-absolute start-0"
-								type="button"
-								id="dropdownMenuButton1"
-								data-bs-toggle="dropdown"
-								aria-expanded="false"
-							>
-								{otSeleccionada ? `OT seleccionada: ${otSeleccionada.ot}` : "Seleccione una OT"}
-							</button>
-							<ul 
-							className="dropdown-menu" 
-							aria-labelledby="dropdownMenuButton1" 
+						<button
+							className="btn btn-secondary dropdown-toggle position-absolute start-0"
+							type="button"
+							id="dropdownMenuButton1"
+							data-bs-toggle="dropdown"
+							aria-expanded="false"
+						>
+							{otSeleccionada ? `OT seleccionada: ${otSeleccionada.ot}` : "Seleccione una OT"}
+						</button>
+						<ul
+							className="dropdown-menu"
+							aria-labelledby="dropdownMenuButton1"
 							style={{ maxHeight: '200px', overflowY: 'auto' }}
-							>
-								{otsDisponibles.map((ot) => (
-									<li key={ot.id_ot}>
-										<button
-											className="dropdown-item"
-											onClick={() => setOtSeleccionada(ot)}
-										>
-											OT {ot.ot}
-										</button>
-									</li>
-								))}
-							</ul>
+						>
+							{otsDisponibles.map((ot) => (
+								<li key={ot.id_ot}>
+									<button
+										className="dropdown-item"
+										onClick={() => setOtSeleccionada(ot)}
+									>
+										OT {ot.ot}
+									</button>
+								</li>
+							))}
+						</ul>
 						<h5 className="text-center">Registro de Equipos</h5>
 					</div>
 					<FormularioEquipo
@@ -193,6 +253,24 @@ const Equipo = () => {
 						registroVacio={registroVacio}
 					/>
 				</div>
+				{otSeleccionada ? (
+					<>
+						<TablaEquipo 
+							equipoList={equiposPaginados} 
+							editarDatos={editarDatos} 
+							eliminarDatos={eliminarDatos}
+						/>
+						<PaginacionEquipo
+							paginaActual={paginaEquipos}
+							totalPaginas={totalPaginasEquipos}
+							setPaginaActual={setPaginaEquipos}
+						/>
+					</>
+				) : (
+					<div className="text-center my-3">
+						<span className="text-muted">Seleccione una OT para ver sus equipos</span>
+					</div>
+				)}
 			</div>
 		</div>
 	)

@@ -5,6 +5,7 @@ import Navbar from './components/navegacion/Navbar';
 import Principal from './components/paginas/Principal';
 import Ot from './components/paginas/Ot';
 import Equipo from './components/paginas/Equipo';
+import ListadoMaterial from './components/paginas/ListadoMaterial';
 
 function App() {
 
@@ -16,6 +17,9 @@ function App() {
           <Route path='/' element={<Principal/>}/>
           <Route path='/ot' element={<Ot/>}/>
           <Route path='/equipos' element={<Equipo/>}/>
+          <Route path='/equipos/:id_ot' element={<Equipo/>}/>
+          <Route path='/listado' element={<ListadoMaterial/>}/>
+          <Route path="/listado/:id_ot/:id_equipo" element={<ListadoMaterial/>} />
         </Routes>
       </Router>
     </div>  

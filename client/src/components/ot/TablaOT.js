@@ -1,7 +1,7 @@
 import React from "react";
 import InformacionOtModal from "./InformacionOtModal";
 
-const TablaOT = ({ OTList, editarDatos, eliminarDatos, abrirModalEquipo }) => {
+const TablaOT = ({ OTList, editarDatos, eliminarDatos}) => {
   return (
     <table className="table table-bordered table-sm">
       <thead>
@@ -18,7 +18,7 @@ const TablaOT = ({ OTList, editarDatos, eliminarDatos, abrirModalEquipo }) => {
       <tbody>
         {OTList.length === 0 ? (
           <tr>
-            <td colSpan="7" className="text-center">No hay datos registrados</td>
+            <td colSpan="3" className="text-center">No hay datos registrados</td>
           </tr>
         ) : (
           OTList.map((val) => (
