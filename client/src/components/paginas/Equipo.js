@@ -108,8 +108,13 @@ const Equipo = () => {
 			? { ...registros[0], costo: 0, id_ot: otSeleccionada?.id_ot }
 			: registros.map(r => ({ ...r, costo: 0, id_ot: otSeleccionada?.id_ot }));
 		axios.post(`http://localhost:3001/equipo${url}`, payload)
-			.then(() => {
-				Swal.fire({ icon: 'success', title: 'Registro exitoso' });
+			.then(res => {
+        const {insertados, duplicados} = res.data;
+        let mensaje = `Equipos insertados: ${insertados.length}`;
+        if (duplicados.length > 0) {
+          mensaje += `<br/>Duplicados: ${duplicados.join(', ')}`;
+        }
+        Swal.fire({ icon: 'info', title: 'Resultado del registro', html: mensaje });
 				setRegistros([registroVacio]);
 				setMasivo(false);
 			})
@@ -177,9 +182,13 @@ const Equipo = () => {
 								setTotalPaginasEquipos(res.data.totalPages);
 							});
 					})
-					.catch(() => {
-						Swal.fire({ icon: 'error', title: 'Error al eliminar equipo' });
-					});
+					.catch((error) => {
+						if (error.response?.status === 400) {
+							Swal.fire('No permitido', error.response.data, 'warning');
+						} else {
+							Swal.fire('Error', 'Ocurrió un problema al eliminar el equipo.', 'error');
+						}
+				});
 			}
 		});
 	};

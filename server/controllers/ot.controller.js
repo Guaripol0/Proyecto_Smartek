@@ -11,28 +11,46 @@ exports.createOne = async (req, res) => {
     );
     res.status(200).send("OT registrada exitosamente");
   } catch (err) {
-    console.error(err);
-    res.status(500).send("Error al registrar la OT");
-  }
+		if (err.code === "23505") {
+			// Clave duplicada
+			res.status(409).send("Ya existe una OT con ese número");
+		} else {
+			// Otro error
+			res.status(500).send("Error al crear la OT");
+		}
+	}
 };
 
 // Crear múltiples registros en una transacción
 exports.createMultiple = async (req, res) => {
   const registros = req.body;
   const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
+  const insertados = [];
+  const duplicados = [];
 
+  try {
     for (const reg of registros) {
-      await client.query(
-        `INSERT INTO ot (ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto, estado_ot, coste_ot)
-         VALUES ($1, $2, $3, $4, $5, $6, true, 0)`,
-        [reg.ot, reg.nombre, reg.cliente, reg.fecha_inicio, reg.fecha_fin, reg.presupuesto]
-      );
+      try {
+        await client.query("BEGIN");
+        await client.query(
+          `INSERT INTO ot (ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto, estado_ot, coste_ot)
+           VALUES ($1, $2, $3, $4, $5, $6, true, 0)`,
+          [reg.ot, reg.nombre, reg.cliente, reg.fecha_inicio, reg.fecha_fin, reg.presupuesto]
+        );
+        await client.query("COMMIT");
+        insertados.push(reg.ot);
+      } catch (err) {
+        await client.query("ROLLBACK");
+        if (err.code === '23505') {
+          duplicados.push(reg.ot);
+        } else {
+          console.error("Otro error al insertar:", err);
+        }
+      }
     }
 
     await client.query("COMMIT");
-    res.status(200).send("OTs insertadas correctamente");
+    res.status(200).json({ mensaje: "Proceso completado", insertados, duplicados });
   } catch (err) {
     await client.query("ROLLBACK");
     console.error(err);
@@ -121,11 +139,16 @@ exports.update = async (req, res) => {
   }
 };
 
-// Eliminar
+// Nueva versión para eliminar OT solo si no tiene equipos
 exports.remove = async (req, res) => {
   const { id_ot } = req.params;
 
   try {
+    const equipos = await pool.query('SELECT 1 FROM equipo WHERE id_ot = $1 LIMIT 1', [id_ot]);
+    if (equipos.rowCount > 0) {
+      return res.status(400).send("No se puede eliminar la OT porque tiene equipos asociados");
+    }
+
     const result = await pool.query('DELETE FROM ot WHERE id_ot = $1', [id_ot]);
     if (result.rowCount === 0) return res.status(404).send("OT no encontrada");
     res.status(200).send("OT eliminada");
@@ -134,6 +157,7 @@ exports.remove = async (req, res) => {
     res.status(500).send("Error al eliminar OT");
   }
 };
+
 
 exports.findActive = async (req, res) => {
   try {

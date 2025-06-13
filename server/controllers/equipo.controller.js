@@ -20,39 +20,54 @@ exports.create = async (req, res) => {
 		);
 		res.status(200).send("Equipo registrado exitosamente");
 	} catch (err) {
-		console.error(err);
-		res.status(500).send("Error al registrar el equipo");
+		if (err.code === "23505") {
+			// Clave duplicada
+			res.status(409).send("Ya existe un equipo con ese número");
+		} else {
+			// Otro error
+			res.status(500).send("Error al crear el equipo");
+		}
 	}
 };
 
 
 //crear varios
-
 exports.createMultiple = async (req, res) => {
-	const registros = req.body;
-	const client = await pool.connect();
-	try {
-    await verificarOtActiva(client, id_ot);
+  const registros = req.body;
+  const client = await pool.connect();
+  const insertados = [];
+  const duplicados = [];
 
-		await client.query("BEGIN");
+  try {
+    await client.query("BEGIN");
 
-		for (const reg of registros){
-			await client.query(
-				`INSERT INTO equipo (nro_equipo, nombre_equipo, costo, id_ot) VALUES ($1, $2, 0, $3)`,
-				[reg.nro_equipo, reg.nombre_equipo, reg.id_ot]
-			);
-		}
+    for (const reg of registros) {
+      try {
+        await client.query(
+          `INSERT INTO equipo (nro_equipo, nombre_equipo, costo, id_ot)
+           VALUES ($1, $2, 0, $3)`,
+          [reg.nro_equipo, reg.nombre_equipo, reg.id_ot]
+        );
+        insertados.push(reg.nro_equipo);
+      } catch (err) {
+        if (err.code === '23505') {
+          duplicados.push(reg.nro_equipo);
+        } else {
+          throw err;
+        }
+      }
+    }
 
-		await client.query("COMMIT");
-		res.status(200).send("Equipos insertados correctamente");
-	} catch(err){
-		await client.query("ROLLBACK");
-		console.error(err);
-		res.status(500).send("Error al insertar múltiples equipos");
-	}finally {
-		client.release();
-	}
-}
+    await client.query("COMMIT");
+    res.status(200).json({ mensaje: "Proceso completado", insertados, duplicados });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    console.error(err);
+    res.status(500).send("Error al insertar múltiples equipos");
+  } finally {
+    client.release();
+  }
+};
 
 exports.findByOtId = async (req, res) => {
 	const { id_ot } = req.params;
@@ -84,18 +99,25 @@ exports.update = async (req, res) => {
 	}
 }
 
+// Nueva versión para eliminar equipo solo si no tiene listados
 exports.remove = async (req, res) => {
-	const { id_equipo } = req.params;
+  const { id_equipo } = req.params;
 
-	try {
-		const result = await pool.query("DELETE FROM equipo WHERE id_equipo = $1", [id_equipo]);
-		if (result.rowCount === 0) return res.status(404).send("Equipo no encontrado");
-		res.status(200).send("Equipo eliminado exitosamente");
-	} catch (err) {
-		console.error(err);
-		res.status(500).send("Error al eliminar el equipo");
-	}
-}
+  try {
+    const listados = await pool.query('SELECT 1 FROM listado WHERE id_equipo = $1 LIMIT 1', [id_equipo]);
+    if (listados.rowCount > 0) {
+      return res.status(400).send("No se puede eliminar el equipo porque tiene listados asociados");
+    }
+
+    const result = await pool.query('DELETE FROM equipo WHERE id_equipo = $1', [id_equipo]);
+    if (result.rowCount === 0) return res.status(404).send("Equipo no encontrado");
+    res.status(200).send("Equipo eliminado exitosamente");
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error al eliminar el equipo");
+  }
+};
+
 
 exports.findByOtIdPaged = async (req, res) => {
 	const {id_ot} = req.params;

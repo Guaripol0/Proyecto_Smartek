@@ -1,8 +1,18 @@
 import React from "react";
+import FormularioListadoComponentes from '../listado/FormularioListadoComponentes'
 
-const TabComponente=()=>{
+
+const TabComponente=(
+	otSeleccionada,
+	equipoSeleccionado
+)=>{
 	return(
-		<div></div>
+		<div>
+			<FormularioListadoComponentes
+				otSeleccionada={otSeleccionada}
+				equipoSeleccionado={equipoSeleccionado}
+			/>
+		</div>
 	);
 };
 

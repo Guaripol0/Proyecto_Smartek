@@ -16,7 +16,7 @@ const Ot = () => {
   //control de paginas
   const [paginaActual, setPaginaActual] = useState(1);
   const [totalPaginas, setTotalPaginas] = useState(1);
-  const [limite] = useState(5);
+  const [limite] = useState(10);
   //control funciones
   const [registroEditando, setRegistroEditando] = useState(null); // null si no se está editando
   const [masivo, setMasivo] = useState(false);
@@ -109,11 +109,11 @@ const Ot = () => {
             buscarOT();
           })
           .catch((error) => {
-            Swal.fire({
-              icon: 'error',
-              title: 'Oops...',
-              text: JSON.parse(JSON.stringify(error)).message === "Network Error" ? "Error de conexión, intente más tarde" : JSON.parse(JSON.stringify(error)).message,
-            });
+            if (error.response?.status === 400) {
+              Swal.fire('No permitido', error.response.data, 'warning');
+            } else {
+              Swal.fire('Error', 'Ocurrió un problema al eliminar la OT.', 'error');
+            }
           });
       }
     });
@@ -161,14 +161,25 @@ const Ot = () => {
       : registros.map(r => ({ ...r, estado_ot: true, coste_ot: 0 }));
 
     axios.post(`http://localhost:3001/ot${url}`, payload)
-      .then(() => {
-        Swal.fire({ icon: 'success', title: 'Registro exitoso' });
+      .then( res => {
+        const {insertados, duplicados} = res.data;
+        let mensaje = `OTs insertadas: ${insertados.length}`;
+        if (duplicados.length > 0) {
+          mensaje += `<br/>Duplicados: ${duplicados.join(', ')}`;
+        }
+        Swal.fire({ icon: 'info', title: 'Resultado del registro', html: mensaje });
         buscarOT();
         setRegistros([registroVacio]);
         setMasivo(false);
+        console.log(res);
       })
-      .catch(() => {
-        Swal.fire({ icon: 'error', title: 'Error', text: 'Hubo un problema al registrar.' });
+      .catch(error => {
+        if(error.response?.status===409){
+          Swal.fire({icon: 'error', title: 'Error', text: error.response.data})
+        }
+        else {
+          Swal.fire({ icon: 'error', title: 'Error', text: 'Hubo un problema al registrar.' });
+        }
       });
   };
 

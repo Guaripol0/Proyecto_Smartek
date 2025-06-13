@@ -3,7 +3,8 @@ import axios from 'axios'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import Swal from 'sweetalert2'
 import { useParams } from 'react-router-dom'
-import FormularioListadoComponentes from '../listado/FormularioListadoComponentes'
+import TabComponente from '../listado/TabComponente'
+import TabPMT from '../listado/TabPMT'
 
 const ListadoMaterial = () => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
@@ -127,7 +128,7 @@ const ListadoMaterial = () => {
             </li>
           </ul>
           {pestanaActiva === "componentes" && (
-            <FormularioListadoComponentes
+            <TabComponente
               otSeleccionada={otSeleccionada}
               equipoSeleccionado={equipoSeleccionado}
             />
