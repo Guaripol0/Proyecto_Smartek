@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react'
 import axios from 'axios'
 import 'bootstrap/dist/css/bootstrap.min.css'
-import Swal from 'sweetalert2'
 import { useParams } from 'react-router-dom'
-import TabComponente from '../listado/TabComponente'
-import TabPMT from '../listado/TabPMT'
+import AccionesListado from '../listado/AccionesListado'
+import * as accionesComponente from '../listado/componente/FuncionesComponentes';
+import * as accionesPMT from '../listado/pmt/FuncionesPMT';
+import FormularioComponentes from '../listado/componente/FormularioComponentes'
+import FormularioPMT from '../listado/pmt/FormularioPMT'
 
 const ListadoMaterial = () => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
@@ -13,6 +15,13 @@ const ListadoMaterial = () => {
   const [equipoSeleccionado, setEquipoSeleccionado] = useState(null);
   const [equipoInicialAsignado, setEquipoInicialAsignado] = useState(false);
   const [pestanaActiva, setPestanaActiva] = useState("componentes");
+  const [masivo, setMasivo] = useState(false);
+  const [paginaActual, setPaginaActual] = useState(1);
+  const [limite] = useState(10);
+  const [registros, setRegistros] = useState([]);
+  const [registroEditando, setRegistroEditando] = useState(null);
+
+  const acciones = pestanaActiva === "componentes" ? accionesComponente : accionesPMT;
 
 
   const { id_ot, id_equipo } = useParams();
@@ -47,7 +56,11 @@ const ListadoMaterial = () => {
     }
   }, [otSeleccionada, id_equipo, equipoInicialAsignado]);
 
-
+  const limpiarCampos = () => {
+		setRegistroEditando(null);
+		setRegistros([acciones.registroVacio]);
+		setMasivo(false);
+	};
 
 
   return (
@@ -128,11 +141,44 @@ const ListadoMaterial = () => {
             </li>
           </ul>
           {pestanaActiva === "componentes" && (
-            <TabComponente
+            <FormularioComponentes
               otSeleccionada={otSeleccionada}
               equipoSeleccionado={equipoSeleccionado}
+              registros={registros}
+              masivo={masivo}
+              actualizarDatos={acciones.actualizarDatos}
+              handlePasteEnCampo={acciones.handlePasteEnCampo}
+              setRegistros={setRegistros}
+              registroVacio={acciones.registroVacio}
+              setMasivo={setMasivo}
             />
           )}
+          {pestanaActiva === "pmt" && (
+            <FormularioPMT
+              otSeleccionada={otSeleccionada}
+              equipoSeleccionado={equipoSeleccionado}
+              registros={registros}
+              masivo={masivo}
+              actualizarDatos={acciones.actualizarDatos}
+              handlePasteEnCampo={acciones.handlePasteEnCampo}
+              setRegistros={setRegistros}
+              registroVacio={acciones.registroVacio}
+              setMasivo={setMasivo}
+            />
+          )}
+        </div>
+        <div className="card-footer text-muted">
+          <AccionesListado
+            masivo={masivo}
+            registroEditando={registroEditando}
+            registrar={acciones.registrar}
+            actualizarDatos={acciones.actualizarDatos}
+            limpiarCampos={limpiarCampos}
+            registros={registros}
+            setMasivo={setMasivo}
+            setRegistros={setRegistros}
+            registroVacio={acciones.registroVacio}
+          />
         </div>
       </div>
     </div>

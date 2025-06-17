@@ -1,6 +1,6 @@
 import React from "react";
 
-const FormularioListadoComponentes = ({ 
+const FormularioComponentes = ({ 
 	otSeleccionada,
 	equipoSeleccionado
  }) => {
@@ -30,4 +30,4 @@ const FormularioListadoComponentes = ({
 	);
 };
 
-export default FormularioListadoComponentes;
+export default FormularioComponentes;
