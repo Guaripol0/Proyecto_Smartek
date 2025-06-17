@@ -2,7 +2,7 @@ import React from "react";
 
 const AccionesListado = ({
 	registroEditando,
-	actutalizarDatos,
+	actualizarDatos,
 	limpiarCampos,
 	masivo, 
 	registrar,
@@ -14,12 +14,12 @@ const AccionesListado = ({
 	<div className="card-footer text-muted">
 		{registroEditando ? (
 			<>
-				<button className="btn btn-warning m-2" onClick={actutalizarDatos}>Actualizar</button>
+				<button className="btn btn-warning m-2" onClick={actualizarDatos}>Actualizar</button>
 				<button className="btn btn-info m-2" onClick={limpiarCampos}>Cancelar</button>
 			</>
 		): masivo?(
 			<>
-				<button className="btn btn-succes mt-2" onClick={registrar}>
+				<button className="btn btn-success mt-2" onClick={registrar}>
 					Registrar {registros.length} registros
 				</button>
 				<button

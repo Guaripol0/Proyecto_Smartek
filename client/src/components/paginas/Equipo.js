@@ -103,24 +103,34 @@ const Equipo = () => {
 			Swal.fire({ icon: 'warning', title: 'Debe seleccionar una OT' });
 			return;
 		}
-		const url = registros.length === 1 ? "/create" : "/create-multi	ple";
+		const url = registros.length === 1 ? "/create" : "/create-multiple";
 		const payload = registros.length === 1
 			? { ...registros[0], costo: 0, id_ot: otSeleccionada?.id_ot }
 			: registros.map(r => ({ ...r, costo: 0, id_ot: otSeleccionada?.id_ot }));
-		axios.post(`http://localhost:3001/equipo${url}`, payload)
+			axios.post(`http://localhost:3001/equipo${url}`, payload)
 			.then(res => {
-        const {insertados, duplicados} = res.data;
-        let mensaje = `Equipos insertados: ${insertados.length}`;
-        if (duplicados.length > 0) {
-          mensaje += `<br/>Duplicados: ${duplicados.join(', ')}`;
-        }
-        Swal.fire({ icon: 'info', title: 'Resultado del registro', html: mensaje });
+				if (registros.length === 1) {
+					Swal.fire({ icon: 'success', title: 'Equipo registrado correctamente' });
+				} else {
+					const { insertados, duplicados } = res.data;
+					let mensaje = `Equipos insertados: ${insertados.length}`;
+					if (duplicados.length > 0) {
+						mensaje += `<br/>Duplicados: ${duplicados.join(', ')}`;
+					}
+					Swal.fire({ icon: 'info', title: 'Resultado del registro', html: mensaje });
+				}
 				setRegistros([registroVacio]);
 				setMasivo(false);
+				cargarEquipos(); 
 			})
-			.catch(() => {
-				Swal.fire({ icon: 'error', title: 'Error', text: 'Hubo un problema al registrar.' })
-			});
+			.catch(error => {
+        if(error.response?.status===409){
+          Swal.fire({icon: 'error', title: 'Error', text: error.response.data})
+        }
+        else {
+          Swal.fire({ icon: 'error', title: 'Error', text: 'Hubo un problema al registrar.' });
+        }
+      });
 	}
 
 

@@ -11,6 +11,8 @@ async function verificarOtActiva(client, id_ot) {
 // Crear un solo equipo
 exports.create = async (req, res) => {
 	const { nro_equipo, nombre_equipo, id_ot } = req.body;
+	const client = await pool.connect();
+
 	try {
 		await verificarOtActiva(client, id_ot);
 

@@ -162,16 +162,19 @@ const Ot = () => {
 
     axios.post(`http://localhost:3001/ot${url}`, payload)
       .then( res => {
-        const {insertados, duplicados} = res.data;
-        let mensaje = `OTs insertadas: ${insertados.length}`;
-        if (duplicados.length > 0) {
-          mensaje += `<br/>Duplicados: ${duplicados.join(', ')}`;
-        }
-        Swal.fire({ icon: 'info', title: 'Resultado del registro', html: mensaje });
+				if (registros.length === 1) {
+					Swal.fire({ icon: 'success', title: 'OT registrada correctamente' });
+				} else {
+					const { insertados, duplicados } = res.data;
+					let mensaje = `Ots insertadas: ${insertados.length}`;
+					if (duplicados.length > 0) {
+						mensaje += `<br/>Duplicadas: ${duplicados.join(', ')}`;
+					}
+					Swal.fire({ icon: 'info', title: 'Resultado del registro', html: mensaje });
+				}
         buscarOT();
         setRegistros([registroVacio]);
         setMasivo(false);
-        console.log(res);
       })
       .catch(error => {
         if(error.response?.status===409){

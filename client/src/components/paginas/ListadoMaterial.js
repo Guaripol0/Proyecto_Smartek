@@ -56,6 +56,16 @@ const ListadoMaterial = () => {
     }
   }, [otSeleccionada, id_equipo, equipoInicialAsignado]);
 
+  useEffect(() => {
+    if (pestanaActiva === "componentes") {
+      setRegistros([acciones.registroVacio]);
+    } else if (pestanaActiva === "pmt") {
+      setRegistros([acciones.registroVacio]);
+    }
+    setRegistroEditando(null);
+    setMasivo(false);
+  }, [pestanaActiva, acciones.registroVacio]);
+
   const limpiarCampos = () => {
 		setRegistroEditando(null);
 		setRegistros([acciones.registroVacio]);
@@ -147,7 +157,6 @@ const ListadoMaterial = () => {
               registros={registros}
               masivo={masivo}
               actualizarDatos={acciones.actualizarDatos}
-              handlePasteEnCampo={acciones.handlePasteEnCampo}
               setRegistros={setRegistros}
               registroVacio={acciones.registroVacio}
               setMasivo={setMasivo}
@@ -160,7 +169,6 @@ const ListadoMaterial = () => {
               registros={registros}
               masivo={masivo}
               actualizarDatos={acciones.actualizarDatos}
-              handlePasteEnCampo={acciones.handlePasteEnCampo}
               setRegistros={setRegistros}
               registroVacio={acciones.registroVacio}
               setMasivo={setMasivo}
@@ -171,8 +179,8 @@ const ListadoMaterial = () => {
           <AccionesListado
             masivo={masivo}
             registroEditando={registroEditando}
-            registrar={acciones.registrar}
-            actualizarDatos={acciones.actualizarDatos}
+            registrar={() => acciones.registrar({ registros, otSeleccionada, equipoSeleccionado })}
+            actualizarCampos={acciones.actualizarCampos}
             limpiarCampos={limpiarCampos}
             registros={registros}
             setMasivo={setMasivo}
