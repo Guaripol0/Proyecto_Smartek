@@ -87,7 +87,7 @@ exports.findByOtId = async (req, res) => {
 
 exports.update = async (req, res) => {
 	const { id_equipo } = req.params;
-	const { nro_equipo, nombre_equipo, costo, id_ot } = req.body;
+	const { nro_equipo, nombre_equipo, costo} = req.body;
 
 	try {
 		await pool.query(

@@ -5,7 +5,43 @@ export const registroVacio = {
   marca: "", plano: "", material: "", proceso: "", caracteristicas: "", largo: "", requerido: "", conjunto: "",
 };
 
-export const actualizarDatos ={};
+export const actualizarDatos =(registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso)=>{
+	const r = registros[0];
+	axios.put(`http://localhost:3001/listado/pmt/update/${registroEditando}`, {
+		...r,
+	}).then(()=>{
+		Swal.fire({
+			icon: 'success',
+			title: 'PMT actualizado correctamente'
+		});
+		setRegistroEditando(null);
+		setRegistros([registroVacio]);
+		if (onRegistroExitoso) onRegistroExitoso(); // refrescar tabla
+	}).catch((error)=>{
+		Swal.fire({
+			icon: 'error',
+			title: 'Oops....',
+			text: JSON.parse(JSON.stringify(error)).message === "Network Error"
+				? "Error de conexión, intente más tarde"
+				: JSON.parse(JSON.stringify(error)).message,
+		});
+	});
+};
+
+export const editarDatos =(pmt, setMasivo, setRegistroEditando, setRegistros)=>{
+	setMasivo(false);
+	setRegistroEditando(pmt.id_pmt);
+	setRegistros([{
+		marca: pmt.marca,
+		plano: pmt.plano,
+		material: pmt.material,
+		proceso: pmt.proceso,
+		caracteristicas: pmt.caracteristicas,
+		largo: pmt.largo,
+		requerido: pmt.requerido,
+		conjunto: pmt.conjunto,
+	}]);
+}
 
 export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros) => {
 	e.preventDefault();
@@ -39,7 +75,7 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros) =
 	});
 };
 
-export const registrar = async ({ registros, equipoSeleccionado, setRegistros, setMasivo }) => {
+export const registrar = async ({ registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso}) => {
 
   try {
     const res = await axios.post('http://localhost:3001/listado/create/pmt', {
@@ -50,6 +86,7 @@ export const registrar = async ({ registros, equipoSeleccionado, setRegistros, s
     Swal.fire({ icon: 'success', title: 'PMT registrados', text: res.data });
 		setRegistros([registroVacio]);
 		setMasivo(false);
+		if (onRegistroExitoso) onRegistroExitoso(); // refrescar tabla
   } catch (err) {
     Swal.fire({ icon: 'error', title: 'Error al registrar PMT', text: err.response?.data || 'Error interno' });
   }

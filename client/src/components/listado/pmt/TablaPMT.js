@@ -1,6 +1,6 @@
 import React from "react";
 
-const TablaPMT=({pmtPaginados})=>{
+const TablaPMT=({pmtPaginados,editarDatos})=>{
 	return(
 		<table className="table table-bordered table-sm">
 			<thead>
@@ -37,7 +37,7 @@ const TablaPMT=({pmtPaginados})=>{
 							<td>{pmt.fecha_ingreso?.split("T")[0]}</td>
 							<td>{pmt.ingresa}</td>
 							<td className="d-flex gap-1 justify-content-center">
-								<button className="btn btn-info btn-sm">Editar</button>
+								<button className="btn btn-info btn-sm" onClick={() => editarDatos(pmt)}>Editar</button>
 								<button className="btn btn-danger btn-sm">Eliminar</button>
 							</td>
 						</tr>

@@ -5,7 +5,40 @@ export const registroVacio = {
   pieza: "", categoria: "", uso: "", cantidad: "", unidad: "", material: ""
 };
 
-export const actualizarDatos ={};
+export const editarDatos = (componente, setMasivo, setRegistroEditando, setRegistros) => {
+	setMasivo(false);
+	setRegistroEditando(componente.id_componente);
+	setRegistros([{
+		pieza: componente.pieza,
+		categoria: componente.categoria,
+		uso: componente.uso,
+		cantidad: componente.cantidad,
+		unidad: componente.unidad,
+		material: componente.material,
+		id_listado: componente.id_listado,
+		ingresa: componente.ingresa
+	}]);
+};
+
+export const actualizarDatos = (registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso) => {
+	const r = registros[0];
+	axios.put(`http://localhost:3001/listado/componente/update/${registroEditando}`, {
+		...r,
+		id_listado: r.id_listado,
+		ingresa: r.ingresa
+	}).then(() => {
+		Swal.fire({ icon: 'success', title: 'Componente actualizado correctamente' });
+		setRegistroEditando(null);
+		setRegistros([registroVacio]);
+		if (onRegistroExitoso) onRegistroExitoso();
+	}).catch((error) => {
+		Swal.fire({
+			icon: 'error',
+			title: 'Oops...',
+			text: error.response?.data || 'Error interno al actualizar'
+		});
+	});
+};
 
 export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, registroVacio) => {
   e.preventDefault();
@@ -44,7 +77,7 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, r
 };
 
 
-export const registrar = async ({ registros, equipoSeleccionado, setRegistros, setMasivo }) => {
+export const registrar = async ({ registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso}) => {
 
   try {
     const res = await axios.post('http://localhost:3001/listado/create/componente', {
@@ -55,6 +88,8 @@ export const registrar = async ({ registros, equipoSeleccionado, setRegistros, s
     Swal.fire({ icon: 'success', title: 'Componentes registrados', text: res.data });
 		setRegistros([registroVacio]);
 		setMasivo(false);
+
+		if (onRegistroExitoso) onRegistroExitoso(); // refrescar tabla
   } catch (err) {
     Swal.fire({ icon: 'error', title: 'Error al registrar componentes', text: err.response?.data || 'Error interno' });
   }

@@ -13,8 +13,6 @@ const placeholders = {
 };
 
 const FormularioPMT = ({
-	otSeleccionada,
-	equipoSeleccionado,
 	registros,
 	masivo,
 	actualizarCampo,
@@ -95,8 +93,10 @@ const FormularioPMT = ({
 								<input
 									key={campo}
 									className="form-control"
+									name={`${campo}-${index}`}      
+									id={`input-${campo}-${index}`}
 									placeholder={placeholders[campo]}
-									value={registro[campo]??""} 
+									value={registro[campo] ?? ""}
 									onChange={(e)=>actualizarCampo(index, campo, e.target.value)}
 									onPaste={campo==="marca"? (e) => handlePasteEnCampo(e, index, setMasivo, setRegistros) : undefined}
 									onKeyDown={(e)=>{
@@ -135,6 +135,8 @@ const FormularioPMT = ({
 								}
 							}}
 							type="text"
+							name={campo}
+							id={`input-${campo}`}
 							className="form-control"
 							placeholder={placeholders[campo]}
 							value={registros[0][campo]??""}

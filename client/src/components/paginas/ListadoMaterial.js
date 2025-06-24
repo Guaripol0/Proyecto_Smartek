@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import axios from 'axios'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import { useParams } from 'react-router-dom'
@@ -30,7 +30,7 @@ const ListadoMaterial = () => {
   const [totalPaginasListado, setTotalPaginasListado] = useState(1);
   const [paginaActual, setPaginaActual] = useState(1);
   const [limite] = useState(10);
-  
+
   const acciones = pestanaActiva === "componentes" ? accionesComponente : accionesPMT;
 
 
@@ -67,13 +67,10 @@ const ListadoMaterial = () => {
   }, [otSeleccionada, id_equipo, equipoInicialAsignado]);
 
   useEffect(() => {
-    if (pestanaActiva === "componentes") {
-      setRegistros([acciones.registroVacio]);
-    } else if (pestanaActiva === "pmt") {
-      setRegistros([acciones.registroVacio]);
-    }
+    setRegistros([acciones.registroVacio]);
     setRegistroEditando(null);
     setMasivo(false);
+    setPaginaActual(1);
   }, [pestanaActiva, acciones.registroVacio]);
 
   const limpiarCampos = () => {
@@ -82,31 +79,29 @@ const ListadoMaterial = () => {
     setMasivo(false);
   };
 
-  useEffect(() => {
-    const fetchData = async () => {
-      
-      if (!equipoSeleccionado) return;
-      const endpoint = pestanaActiva === "componentes"
-        ? `componentes/${equipoSeleccionado.id_equipo}/paged`
-        : `pmt/${equipoSeleccionado.id_equipo}/paged`;
-  
-      try {
-        const res = await axios.get(`http://localhost:3001/listado/${endpoint}?page=${paginaActual}&limit=${limite}`);
-        if (pestanaActiva === "componentes") {
-          setComponentesPaginados(res.data.data);
-        } else {
-          setPmtPaginados(res.data.data);
-        }
-        setTotalPaginasListado(res.data.totalPages);
-      } catch (err) {
-        console.error("Error al obtener listado paginado:", err);
-      }
-    };
-  
-    fetchData();
-  }, [equipoSeleccionado, pestanaActiva, paginaActual, limite]);
-  
+  const fetchData = useCallback(async () => {
+    if (!equipoSeleccionado) return;
 
+    const endpoint = pestanaActiva === "componentes"
+      ? `componentes/${equipoSeleccionado.id_equipo}/paged`
+      : `pmt/${equipoSeleccionado.id_equipo}/paged`;
+
+    try {
+      const res = await axios.get(`http://localhost:3001/listado/${endpoint}?page=${paginaActual}&limit=${limite}`);
+      if (pestanaActiva === "componentes") {
+        setComponentesPaginados(res.data.data);
+      } else {
+        setPmtPaginados(res.data.data);
+      }
+      setTotalPaginasListado(res.data.totalPages);
+    } catch (err) {
+      console.error("Error al obtener listado paginado:", err);
+    }
+  }, [equipoSeleccionado, pestanaActiva, paginaActual, limite]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   return (
     <div className="container">
@@ -191,7 +186,7 @@ const ListadoMaterial = () => {
               equipoSeleccionado={equipoSeleccionado}
               registros={registros}
               masivo={masivo}
-              actualizarDatos={acciones.actualizarDatos}
+              actualizarDatos={() => acciones.actualizarDatos({registros,setRegistros,setRegistroEditando,registroEditando,onRegistroExitoso: fetchData})}
               setRegistros={setRegistros}
               registroVacio={acciones.registroVacio}
               setMasivo={setMasivo}
@@ -203,7 +198,7 @@ const ListadoMaterial = () => {
               equipoSeleccionado={equipoSeleccionado}
               registros={registros}
               masivo={masivo}
-              actualizarDatos={acciones.actualizarDatos}
+              actualizarDatos={() => acciones.actualizarDatos({registros,setRegistros,setRegistroEditando,registroEditando,onRegistroExitoso: fetchData})}
               setRegistros={setRegistros}
               registroVacio={acciones.registroVacio}
               setMasivo={setMasivo}
@@ -214,8 +209,8 @@ const ListadoMaterial = () => {
           <AccionesListado
             masivo={masivo}
             registroEditando={registroEditando}
-            registrar={() => acciones.registrar({ registros, equipoSeleccionado, setRegistros, setMasivo })}
-            actualizarCampos={acciones.actualizarCampos}
+            registrar={() => acciones.registrar({ registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso: fetchData })}
+            actualizarDatos={() => acciones.actualizarDatos({registros,setRegistros,setRegistroEditando,registroEditando,onRegistroExitoso: fetchData})}
             limpiarCampos={limpiarCampos}
             registros={registros}
             setMasivo={setMasivo}
@@ -223,31 +218,38 @@ const ListadoMaterial = () => {
             registroVacio={acciones.registroVacio}
             otSeleccionada={otSeleccionada}
             equipoSeleccionado={equipoSeleccionado}
+
           />
         </div>
         {equipoSeleccionado ? (
           <>
-            { pestanaActiva === "componentes" && (
+            {pestanaActiva === "componentes" && (
               <TablaComponentes
                 componentesPaginados={componentesPaginados}
+                editarDatos={(componente) =>
+                  acciones.editarDatos(componente, setMasivo, setRegistroEditando, setRegistros)
+                }
               />
             )}
-            { pestanaActiva === "pmt" && (
+            {pestanaActiva === "pmt" && (
               <TablaPMT
                 pmtPaginados={pmtPaginados}
+                editarDatos={(pmt) =>
+                  acciones.editarDatos(pmt, setMasivo, setRegistroEditando, setRegistros)
+                }
               />
             )}
             <PaginacionListado
-  paginaActual={paginaActual}
-  totalPaginas={totalPaginasListado}
-  setPaginaActual={setPaginaActual}
-/>
+              paginaActual={paginaActual}
+              totalPaginas={totalPaginasListado}
+              setPaginaActual={setPaginaActual}
+            />
           </>
-          ) : (
+        ) : (
           <div className="text-center my-3">
             <span className="text-muted">Seleccione una OT y un Equipo para ver el listado asociado</span>
           </div>
-          )
+        )
         }
 
       </div>

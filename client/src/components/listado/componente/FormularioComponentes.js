@@ -98,6 +98,8 @@ const FormularioComponentes = ({
 								{["pieza", "categoria", "uso", "cantidad", "unidad","material"].map((campo) => (
 									<input
 										key={campo}
+										name={`${campo}-${index}`}      
+										id={`input-${campo}-${index}`}
 										className="form-control"
 										placeholder={placeholders[campo]}
 										value={registro[campo]??""} 
@@ -138,6 +140,8 @@ const FormularioComponentes = ({
 										inputRefs.current[campo]=el;
 									}
 								}}
+								name={campo}
+								id={`input-${campo}`}
 								type="text"
 								className="form-control"
 								placeholder={placeholders[campo]}
