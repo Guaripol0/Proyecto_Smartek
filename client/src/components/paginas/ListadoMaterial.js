@@ -186,6 +186,7 @@ const ListadoMaterial = () => {
             setMasivo={setMasivo}
             setRegistros={setRegistros}
             registroVacio={acciones.registroVacio}
+            pestanaActiva={pestanaActiva}
           />
         </div>
       </div>

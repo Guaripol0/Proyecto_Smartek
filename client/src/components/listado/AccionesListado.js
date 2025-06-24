@@ -9,7 +9,8 @@ const AccionesListado = ({
 	registros,
 	setMasivo,
 	setRegistros,
-	registroVacio
+	registroVacio,
+	pestanaActiva
 }) => (
 	<div className="card-footer text-muted">
 		{registroEditando ? (

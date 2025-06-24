@@ -18,7 +18,7 @@ const TablaOT = ({ OTList, editarDatos, eliminarDatos}) => {
       <tbody>
         {OTList.length === 0 ? (
           <tr>
-            <td colSpan="3" className="text-center">No hay datos registrados</td>
+            <td colSpan="7" className="text-center">No hay datos registrados</td>
           </tr>
         ) : (
           OTList.map((val) => (
