@@ -5,10 +5,13 @@ import { useParams } from 'react-router-dom'
 import AccionesListado from '../listado/AccionesListado'
 import * as accionesComponente from '../listado/componente/FuncionesComponentes'
 import * as accionesPMT from '../listado/pmt/FuncionesPMT'
+import * as accionesPernos from '../listado/pernos/FuncionesPernos'
 import FormularioComponentes from '../listado/componente/FormularioComponentes'
 import FormularioPMT from '../listado/pmt/FormularioPMT'
+import FormularioPernos from '../listado/pernos/FormularioPernos'
 import TablaComponentes from '../listado/componente/TablaComponentes'
 import TablaPMT from '../listado/pmt/TablaPMT'
+import TablaPernos from '../listado/pernos/TablaPernos'
 import PaginacionListado from '../listado/PaginacionListado'
 
 const ListadoMaterial = () => {
@@ -27,12 +30,17 @@ const ListadoMaterial = () => {
   //paginacion
   const [componentesPaginados, setComponentesPaginados] = useState([]);
   const [pmtPaginados, setPmtPaginados] = useState([]);
+  const [pernosPaginados, setPernosPaginados] = useState([]);
   const [totalPaginasListado, setTotalPaginasListado] = useState(1);
   const [paginaActual, setPaginaActual] = useState(1);
   const [limite] = useState(10);
 
-  const acciones = pestanaActiva === "componentes" ? accionesComponente : accionesPMT;
-
+  const acciones =
+  pestanaActiva === "componentes"
+    ? accionesComponente
+    : pestanaActiva === "pmt"
+    ? accionesPMT
+    : accionesPernos;
 
   const { id_ot, id_equipo } = useParams();
 
@@ -82,16 +90,21 @@ const ListadoMaterial = () => {
   const fetchData = useCallback(async () => {
     if (!equipoSeleccionado) return;
 
-    const endpoint = pestanaActiva === "componentes"
+    const endpoint = 
+    pestanaActiva === "componentes"
       ? `componentes/${equipoSeleccionado.id_equipo}/paged`
-      : `pmt/${equipoSeleccionado.id_equipo}/paged`;
+      : pestanaActiva === "pmt"
+      ? `pmt/${equipoSeleccionado.id_equipo}/paged`
+      : `pernos/${equipoSeleccionado.id_equipo}/paged`;
 
     try {
       const res = await axios.get(`http://localhost:3001/listado/${endpoint}?page=${paginaActual}&limit=${limite}`);
       if (pestanaActiva === "componentes") {
         setComponentesPaginados(res.data.data);
-      } else {
+      } else if (pestanaActiva === "pmt") {
         setPmtPaginados(res.data.data);
+      } else {
+        setPernosPaginados(res.data.data);
       }
       setTotalPaginasListado(res.data.totalPages);
     } catch (err) {
@@ -179,14 +192,24 @@ const ListadoMaterial = () => {
                 PMT
               </button>
             </li>
+            <li className="nav-item">
+              <button
+                className={`nav-link ${pestanaActiva === "pernos" ? "active" : ""}`}
+                onClick={() => setPestanaActiva("pernos")}
+                disabled={true}
+              >
+                Pernos
+              </button>
+            </li>
           </ul>
+
           {pestanaActiva === "componentes" && (
             <FormularioComponentes
               otSeleccionada={otSeleccionada}
               equipoSeleccionado={equipoSeleccionado}
               registros={registros}
               masivo={masivo}
-              actualizarDatos={() => acciones.actualizarDatos({registros,setRegistros,setRegistroEditando,registroEditando,onRegistroExitoso: fetchData})}
+              actualizarDatos={() => acciones.actualizarDatos({ registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso: fetchData })}
               setRegistros={setRegistros}
               registroVacio={acciones.registroVacio}
               setMasivo={setMasivo}
@@ -198,7 +221,19 @@ const ListadoMaterial = () => {
               equipoSeleccionado={equipoSeleccionado}
               registros={registros}
               masivo={masivo}
-              actualizarDatos={() => acciones.actualizarDatos({registros,setRegistros,setRegistroEditando,registroEditando,onRegistroExitoso: fetchData})}
+              actualizarDatos={() => acciones.actualizarDatos({ registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso: fetchData })}
+              setRegistros={setRegistros}
+              registroVacio={acciones.registroVacio}
+              setMasivo={setMasivo}
+            />
+          )}
+          {pestanaActiva === "pernos" && (
+            <FormularioPernos
+              otSeleccionada={otSeleccionada}
+              equipoSeleccionado={equipoSeleccionado}
+              registros={registros}
+              masivo={masivo}
+              actualizarDatos={() => acciones.actualizarDatos({ registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso: fetchData })}
               setRegistros={setRegistros}
               registroVacio={acciones.registroVacio}
               setMasivo={setMasivo}
@@ -210,7 +245,7 @@ const ListadoMaterial = () => {
             masivo={masivo}
             registroEditando={registroEditando}
             registrar={() => acciones.registrar({ registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso: fetchData })}
-            actualizarDatos={() => acciones.actualizarDatos({registros,setRegistros,setRegistroEditando,registroEditando,onRegistroExitoso: fetchData})}
+            actualizarDatos={() => acciones.actualizarDatos({ registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso: fetchData })}
             limpiarCampos={limpiarCampos}
             registros={registros}
             setMasivo={setMasivo}
@@ -240,6 +275,16 @@ const ListadoMaterial = () => {
                   acciones.editarDatos(pmt, setMasivo, setRegistroEditando, setRegistros)
                 }
                 eliminarPMT={acciones.eliminarPMT}
+                onDeleteSuccess={fetchData}
+              />
+            )}
+            {pestanaActiva === "pernos" && (
+              <TablaPernos
+                pernosPaginados={pernosPaginados}
+                editarDatos={(pernos) =>
+                  acciones.editarDatos(pernos, setMasivo, setRegistroEditando, setRegistros)
+                }
+                eliminarPernos={acciones.eliminarPernos}
                 onDeleteSuccess={fetchData}
               />
             )}
