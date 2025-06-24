@@ -179,14 +179,15 @@ const ListadoMaterial = () => {
           <AccionesListado
             masivo={masivo}
             registroEditando={registroEditando}
-            registrar={() => acciones.registrar({ registros, otSeleccionada, equipoSeleccionado })}
+            registrar={() => acciones.registrar({ registros, equipoSeleccionado, setRegistros, setMasivo })}
             actualizarCampos={acciones.actualizarCampos}
             limpiarCampos={limpiarCampos}
             registros={registros}
             setMasivo={setMasivo}
             setRegistros={setRegistros}
             registroVacio={acciones.registroVacio}
-            pestanaActiva={pestanaActiva}
+            otSeleccionada={otSeleccionada}
+            equipoSeleccionado={equipoSeleccionado}
           />
         </div>
       </div>

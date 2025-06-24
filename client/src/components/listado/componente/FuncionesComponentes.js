@@ -1,37 +1,61 @@
+import axios from "axios";
+import Swal from "sweetalert2";
+
 export const registroVacio = {
   pieza: "", categoria: "", uso: "", cantidad: "", unidad: "", material: ""
 };
 
 export const actualizarDatos ={};
 
-export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros) => {
-	e.preventDefault();
-	const texto = e.clipboardData.getData("Text");
-	const filas = texto.trim().split("\n");
+export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, registroVacio) => {
+  e.preventDefault();
+  const texto = e.clipboardData.getData("Text");
+  const filas = texto.trim().split("\n");
 
-	const nuevos = filas.map((fila) => {
-		const cols = fila.split("\t");
-		return {
-			pieza: cols[0]?.trim() || "",
-			categoria: cols[1]?.trim() || "",
-			uso: cols[2]?.trim() || "",
-			cantidad: cols[3]?.trim() || "",
-			unidad: cols[4]?.trim() || "",
-			material: cols[5]?.trim() || ""
-		};
-	});
-	if (filas.length > 1) setMasivo(true);
+  const nuevos = filas.map((fila) => {
+    let cols = fila.split("\t").map(c => c.trim());
 
-	setRegistros(prev => {
-		const actualizados = [...prev];
-		while (actualizados.length < startIndex + nuevos.length) {
-			actualizados.push(registroVacio);
-		}
-		for (let i = 0; i < nuevos.length; i++) {
-			actualizados[startIndex + i] = nuevos[i];
-		}
-		return actualizados;
-	});
+    // Si hay 5 columnas, probablemente la primera está vacía (pieza)
+    if (cols.length === 5) cols.unshift("");
+    while (cols.length < 6) cols.push("");
+
+    return {
+      pieza: cols[0] || "",
+      categoria: cols[1] || "",
+      uso: cols[2] || "",
+      cantidad: cols[3] || "",
+      unidad: cols[4] || "",
+      material: cols[5] || ""
+    };
+  });
+
+  if (filas.length > 1) setMasivo(true);
+
+  setRegistros((prev) => {
+    const actualizados = [...prev];
+    while (actualizados.length < startIndex + nuevos.length) {
+      actualizados.push({ ...registroVacio });
+    }
+    for (let i = 0; i < nuevos.length; i++) {
+      actualizados[startIndex + i] = nuevos[i];
+    }
+    return actualizados;
+  });
 };
 
-export const registrar = ({registros, otSeleccionada, equipoSeleccionado})=>{};
+
+export const registrar = async ({ registros, equipoSeleccionado, setRegistros, setMasivo }) => {
+
+  try {
+    const res = await axios.post('http://localhost:3001/listado/create/componente', {
+      registros,
+      id_equipo: equipoSeleccionado.id_equipo
+    });
+
+    Swal.fire({ icon: 'success', title: 'Componentes registrados', text: res.data });
+		setRegistros([registroVacio]);
+		setMasivo(false);
+  } catch (err) {
+    Swal.fire({ icon: 'error', title: 'Error al registrar componentes', text: err.response?.data || 'Error interno' });
+  }
+};
