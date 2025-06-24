@@ -17,12 +17,12 @@ const Ot = () => {
   const [paginaActual, setPaginaActual] = useState(1);
   const [totalPaginas, setTotalPaginas] = useState(1);
   const [limite] = useState(10);
+  const [OTList, setOtList] = useState([]);
+  const [filtroEstado, setFiltroEstado] = useState("activas")
   //control funciones
   const [registroEditando, setRegistroEditando] = useState(null); // null si no se está editando
   const [masivo, setMasivo] = useState(false);
   const [busqueda, setBusqueda] = useState("");
-  const [OTList, setOtList] = useState([]);
-  const [filtroEstado, setFiltroEstado] = useState("activas")
 
   // Actualizar el estado de los registros al pegar múltiples filas
   const actualizarCampo = (index, campo, valor) => {

@@ -1,8 +1,50 @@
 import React from "react";
 
-const TablaPMT=()=>{
+const TablaPMT=({pmtPaginados})=>{
 	return(
-		<div></div>
+		<table className="table table-bordered table-sm">
+			<thead>
+				<tr>
+					<th>Marca</th>
+					<th>Plano</th>
+					<th>Material</th>
+					<th>Proceso</th>
+					<th>Caracteristicas</th>
+					<th>Largo</th>
+					<th>Requerido</th>
+					<th>Conjunto</th>
+					<th>Fecha ingreso</th>
+					<th>Ingresa</th>
+					<th>Acciones</th>
+				</tr>
+			</thead>
+			<tbody>
+				{pmtPaginados.length === 0 ? (
+					<tr>
+						<td colSpan="11" className="text-center">No hay datos registrados</td>
+					</tr>
+				):(
+					pmtPaginados.map((pmt, i) => (
+						<tr key={i}>
+							<td>{pmt.marca}</td>
+							<td>{pmt.plano}</td>
+							<td>{pmt.material}</td>
+							<td>{pmt.proceso}</td>
+							<td>{pmt.caracteristicas}</td>
+							<td>{pmt.largo}</td>
+							<td>{pmt.requerido}</td>
+							<td>{pmt.conjunto}</td>
+							<td>{pmt.fecha_ingreso?.split("T")[0]}</td>
+							<td>{pmt.ingresa}</td>
+							<td className="d-flex gap-1 justify-content-center">
+								<button className="btn btn-info btn-sm">Editar</button>
+								<button className="btn btn-danger btn-sm">Eliminar</button>
+							</td>
+						</tr>
+					))
+				)}
+			</tbody>
+		</table>
 	);
 };
 

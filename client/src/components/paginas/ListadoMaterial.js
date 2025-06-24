@@ -3,24 +3,34 @@ import axios from 'axios'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import { useParams } from 'react-router-dom'
 import AccionesListado from '../listado/AccionesListado'
-import * as accionesComponente from '../listado/componente/FuncionesComponentes';
-import * as accionesPMT from '../listado/pmt/FuncionesPMT';
+import * as accionesComponente from '../listado/componente/FuncionesComponentes'
+import * as accionesPMT from '../listado/pmt/FuncionesPMT'
 import FormularioComponentes from '../listado/componente/FormularioComponentes'
 import FormularioPMT from '../listado/pmt/FormularioPMT'
+import TablaComponentes from '../listado/componente/TablaComponentes'
+import TablaPMT from '../listado/pmt/TablaPMT'
+import PaginacionListado from '../listado/PaginacionListado'
 
 const ListadoMaterial = () => {
+  //seleccion de ot y equipo
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [otSeleccionada, setOtSeleccionada] = useState(null);
   const [equiposDisponibles, setEquiposDisponibles] = useState([]);
   const [equipoSeleccionado, setEquipoSeleccionado] = useState(null);
+  //equipo seleccionado por url
   const [equipoInicialAsignado, setEquipoInicialAsignado] = useState(false);
+  //control pestañas y registros
   const [pestanaActiva, setPestanaActiva] = useState("componentes");
   const [masivo, setMasivo] = useState(false);
-  const [paginaActual, setPaginaActual] = useState(1);
-  const [limite] = useState(10);
   const [registros, setRegistros] = useState([]);
   const [registroEditando, setRegistroEditando] = useState(null);
-
+  //paginacion
+  const [componentesPaginados, setComponentesPaginados] = useState([]);
+  const [pmtPaginados, setPmtPaginados] = useState([]);
+  const [totalPaginasListado, setTotalPaginasListado] = useState(1);
+  const [paginaActual, setPaginaActual] = useState(1);
+  const [limite] = useState(10);
+  
   const acciones = pestanaActiva === "componentes" ? accionesComponente : accionesPMT;
 
 
@@ -67,10 +77,35 @@ const ListadoMaterial = () => {
   }, [pestanaActiva, acciones.registroVacio]);
 
   const limpiarCampos = () => {
-		setRegistroEditando(null);
-		setRegistros([acciones.registroVacio]);
-		setMasivo(false);
-	};
+    setRegistroEditando(null);
+    setRegistros([acciones.registroVacio]);
+    setMasivo(false);
+  };
+
+  useEffect(() => {
+    const fetchData = async () => {
+      
+      if (!equipoSeleccionado) return;
+      const endpoint = pestanaActiva === "componentes"
+        ? `componentes/${equipoSeleccionado.id_equipo}/paged`
+        : `pmt/${equipoSeleccionado.id_equipo}/paged`;
+  
+      try {
+        const res = await axios.get(`http://localhost:3001/listado/${endpoint}?page=${paginaActual}&limit=${limite}`);
+        if (pestanaActiva === "componentes") {
+          setComponentesPaginados(res.data.data);
+        } else {
+          setPmtPaginados(res.data.data);
+        }
+        setTotalPaginasListado(res.data.totalPages);
+      } catch (err) {
+        console.error("Error al obtener listado paginado:", err);
+      }
+    };
+  
+    fetchData();
+  }, [equipoSeleccionado, pestanaActiva, paginaActual, limite]);
+  
 
 
   return (
@@ -190,6 +225,31 @@ const ListadoMaterial = () => {
             equipoSeleccionado={equipoSeleccionado}
           />
         </div>
+        {equipoSeleccionado ? (
+          <>
+            { pestanaActiva === "componentes" && (
+              <TablaComponentes
+                componentesPaginados={componentesPaginados}
+              />
+            )}
+            { pestanaActiva === "pmt" && (
+              <TablaPMT
+                pmtPaginados={pmtPaginados}
+              />
+            )}
+            <PaginacionListado
+  paginaActual={paginaActual}
+  totalPaginas={totalPaginasListado}
+  setPaginaActual={setPaginaActual}
+/>
+          </>
+          ) : (
+          <div className="text-center my-3">
+            <span className="text-muted">Seleccione una OT y un Equipo para ver el listado asociado</span>
+          </div>
+          )
+        }
+
       </div>
     </div>
   );

@@ -48,6 +48,41 @@ exports.create_componente = async (req, res) => {
   }
 };
 
+exports.get_componentesByEquipoIdPaged = async (req, res) => {
+  const { id_equipo } = req.params;
+  const { page = 1, limit = 10 } = req.query;
+  const tipo = 'componente';
+  const offset = (page - 1) * limit;
+
+  
+
+  try {
+    const total = await pool.query(
+      `SELECT COUNT(*) FROM componente c
+       JOIN listado l ON c.id_listado = l.id_listado
+       WHERE l.id_equipo = $1 AND l.tipo = $2`,
+      [id_equipo, tipo]
+    );
+
+    const totalPages = Math.ceil(total.rows[0].count / limit);
+
+    const result = await pool.query(
+      `SELECT c.*, c.ingresa, l.fecha_ingreso
+       FROM componente c
+       JOIN listado l ON c.id_listado = l.id_listado
+       WHERE l.id_equipo = $1 AND l.tipo = $2
+       ORDER BY c.id_componente ASC
+       LIMIT $3 OFFSET $4`,
+      [id_equipo, tipo, limit, offset]
+    );
+
+    res.status(200).json({ data: result.rows, totalPages });
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error al obtener componentes paginados");
+  }
+};
+
 
 //PMT
 
@@ -92,5 +127,38 @@ exports.create_pmt = async (req, res) => {
     res.status(500).send("Error al registrar PMT");
   } finally {
     client.release();
+  }
+};
+
+exports.get_pmtByEquipoIdPaged = async (req, res) => {
+  const { id_equipo } = req.params;
+  const { page = 1, limit = 10 } = req.query;
+  const tipo = 'pmt';
+  const offset = (page - 1) * limit;
+
+  try {
+    const total = await pool.query(
+      `SELECT COUNT(*) FROM pmt p
+       JOIN listado l ON p.id_listado = l.id_listado
+       WHERE l.id_equipo = $1 AND l.tipo = $2`,
+      [id_equipo, tipo]
+    );
+
+    const totalPages = Math.ceil(total.rows[0].count / limit);
+
+    const result = await pool.query(
+      `SELECT p.*, p.ingresa, l.fecha_ingreso
+       FROM pmt p
+       JOIN listado l ON p.id_listado = l.id_listado
+       WHERE l.id_equipo = $1 AND l.tipo = $2
+       ORDER BY p.id_pmt ASC
+       LIMIT $3 OFFSET $4`,
+      [id_equipo, tipo, limit, offset]
+    );
+
+    res.status(200).json({ data: result.rows, totalPages });
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error al obtener PMT paginado");
   }
 };
