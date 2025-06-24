@@ -1,6 +1,6 @@
 import React from "react";
 
-const TablaComponentes = ({ componentesPaginados , editarDatos}) => {
+const TablaComponentes = ({ componentesPaginados , editarDatos, eliminarComponente, onDeleteSuccess}) => {
 	return (
 		<table className="table table-bordered table-sm">
 			<thead>
@@ -34,7 +34,7 @@ const TablaComponentes = ({ componentesPaginados , editarDatos}) => {
 							<td>{comp.ingresa}</td>
 							<td style={{ width: "150px", whiteSpace: "nowrap" }}>
 								<button className="btn btn-info btn-sm me-1" onClick={() => editarDatos(comp)}>Editar</button>
-								<button className="btn btn-danger btn-sm">Eliminar</button>
+								<button className="btn btn-danger btn-sm" onClick={() => eliminarComponente(comp.id_componente, onDeleteSuccess)}>Eliminar</button>
 							</td>
 						</tr>
 					))

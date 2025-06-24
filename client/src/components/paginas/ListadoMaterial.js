@@ -229,6 +229,8 @@ const ListadoMaterial = () => {
                 editarDatos={(componente) =>
                   acciones.editarDatos(componente, setMasivo, setRegistroEditando, setRegistros)
                 }
+                eliminarComponente={acciones.eliminarComponente}
+                onDeleteSuccess={fetchData}
               />
             )}
             {pestanaActiva === "pmt" && (
@@ -237,6 +239,8 @@ const ListadoMaterial = () => {
                 editarDatos={(pmt) =>
                   acciones.editarDatos(pmt, setMasivo, setRegistroEditando, setRegistros)
                 }
+                eliminarPMT={acciones.eliminarPMT}
+                onDeleteSuccess={fetchData}
               />
             )}
             <PaginacionListado

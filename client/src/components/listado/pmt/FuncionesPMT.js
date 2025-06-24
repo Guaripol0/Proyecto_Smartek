@@ -91,3 +91,25 @@ export const registrar = async ({ registros, equipoSeleccionado, setRegistros, s
     Swal.fire({ icon: 'error', title: 'Error al registrar PMT', text: err.response?.data || 'Error interno' });
   }
 };
+
+export const eliminarPMT = (id_pmt, onDeleteSuccess) => {
+  Swal.fire({
+    title: '¿Estás seguro?',
+    text: "Esta acción no se puede deshacer",
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#d33',
+    cancelButtonColor: '#3085d6',
+    confirmButtonText: 'Sí, eliminar'
+  }).then(async (result) => {
+    if (result.isConfirmed) {
+      try {
+        await axios.delete(`http://localhost:3001/listado/pmt/delete/${id_pmt}`);
+        Swal.fire('Eliminado', 'El registro ha sido eliminado.', 'success');
+        if (onDeleteSuccess) onDeleteSuccess();
+      } catch (error) {
+        Swal.fire('Error', 'No se pudo eliminar el registro.', 'error');
+      }
+    }
+  });
+};

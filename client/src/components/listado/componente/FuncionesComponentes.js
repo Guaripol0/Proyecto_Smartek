@@ -94,3 +94,25 @@ export const registrar = async ({ registros, equipoSeleccionado, setRegistros, s
     Swal.fire({ icon: 'error', title: 'Error al registrar componentes', text: err.response?.data || 'Error interno' });
   }
 };
+
+export const eliminarComponente = (id_componente, onDeleteSuccess) => {
+  Swal.fire({
+    title: '¿Estás seguro?',
+    text: "Esta acción eliminará el componente",
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#d33',
+    cancelButtonColor: '#3085d6',
+    confirmButtonText: 'Sí, eliminar'
+  }).then(async (result) => {
+    if (result.isConfirmed) {
+      try {
+        await axios.delete(`http://localhost:3001/listado/componente/delete/${id_componente}`);
+        Swal.fire('Eliminado', 'Componente eliminado correctamente.', 'success');
+        if (onDeleteSuccess) onDeleteSuccess();
+      } catch (error) {
+        Swal.fire('Error', 'No se pudo eliminar el componente.', 'error');
+      }
+    }
+  });
+};
