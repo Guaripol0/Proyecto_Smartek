@@ -120,12 +120,9 @@ const ListadoMaterial = () => {
     <div className="container">
       <div className="card text-center">
         <div className="card-header">
-          <h5 className="card-title">Listado de Materiales</h5>
+          <h5 className="card-title">Registro de Listado de Materiales</h5>
         </div>
         <div className="card-body">
-          <div className="text-start border-bottom pb-2 mb-3">
-            <h5 className="text-center">Registro de Listado de Materiales</h5>
-          </div>
           <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap">
             <div className="d-flex gap-2">
               <div className="dropdown">

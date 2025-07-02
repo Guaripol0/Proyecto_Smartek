@@ -27,6 +27,9 @@ const Navbar = () => {
                         <li className="nav-item">
                             <Link className="nav-link nav-link-custom" to='/listado'>Listados</Link>
                         </li>
+                        <li>
+                            <Link className="nav-link nav-link-custom" to='/compras'>Compras</Link>
+                        </li>
                     </ul>
                     <div className="nav-item ms-auto">
                         <button className="btn btn-outline-light ms-2">

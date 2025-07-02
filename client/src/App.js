@@ -6,6 +6,7 @@ import Principal from './components/paginas/Principal';
 import Ot from './components/paginas/Ot';
 import Equipo from './components/paginas/Equipo';
 import ListadoMaterial from './components/paginas/ListadoMaterial';
+import Compras from './components/paginas/Compras';
 
 function App() {
 
@@ -20,6 +21,7 @@ function App() {
           <Route path='/equipos/:id_ot' element={<Equipo/>}/>
           <Route path='/listado' element={<ListadoMaterial/>}/>
           <Route path="/listado/:id_ot/:id_equipo" element={<ListadoMaterial/>} />
+          <Route path="/compras" element={<Compras />} />
         </Routes>
       </Router>
     </div>  
