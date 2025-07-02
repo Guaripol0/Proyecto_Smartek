@@ -103,7 +103,7 @@ const ListadoMaterial = () => {
         setComponentesPaginados(res.data.data);
       } else if (pestanaActiva === "pmt") {
         setPmtPaginados(res.data.data);
-      } else {
+      } else if (pestanaActiva === "pernos") {
         setPernosPaginados(res.data.data);
       }
       setTotalPaginasListado(res.data.totalPages);
@@ -196,7 +196,6 @@ const ListadoMaterial = () => {
               <button
                 className={`nav-link ${pestanaActiva === "pernos" ? "active" : ""}`}
                 onClick={() => setPestanaActiva("pernos")}
-                disabled={true}
               >
                 Pernos
               </button>

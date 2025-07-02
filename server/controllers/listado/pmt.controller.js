@@ -98,7 +98,7 @@ exports.update_pmt = async (req, res) => {
 
 	try{
 		await pool.query(
-			"UPDATE pmt SET marca = $1, plano = $2, material = $3, proceso = $4, caracteristicas = $5, largo = $6, requerido = $7, conjunto = $8 WHERE id_pmt = $9",
+			`UPDATE pmt SET marca = $1, plano = $2, material = $3, proceso = $4, caracteristicas = $5, largo = $6, requerido = $7, conjunto = $8 WHERE id_pmt = $9`,
 			[marca, plano, material, proceso, caracteristicas, largo, requerido, conjunto, id_pmt]
 		);
 		res.status(200).send("PMT actualizado exitosamente");
