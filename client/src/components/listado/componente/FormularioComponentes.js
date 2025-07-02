@@ -12,8 +12,6 @@ const placeholders = {
 };
 
 const FormularioComponentes = ({ 
-	otSeleccionada,
-	equipoSeleccionado,
 	registros,
 	masivo,
 	actualizarCampo,
@@ -103,7 +101,7 @@ const FormularioComponentes = ({
 										className="form-control"
 										placeholder={placeholders[campo]}
 										value={registro[campo]??""} 
-										onChange={(e)=>actualizarCampo(index, campo, e.target.value)}
+										onChange={(e)=>actualizarCampo(index, campo, e.target.value, setRegistros)}
 										onPaste={campo==="pieza"? (e) => handlePasteEnCampo(e, index, setMasivo, setRegistros, registroVacio) : undefined}
 										onKeyDown={(e)=>{
 											lastFocused.current = { index, campo };
@@ -146,7 +144,7 @@ const FormularioComponentes = ({
 								className="form-control"
 								placeholder={placeholders[campo]}
 								value={registros[0][campo]??""}
-								onChange={(e)=>actualizarCampo(0, campo, e.target.value)}
+								onChange={(e)=>actualizarCampo(0, campo, e.target.value, setRegistros)}
 								onPaste={campo === "pieza" ? (e) => handlePasteEnCampo(e, 0, setMasivo, setRegistros, registroVacio) : undefined}
 								onKeyDown={(e) => {
 									lastFocused.current= { index: 0, campo };

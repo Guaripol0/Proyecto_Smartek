@@ -10,10 +10,7 @@ export const actualizarDatos =(registros, setRegistros, setRegistroEditando, reg
 	axios.put(`http://localhost:3001/listado/pmt/update/${registroEditando}`, {
 		...r,
 	}).then(()=>{
-		Swal.fire({
-			icon: 'success',
-			title: 'PMT actualizado correctamente'
-		});
+		Swal.fire({icon: 'success', title: 'PMT actualizado correctamente'});
 		setRegistroEditando(null);
 		setRegistros([registroVacio]);
 		if (onRegistroExitoso) onRegistroExitoso(); // refrescar tabla
@@ -113,3 +110,12 @@ export const eliminarPMT = (id_pmt, onDeleteSuccess) => {
     }
   });
 };
+
+export const actualizarCampo=(index, campo, value, setRegistros)=>{
+	setRegistros((prev) => {
+		const copia = [...prev];
+		if (!copia[index]) copia[index] = { ...registroVacio };
+		copia[index][campo] = value;
+		return copia;
+	});
+}

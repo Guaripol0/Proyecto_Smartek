@@ -15,8 +15,6 @@ export const editarDatos = (componente, setMasivo, setRegistroEditando, setRegis
 		cantidad: componente.cantidad,
 		unidad: componente.unidad,
 		material: componente.material,
-		id_listado: componente.id_listado,
-		ingresa: componente.ingresa
 	}]);
 };
 
@@ -24,8 +22,6 @@ export const actualizarDatos = (registros, setRegistros, setRegistroEditando, re
 	const r = registros[0];
 	axios.put(`http://localhost:3001/listado/componente/update/${registroEditando}`, {
 		...r,
-		id_listado: r.id_listado,
-		ingresa: r.ingresa
 	}).then(() => {
 		Swal.fire({ icon: 'success', title: 'Componente actualizado correctamente' });
 		setRegistroEditando(null);
@@ -34,8 +30,10 @@ export const actualizarDatos = (registros, setRegistros, setRegistroEditando, re
 	}).catch((error) => {
 		Swal.fire({
 			icon: 'error',
-			title: 'Oops...',
-			text: error.response?.data || 'Error interno al actualizar'
+			title: 'Oops....',
+			text: JSON.parse(JSON.stringify(error)).message === "Network Error"
+				? "Error de conexión, intente más tarde"
+				: JSON.parse(JSON.stringify(error)).message,
 		});
 	});
 };
@@ -116,3 +114,12 @@ export const eliminarComponente = (id_componente, onDeleteSuccess) => {
     }
   });
 };
+
+export const actualizarCampo = (index, campo, value, setRegistros) => {
+  setRegistros((prev) => {
+    const copia = [...prev];
+    if (!copia[index]) copia[index] = { ...registroVacio };
+    copia[index][campo] = value;
+    return copia;
+  });
+}

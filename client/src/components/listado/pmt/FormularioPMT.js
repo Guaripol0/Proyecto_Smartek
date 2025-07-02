@@ -97,7 +97,7 @@ const FormularioPMT = ({
 									id={`input-${campo}-${index}`}
 									placeholder={placeholders[campo]}
 									value={registro[campo] ?? ""}
-									onChange={(e)=>actualizarCampo(index, campo, e.target.value)}
+									onChange={(e)=>actualizarCampo(index, campo, e.target.value, setRegistros)}
 									onPaste={campo==="marca"? (e) => handlePasteEnCampo(e, index, setMasivo, setRegistros) : undefined}
 									onKeyDown={(e)=>{
 										lastFocused.current = { index, campo };
@@ -140,7 +140,7 @@ const FormularioPMT = ({
 							className="form-control"
 							placeholder={placeholders[campo]}
 							value={registros[0][campo]??""}
-							onChange={(e)=>actualizarCampo(0, campo, e.target.value)}
+							onChange={(e)=>actualizarCampo(0, campo, e.target.value, setRegistros)}
 							onPaste={campo === "marca" ? (e) => handlePasteEnCampo(e, 0, setMasivo, setRegistros) : undefined}
 							onKeyDown={(e) => {
 								lastFocused.current= { index: 0, campo };

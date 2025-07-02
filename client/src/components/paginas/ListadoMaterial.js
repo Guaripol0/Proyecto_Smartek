@@ -209,7 +209,7 @@ const ListadoMaterial = () => {
               equipoSeleccionado={equipoSeleccionado}
               registros={registros}
               masivo={masivo}
-              actualizarDatos={() => acciones.actualizarDatos({ registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso: fetchData })}
+              actualizarCampo={(index, campo, value) => acciones.actualizarCampo(index, campo, value, setRegistros)}
               setRegistros={setRegistros}
               registroVacio={acciones.registroVacio}
               setMasivo={setMasivo}
@@ -221,7 +221,7 @@ const ListadoMaterial = () => {
               equipoSeleccionado={equipoSeleccionado}
               registros={registros}
               masivo={masivo}
-              actualizarDatos={() => acciones.actualizarDatos({ registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso: fetchData })}
+              actualizarCampo={(index, campo, value)=>acciones.actualizarCampo(index, campo, value, setRegistros)}
               setRegistros={setRegistros}
               registroVacio={acciones.registroVacio}
               setMasivo={setMasivo}
@@ -233,7 +233,7 @@ const ListadoMaterial = () => {
               equipoSeleccionado={equipoSeleccionado}
               registros={registros}
               masivo={masivo}
-              actualizarDatos={() => acciones.actualizarDatos({ registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso: fetchData })}
+              actualizarCampo={(index, campo, value)=>acciones.actualizarCampo(index, campo, value, setRegistros)}
               setRegistros={setRegistros}
               registroVacio={acciones.registroVacio}
               setMasivo={setMasivo}
@@ -245,7 +245,7 @@ const ListadoMaterial = () => {
             masivo={masivo}
             registroEditando={registroEditando}
             registrar={() => acciones.registrar({ registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso: fetchData })}
-            actualizarDatos={() => acciones.actualizarDatos({ registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso: fetchData })}
+            actualizarDatos={() => acciones.actualizarDatos( registros, setRegistros, setRegistroEditando, registroEditando, fetchData )}
             limpiarCampos={limpiarCampos}
             registros={registros}
             setMasivo={setMasivo}
