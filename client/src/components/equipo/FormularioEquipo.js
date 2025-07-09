@@ -2,7 +2,8 @@ import React, { useRef, useEffect } from "react";
 
 const placeholders = {
   nro_equipo: "Nro equipo",
-  nombre_equipo: "Nombre"
+  nombre_equipo: "Nombre",
+  presupuesto: "Presupuesto"
 };
 
 const FormularioEquipo = ({
@@ -15,7 +16,7 @@ const FormularioEquipo = ({
   setMasivo
 }) => {
   const inputRefs = useRef([]);
-  const campos = ["nro_equipo", "nombre_equipo"];
+  const campos = ["nro_equipo", "nombre_equipo", "presupuesto"];
 	const lastFocused = useRef({ index:0, campo: "nro_equipo"});
 
 	useEffect(() => {
@@ -85,7 +86,7 @@ const FormularioEquipo = ({
           {registros.map((registro, index) => (
             <div className="input-group m-2" key={index}>
               <span className="input-group-text">Crear equipo</span>
-              {["nro_equipo", "nombre_equipo"].map((campo) => (
+              {["nro_equipo", "nombre_equipo", "presupuesto"].map((campo) => (
                 <input
                   key={campo}
                   className="form-control"

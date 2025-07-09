@@ -130,7 +130,7 @@ function InformacionOtModal({ ot }) {
                     data-bs-dismiss="modal"
                     onClick={() => navigate("/equipos", { state: { otSeleccionada: ot } })}
                   >
-                    Agregar equipos
+                    Gestionar equipos
                   </button>
                 )}
               </div>

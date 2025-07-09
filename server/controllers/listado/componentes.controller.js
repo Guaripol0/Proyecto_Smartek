@@ -54,8 +54,6 @@ exports.get_componentesByEquipoIdPaged = async (req, res) => {
   const tipo = 'componente';
   const offset = (page - 1) * limit;
 
-  
-
   try {
     const total = await pool.query(
       `SELECT COUNT(*) FROM componente c
@@ -67,7 +65,7 @@ exports.get_componentesByEquipoIdPaged = async (req, res) => {
     const totalPages = Math.ceil(total.rows[0].count / limit);
 
     const result = await pool.query(
-      `SELECT c.*, c.ingresa, l.fecha_ingreso
+      `SELECT c.*, l.id_equipo
        FROM componente c
        JOIN listado l ON c.id_listado = l.id_listado
        WHERE l.id_equipo = $1 AND l.tipo = $2

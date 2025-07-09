@@ -140,8 +140,8 @@ const Ot = () => {
 
   // Validación de campos
   const validarRegistro = (reg) => {
-    const { ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto } = reg;
-    if (!ot || !nombre || !cliente || !fecha_inicio || !fecha_fin || !presupuesto) return "Campos incompletos";
+    const { ot, nombre, cliente, fecha_inicio, fecha_fin} = reg;
+    if (!ot || !nombre || !cliente || !fecha_inicio || !fecha_fin) return "Campos incompletos";
     if (!esFechaValida(fecha_inicio) || !esFechaValida(fecha_fin)) return "Formato de fecha incorrecto";
     if (new Date(fecha_inicio) > new Date(fecha_fin)) return "Fecha de inicio posterior a entrega";
     return null;

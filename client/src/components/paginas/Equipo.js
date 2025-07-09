@@ -9,7 +9,7 @@ import PaginacionEquipo from '../equipo/PaginacionEquipo';
 import { useLocation } from "react-router-dom";
 
 const Equipo = () => {
-	const registroVacio = { nro_equipo: '', nombre_equipo: '' }
+	const registroVacio = { nro_equipo: '', nombre_equipo: '', presupuesto: ''}
 	//control dinamico
 	const [registros, setRegistros] = useState([registroVacio]);
 	//control de paginas
@@ -70,7 +70,8 @@ const Equipo = () => {
 			const columnas = fila.split("\t");
 			return {
 				nro_equipo: columnas[0]?.trim() || '',
-				nombre_equipo: columnas[1]?.trim() || ''
+				nombre_equipo: columnas[1]?.trim() || '',
+				presupuesto: columnas[2]?.trim() || ''
 			}
 		});
 		if (filas.length > 1) setMasivo(true);
@@ -88,8 +89,8 @@ const Equipo = () => {
 	};
 
 	const validarRegistro = (reg) => {
-		const { nro_equipo, nombre_equipo } = reg;
-		if (!nro_equipo || !nombre_equipo) return "Campos incompletos";
+		const { nro_equipo, nombre_equipo, presupuesto } = reg;
+		if (!nro_equipo || !nombre_equipo || !presupuesto) return "Campos incompletos";
 		return null;
 	}
 
@@ -107,6 +108,8 @@ const Equipo = () => {
 		const payload = registros.length === 1
 			? { ...registros[0], costo: 0, id_ot: otSeleccionada?.id_ot }
 			: registros.map(r => ({ ...r, costo: 0, id_ot: otSeleccionada?.id_ot }));
+			console.log(registros)
+			console.log("Payload enviado:", payload);
 			axios.post(`http://localhost:3001/equipo${url}`, payload)
 			.then(res => {
 				if (registros.length === 1) {
@@ -151,9 +154,9 @@ const Equipo = () => {
 			});
 			return;
 		}
-		axios.put(`http://localhost:3001/equipo/update/${registroEditando}`, {
+		axios.put(`http://localhost:3001/equipo/update/${registroEditando.id_equipo}`, {
 			...r,
-			costo: 0,
+			costo: registroEditando.costo,
 			id_ot: otSeleccionada?.id_ot
 		}).then(() => {
 			Swal.fire({
@@ -205,10 +208,11 @@ const Equipo = () => {
 
 	const editarDatos = (equipo) => {
 		setMasivo(false);
-		setRegistroEditando(equipo.id_equipo);
+		setRegistroEditando(equipo);
 		setRegistros([{
 			nro_equipo: equipo.nro_equipo,
-			nombre_equipo: equipo.nombre_equipo
+			nombre_equipo: equipo.nombre_equipo,
+			presupuesto: equipo.presupuesto
 		}]);
 	};
 

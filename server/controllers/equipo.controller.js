@@ -1,4 +1,6 @@
 const pool = require("../db");
+const { actualizarPresupuestoOt } = require("../utils/ot");
+
 
 // Validar si la OT está cerrada antes de permitir insertar
 async function verificarOtActiva(client, id_ot) {
@@ -10,16 +12,18 @@ async function verificarOtActiva(client, id_ot) {
 
 // Crear un solo equipo
 exports.create = async (req, res) => {
-	const { nro_equipo, nombre_equipo, id_ot } = req.body;
+	const { nro_equipo, nombre_equipo, id_ot, presupuesto} = req.body;
 	const client = await pool.connect();
 
 	try {
 		await verificarOtActiva(client, id_ot);
 
 		await pool.query(
-			"INSERT INTO equipo (nro_equipo, nombre_equipo, costo, id_ot) VALUES ($1, $2, 0, $3)",
-			[nro_equipo, nombre_equipo, id_ot]
+			"INSERT INTO equipo (nro_equipo, nombre_equipo, costo, id_ot, presupuesto) VALUES ($1, $2, 0, $3, $4)",
+			[nro_equipo, nombre_equipo, id_ot, presupuesto]
 		);
+    await actualizarPresupuestoOt(id_ot);
+    await client.query("COMMIT");
 		res.status(200).send("Equipo registrado exitosamente");
 	} catch (err) {
 		if (err.code === "23505") {
@@ -46,9 +50,9 @@ exports.createMultiple = async (req, res) => {
     for (const reg of registros) {
       try {
         await client.query(
-          `INSERT INTO equipo (nro_equipo, nombre_equipo, costo, id_ot)
-           VALUES ($1, $2, 0, $3)`,
-          [reg.nro_equipo, reg.nombre_equipo, reg.id_ot]
+          `INSERT INTO equipo (nro_equipo, nombre_equipo, costo, id_ot, presupuesto)
+           VALUES ($1, $2, 0, $3, $4)`,
+          [reg.nro_equipo, reg.nombre_equipo, reg.id_ot, reg.presupuesto]
         );
         insertados.push(reg.nro_equipo);
       } catch (err) {
@@ -59,7 +63,9 @@ exports.createMultiple = async (req, res) => {
         }
       }
     }
-
+		if (insertados.length > 0) {
+      await actualizarPresupuestoOt(registros[0].id_ot);
+    }
     await client.query("COMMIT");
     res.status(200).json({ mensaje: "Proceso completado", insertados, duplicados });
   } catch (err) {
@@ -87,15 +93,23 @@ exports.findByOtId = async (req, res) => {
 
 exports.update = async (req, res) => {
 	const { id_equipo } = req.params;
-	const { nro_equipo, nombre_equipo, costo} = req.body;
+	const { nro_equipo, nombre_equipo, costo, presupuesto} = req.body;
 
-	try {
-		await pool.query(
-			"UPDATE equipo SET nro_equipo = $1, nombre_equipo = $2, costo = $3 WHERE id_equipo = $4",
-			[nro_equipo, nombre_equipo, costo, id_equipo]
-		);
-		res.status(200).send("Equipo actualizado exitosamente");
-	} catch (err) {
+
+  try {
+    const result = await pool.query("SELECT id_ot FROM equipo WHERE id_equipo = $1", [id_equipo]);
+    if (result.rowCount === 0) return res.status(404).send("Equipo no encontrado");
+
+    const id_ot = result.rows[0].id_ot;
+
+    await pool.query(
+      "UPDATE equipo SET nro_equipo = $1, nombre_equipo = $2, costo = $3, presupuesto = $4 WHERE id_equipo = $5",
+      [nro_equipo, nombre_equipo, costo, presupuesto, id_equipo]
+    );
+
+    await actualizarPresupuestoOt(id_ot);
+    res.status(200).send("Equipo actualizado exitosamente");
+  } catch (err) {
 		console.error(err);
 		res.status(500).send("Error al actualizar el equipo");
 	}
@@ -113,6 +127,7 @@ exports.remove = async (req, res) => {
 
     const result = await pool.query('DELETE FROM equipo WHERE id_equipo = $1', [id_equipo]);
     if (result.rowCount === 0) return res.status(404).send("Equipo no encontrado");
+		await actualizarPresupuestoOt(id_ot);
     res.status(200).send("Equipo eliminado exitosamente");
   } catch (err) {
     console.error(err);

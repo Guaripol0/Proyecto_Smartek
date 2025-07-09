@@ -6,7 +6,7 @@ exports.createOne = async (req, res) => {
   try {
     await pool.query(
       `INSERT INTO ot (ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto, coste_ot, estado_ot)
-       VALUES ($1, $2, $3, $4, $5, $6, 0, true)`,
+       VALUES ($1, $2, $3, $4, $5, 0, 0, true)`,
       [ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto]
     );
     res.status(200).send("OT registrada exitosamente");
@@ -34,7 +34,7 @@ exports.createMultiple = async (req, res) => {
         await client.query("BEGIN");
         await client.query(
           `INSERT INTO ot (ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto, estado_ot, coste_ot)
-           VALUES ($1, $2, $3, $4, $5, $6, true, 0)`,
+           VALUES ($1, $2, $3, $4, $5, 0, true, 0)`,
           [reg.ot, reg.nombre, reg.cliente, reg.fecha_inicio, reg.fecha_fin, reg.presupuesto]
         );
         await client.query("COMMIT");

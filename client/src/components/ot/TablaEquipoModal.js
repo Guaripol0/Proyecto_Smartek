@@ -7,8 +7,8 @@ const TablaEquipoModal = ({ equipoList, editarDatos, eliminarDatos, simple = fal
         <tr>
           <th>Nro Equipo</th>
           <th>Nombre Equipo</th>
+          <th>Presupuesto</th>
           <th>Costo</th>
-          {!simple && <th style={{ width: "220px" }}>Acciones</th>}
         </tr>
       </thead>
       <tbody>
@@ -23,14 +23,8 @@ const TablaEquipoModal = ({ equipoList, editarDatos, eliminarDatos, simple = fal
             <tr key={i}>
               <td>{equipo.nro_equipo}</td>
               <td>{equipo.nombre_equipo}</td>
+              <td>${equipo.presupuesto}</td>
               <td>${equipo.costo}</td>
-              {!simple && (
-                <td className="d-flex gap-1 justify-content-center">
-                  <button className="btn btn-info btn-sm" onClick={() => editarDatos(equipo)}>Editar</button>
-                  <button className="btn btn-danger btn-sm" onClick={() => eliminarDatos(equipo)}>Eliminar</button>
-                  <button className="btn btn-secondary btn-sm">Listado</button>
-                </td>
-              )}
             </tr>
           ))
         )}

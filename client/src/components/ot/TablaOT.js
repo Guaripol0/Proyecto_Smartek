@@ -11,7 +11,6 @@ const TablaOT = ({ OTList, editarDatos, eliminarDatos}) => {
           <th>Cliente</th>
           <th>Fecha de Venta</th>
           <th>Fecha de Entrega</th>
-          <th>Presupuesto</th>
           <th>Acciones</th>
         </tr>
       </thead>
@@ -28,7 +27,6 @@ const TablaOT = ({ OTList, editarDatos, eliminarDatos}) => {
               <td>{val.cliente}</td>
               <td>{val.fecha_inicio?.split("T")[0]}</td>
               <td>{val.fecha_fin?.split("T")[0]}</td>
-              <td>${val.presupuesto}</td>
               <td>
                 {val.estado_ot ? (
                   <>

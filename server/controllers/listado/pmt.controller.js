@@ -63,7 +63,7 @@ exports.get_pmtByEquipoIdPaged = async (req, res) => {
     const totalPages = Math.ceil(total.rows[0].count / limit);
 
     const result = await pool.query(
-      `SELECT p.*, p.ingresa, l.fecha_ingreso
+      `SELECT p.*, l.id_equipo
        FROM pmt p
        JOIN listado l ON p.id_listado = l.id_listado
        WHERE l.id_equipo = $1 AND l.tipo = $2

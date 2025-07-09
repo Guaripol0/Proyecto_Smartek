@@ -67,13 +67,11 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, r
 }
 
 export const registrar = async ({registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso})=>{
-	console.log("Pernos registrados:", registros);
 	try{
 		const res = await axios.post('http://localhost:3001/listado/create/pernos',{
 			registros,
 			id_equipo: equipoSeleccionado.id_equipo
 		});
-		console.log(res.data);
 
 
 		Swal.fire({ icon:'success', title: 'Perno registrado', text: res.data});
@@ -107,11 +105,13 @@ export const eliminarPernos = (id_pernos, onDeletesuccess) => {
 	});
 };
 
-export const actualizarCampo=(index, campo, value, setRegistros)=>{
-	setRegistros((prev) => {
-		const copia = [...prev];
-		if (!copia[index]) copia[index] = { ...registroVacio };
-		copia[index][campo] = value;
-		return copia;
-	});
-}
+export const actualizarCampo = (index, campo, value, setRegistros) => {
+  setRegistros((prev) => {
+    const copia = prev.map((registro, i) =>
+      i === index
+        ? { ...(registro || { ...registroVacio }), [campo]: value }
+        : registro
+    );
+    return copia;
+  });
+};

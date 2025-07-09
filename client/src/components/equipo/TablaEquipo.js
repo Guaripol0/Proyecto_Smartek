@@ -9,6 +9,7 @@ const TablaEquipo = ({ equipoList, editarDatos, eliminarDatos}) => {
 				<tr>
 					<th>Nro Equipo</th>
 					<th>Nombre Equipo</th>
+					<th>Presupuesto</th>
 					<th>Costo</th>
 					<th style={{width:'220px'}}>Acciones</th>
 				</tr>
@@ -16,13 +17,14 @@ const TablaEquipo = ({ equipoList, editarDatos, eliminarDatos}) => {
 			<tbody>
 				{equipoList.length === 0 ? (
 					<tr>
-						<td colSpan="3" className="text-center">No hay equipos resgistrado para esta OT</td>
+						<td colSpan="5" className="text-center">No hay equipos resgistrado para esta OT</td>
 					</tr>
 				):(
 					equipoList.map((equipo,i)=>(
 						<tr key={i}>
 							<td>{equipo.nro_equipo}</td>
 							<td>{equipo.nombre_equipo}</td>
+							<td>${equipo.presupuesto}</td>
 							<td>${equipo.costo}</td>
 							<td className="d-flex gap-1 justify-content-center">
 								<button className="btn btn-info btn-sm" onClick={() => editarDatos(equipo)}>Editar</button>

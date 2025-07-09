@@ -111,11 +111,13 @@ export const eliminarPMT = (id_pmt, onDeleteSuccess) => {
   });
 };
 
-export const actualizarCampo=(index, campo, value, setRegistros)=>{
-	setRegistros((prev) => {
-		const copia = [...prev];
-		if (!copia[index]) copia[index] = { ...registroVacio };
-		copia[index][campo] = value;
-		return copia;
-	});
-}
+export const actualizarCampo = (index, campo, value, setRegistros) => {
+  setRegistros((prev) => {
+    const copia = prev.map((registro, i) =>
+      i === index
+        ? { ...(registro || { ...registroVacio }), [campo]: value }
+        : registro
+    );
+    return copia;
+  });
+};

@@ -20,7 +20,7 @@ const FormularioOT = ({
 }) => {
 
   const inputRefs = useRef([]);
-  const campos = ["ot", "nombre", "cliente", "fecha_inicio", "fecha_fin", "presupuesto"];
+  const campos = ["ot", "nombre", "cliente", "fecha_inicio", "fecha_fin"];
   const lastFocused = useRef({ index: 0, campo: "ot" });
 
   useEffect(() => {
@@ -38,7 +38,7 @@ const FormularioOT = ({
   }, [masivo, registros.length]);
 
   const handleArrowNavigation = (e, index, campo) => {
-      const campos = ["ot", "nombre", "cliente", "fecha_inicio", "fecha_fin", "presupuesto"];
+      const campos = ["ot", "nombre", "cliente", "fecha_inicio", "fecha_fin"];
       const campoIndex = campos.indexOf(campo);
 
       let targetIndex = index;
@@ -94,7 +94,7 @@ const FormularioOT = ({
           {registros.map((registro, index) => (
             <div className="input-group mb-2" key={index}>
               <span className="input-group-text">Crear OT</span>
-              {["ot", "nombre", "cliente", "fecha_inicio", "fecha_fin", "presupuesto"].map((campo) => (
+              {["ot", "nombre", "cliente", "fecha_inicio", "fecha_fin"].map((campo) => (
                 <input
                   key={campo}
                   className="form-control"

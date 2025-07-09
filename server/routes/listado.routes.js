@@ -3,6 +3,7 @@ const router = express.Router();
 const componentesController = require('../controllers/listado/componentes.controller');
 const pmtController = require('../controllers/listado/pmt.controller');
 const pernosController = require('../controllers/listado/pernos.controller');
+const planosController = require('../controllers/listado/planos.controller');
 
 //rutas para componentes
 
@@ -24,5 +25,12 @@ router.post('/create/pernos', pernosController.create_pernos);
 router.get('/pernos/:id_equipo/paged', pernosController.get_pernosByEquipoIdPaged);
 router.delete('/pernos/delete/:id_pernos', pernosController.delete_perno);
 router.put('/pernos/update/:id_pernos', pernosController.update_perno);
+
+//rutas para planos
+
+router.post('/create/planos', planosController.create_plano);
+router.get('/planos/:id_equipo/paged', planosController.get_planoByEquipoIdPaged);
+router.delete('/planos/delete/:id_plano', planosController.delete_plano);
+router.put('/planos/update/:id_plano', planosController.update_plano);
 
 module.exports = router;
