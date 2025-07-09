@@ -16,16 +16,15 @@ const FormularioPernos = ({
 	setRegistros,
 	registroVacio,
 	setMasivo
-}) =>{
-
+}) => {
 	const inputRefs = useRef([]);
 	const campos = Object.keys(placeholders);
 	const lastFocused = useRef({ index: 0, campo: "descripcion" });
 
-	useEffect(()=>{
+	useEffect(() => {
 		if (masivo){
-			setTimeout(()=>{
-				const {campo} = lastFocused.current;
+			setTimeout(() => {
+				const { campo } = lastFocused.current;
 				const ref = inputRefs.current.find(
 					(r) =>
 						r?.dataset?.campo === campo &&
@@ -36,7 +35,7 @@ const FormularioPernos = ({
 		}
 	},[masivo, registros.length]);
 
-	const handleArrowNavigation = (e, index, campo)=>{
+	const handleArrowNavigation = (e, index, campo) => {
 		const campoIndex = campos.indexOf(campo);
 		let targetIndex = index;
 		let targetCampoIndex = campoIndex;
@@ -55,7 +54,7 @@ const FormularioPernos = ({
 				targetCampoIndex = Math.min(campos.length - 1, campoIndex + 1);
 				break;
 			default:
-				return;	
+				return; 
 		}
 
 		const ref = inputRefs.current.find(
@@ -68,10 +67,10 @@ const FormularioPernos = ({
 			ref.focus();
 			lastFocused.current = { index: targetIndex, campo: campos[targetCampoIndex] };
 		}
-	}
+	};
 
 	const handleKeyDown = (e) => {
-		if(e.key==="Enter"){
+		if(e.key ==="Enter"){
 			e.preventDefault();
 			if(!masivo){
 				setMasivo(true);
@@ -79,7 +78,8 @@ const FormularioPernos = ({
 			}else{
 				setRegistros((prev) => [...prev, registroVacio]);
 			}
-	}};
+		}
+	};
 
 	if (!Array.isArray(registros) || registros.length === 0 || typeof registros[0] !== 'object') {
 		return null;
@@ -91,9 +91,9 @@ const FormularioPernos = ({
 			<div>
 				{registros.map((registro, index)=>(
 					<div className="input-group m-2" key={index}>
-						{["descripcion", "tipo", "longitud", "cantidad", "calidad"].map((campo) => (
+						{campos.map((campo) => (
 							<input
-								key={campo}
+								key={`${campo}-${index}`}
 								name={`${campo}-${index}`}
 								id={`input-${campo}-${index}`}
 								className="form-control"
@@ -104,22 +104,26 @@ const FormularioPernos = ({
 								onKeyDown={(e)=>{
 									lastFocused.current = { index, campo };
 									handleArrowNavigation(e, index, campo);
-									handleKeyDown(e, index, campo);
+									handleKeyDown(e);
 								}}
 								ref={(el) => {
 									if(el){
 										el.dataset.index = index;
 										el.dataset.campo = campo;
+										inputRefs.current = inputRefs.current.filter(
+											(r) =>
+												r &&
+												!(r.dataset.index === String(index) && r.dataset.campo === campo)
+										);
+										inputRefs.current.push(el);
 									}
-									inputRefs.current = inputRefs.current.filter((r)=> r!==null);
-									inputRefs.current.push(el);
 								}}
 							/>
 						))}
 						<button
 							className="btn btn-outline-danger"
 							onClick={()=> setRegistros((prev) => prev.filter((_, i) => i !== index))}
-						  disabled={registros.length === 1}
+							disabled={registros.length === 1}
 						>
 							X
 						</button>
@@ -162,7 +166,7 @@ const FormularioPernos = ({
 									setRegistros((prev) => [...prev, registroVacio]);
 								}, 0);
 							}
-						}}
+						}} 
 					/>
 				))}
 			</div>
