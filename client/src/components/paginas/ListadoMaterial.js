@@ -4,30 +4,45 @@ import ListadoTaller from '../listado/ListadoTaller';
 
 const ListadoMaterial = () => {
   const [seccionActiva, setSeccionActiva] = useState('registro');
+  const [subSeccionTaller, setSubSeccionTaller] = useState('pmt');
 
   const breadcrumbMap = {
     registro: 'Registro de Material',
-    listado_taller: 'Listado de Taller',
+    listado_taller_pmt: 'Listado Taller - PMT',
+    listado_taller_mh: 'Listado Taller - M&H'
   };
+
+  const cambiarSeccion = (clave) => {
+    if (clave === 'registro') {
+      setSeccionActiva('registro');
+    } else if (clave === 'listado_taller_pmt') {
+      setSeccionActiva('listado_taller');
+      setSubSeccionTaller('pmt');
+    } else if (clave === 'listado_taller_mh') {
+      setSeccionActiva('listado_taller');
+      setSubSeccionTaller('mh');
+    }
+  }
 
   return (
     <div className="container mt-3">
-            <nav aria-label="breadcrumb">
+      <nav aria-label="breadcrumb">
         <ol className="breadcrumb">
-          <li className="breadcrumb-item fw-semibold">
-            Listados Material
-          </li>
+          <li className="breadcrumb-item fw-semibold">Listados Material</li>
           <li className="breadcrumb-item active" aria-current="page">
             <div className="d-flex gap-3 flex-wrap">
-              {Object.keys(breadcrumbMap).map((clave) => (
+              {Object.entries(breadcrumbMap).map(([clave, label]) => (
                 <button
                   key={clave}
                   className={`btn btn-link p-0 m-0 ${
-                    seccionActiva === clave ? "fw-bold text-decoration-underline" : ""
+                    (seccionActiva === 'registro' && clave === 'registro') ||
+                    (seccionActiva === 'listado_taller' && `listado_taller_${subSeccionTaller}` === clave)
+                      ? "fw-bold text-decoration-underline"
+                      : ""
                   }`}
-                  onClick={() => setSeccionActiva(clave)}
+                  onClick={() => cambiarSeccion(clave)}
                 >
-                  {breadcrumbMap[clave]}
+                  {label}
                 </button>
               ))}
             </div>
@@ -37,10 +52,15 @@ const ListadoMaterial = () => {
 
       <div className="mt-4">
         {seccionActiva === 'registro' && <RegistroListado />}
-        {seccionActiva === 'listado_taller' && <ListadoTaller />}
+        {seccionActiva === 'listado_taller' && (
+          <ListadoTaller
+            subSeccionTaller={subSeccionTaller}
+            setSubSeccionTaller={setSubSeccionTaller}
+          />
+        )}
       </div>
     </div>
   );
 };
 
-export default ListadoMaterial
+export default ListadoMaterial;
