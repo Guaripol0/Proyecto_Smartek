@@ -3,7 +3,7 @@ import axios from "axios";
 import SelectSierra from "./SelectSierra";
 import TablaSierra from "./TablaSierra";
 
-const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt, titulo, trabajoDefinido, setTrabajoDefinido, pmtData, setPmtData }) => {
+const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt, titulo, trabajoDefinido, setTrabajoDefinido, pmtData, setPmtData, actualizarLista }) => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
 
 
@@ -95,6 +95,7 @@ const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt
   };
 
 
+
   return (
     <div className="border rounded">
       <div className="p-3 bg-light border rounded">
@@ -136,7 +137,10 @@ const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt
         <div className="p-3 bg-light border rounded">
           {trabajoDefinido ? (
             <>
-              <TablaSierra pmtData={pmtData} />
+              <TablaSierra 
+                pmtData={pmtData} 
+                actualizarLista={actualizarLista}
+              />
             </>
           ) : (
             <span className="text-muted">Defina OTs y equipos para el trabajo</span>

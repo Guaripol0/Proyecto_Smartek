@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import axios from 'axios';
 import Sierra from "./listadotaller/sierra/Sierra";
 
 const ListadoTaller = ({ subSeccionTaller }) => {
@@ -7,14 +8,40 @@ const ListadoTaller = ({ subSeccionTaller }) => {
   const [combinacionesSierra1, setCombinacionesSierra1] = useState([{ ot: null, equipo: null }]);
   const [equiposSierra1, setEquiposSierra1] = useState({});
   const [trabajoDefinido1, setTrabajoDefinido1] = useState(false);
-  const [pmtData1, setPmtData1] = useState([]);
   const [combinacionesSierra2, setCombinacionesSierra2] = useState([{ ot: null, equipo: null }]);
   const [equiposSierra2, setEquiposSierra2] = useState({});
   const [trabajoDefinido2, setTrabajoDefinido2] = useState(false);
-  const [pmtData2, setPmtData2] = useState([]);
+  const combinaciones = pestanaActiva === 'sierra1' ? combinacionesSierra1 : combinacionesSierra2;
 
 
+  const [pmtDataGlobal, setPmtDataGlobal] = useState([]);
 
+  const obtenerPMTData = async () => {
+    try {
+      const todasLasPeticiones = combinaciones
+        .filter(combo => combo.ot && combo.equipo)
+        .map(combo =>
+          axios.get(`http://localhost:3001/listado/pmt/${combo.equipo.value}/paged?page=1&limit=100`)
+            .then(res => ({
+              datos: res.data.data,
+              otNombre: combo.ot.label
+            }))
+        );
+
+      const respuestas = await Promise.all(todasLasPeticiones);
+      const datosConsolidados = respuestas.flatMap(({ datos, otNombre }) =>
+        datos
+          .filter(pmt => pmt.material === 'F' || pmt.material === 'M')
+          .map(pmt => ({ ...pmt, otNombre }))
+      );
+      setPmtDataGlobal(datosConsolidados);
+    } catch (error) {
+      console.error("Error al obtener datos PMT:", error);
+    }
+  };
+  const actualizarLista = async (combinaciones) => {
+    await obtenerPMTData(combinaciones);
+  };
 
   return (
     <div className="container">
@@ -61,8 +88,9 @@ const ListadoTaller = ({ subSeccionTaller }) => {
                   titulo="Sierra 1"
                   trabajoDefinido={trabajoDefinido1}
                   setTrabajoDefinido={setTrabajoDefinido1}
-                  pmtData={pmtData1}
-                  setPmtData={setPmtData1}
+                  pmtData={pmtDataGlobal} 
+                  setPmtData={setPmtDataGlobal}
+                  actualizarLista={() => actualizarLista(combinacionesSierra1)}
                 />
               )}
               {pestanaActiva === 'sierra2' && (
@@ -74,8 +102,9 @@ const ListadoTaller = ({ subSeccionTaller }) => {
                   titulo="Sierra 2"
                   trabajoDefinido={trabajoDefinido2}
                   setTrabajoDefinido={setTrabajoDefinido2}
-                  pmtData={pmtData2}
-                  setPmtData={setPmtData2}
+                  pmtData={pmtDataGlobal} 
+                  setPmtData={setPmtDataGlobal}
+                  actualizarLista={() => actualizarLista(combinacionesSierra2)}
                 />
               )}
             </>
