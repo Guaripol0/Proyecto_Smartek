@@ -2,10 +2,8 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import SelectSierra from "./SelectSierra";
 
-const Sierra = () => {
+const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt, titulo }) => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
-  const [equiposPorOt, setEquiposPorOt] = useState({});
-  const [combinaciones, setCombinaciones] = useState([{ ot: null, equipo: null }]);
 
   useEffect(() => {
     axios.get("http://localhost:3001/ot/activas")
@@ -36,8 +34,7 @@ const Sierra = () => {
   };
 
   const agregarFila = () => {
-    const ultimaOt = combinaciones[0]?.ot ?? null;
-    setCombinaciones([...combinaciones, { ot: ultimaOt, equipo: null }]);
+    setCombinaciones(prev => [...prev, { ot: null, equipo: null}]);
   };
 
   const eliminarFila = (index) => {
@@ -54,7 +51,7 @@ const Sierra = () => {
     <div className="container">
       <div className="card text-center">
         <div className="card-header">
-          <h5 className="card-title">Sierra</h5>
+          <h5 className="card-title">{titulo}</h5>
         </div>
         <div className="card-body">
           {combinaciones.map((combo, index) => (

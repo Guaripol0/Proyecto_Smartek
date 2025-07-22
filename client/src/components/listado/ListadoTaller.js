@@ -1,8 +1,13 @@
 import React, { useState } from 'react';
-import Sierra from './listadotaller/sierra/Sierra';
+import Sierra from "./listadotaller/sierra/Sierra";
 
 const ListadoTaller = ({ subSeccionTaller }) => {
   const [pestanaActiva, setPestanaActiva] = useState('sierra1');
+  //estados independientes para cada sección de la sierra
+  const [combinacionesSierra1, setCombinacionesSierra1] = useState([{ ot: null, equipo: null }]);
+  const [equiposSierra1, setEquiposSierra1] = useState({});
+  const [combinacionesSierra2, setCombinacionesSierra2] = useState([{ ot: null, equipo: null }]);
+  const [equiposSierra2, setEquiposSierra2] = useState({});
 
   return (
     <div className="container">
@@ -40,7 +45,24 @@ const ListadoTaller = ({ subSeccionTaller }) => {
                 </li>
               </ul>
 
-              {pestanaActiva === 'sierra1' && <Sierra />}
+              {pestanaActiva === 'sierra1' && (
+                <Sierra
+                  combinaciones={combinacionesSierra1}
+                  setCombinaciones={setCombinacionesSierra1}
+                  equiposPorOt={equiposSierra1}
+                  setEquiposPorOt={setEquiposSierra1}
+                  titulo="Sierra 1"
+                />
+              )}
+              {pestanaActiva === 'sierra2' && (
+                <Sierra
+                  combinaciones={combinacionesSierra2}
+                  setCombinaciones={setCombinacionesSierra2}
+                  equiposPorOt={equiposSierra2}
+                  setEquiposPorOt={setEquiposSierra2}
+                  titulo="Sierra 2"
+                />
+              )}
             </>
           )}
 

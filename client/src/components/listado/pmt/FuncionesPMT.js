@@ -5,25 +5,44 @@ export const registroVacio = {
   marca: "", plano: "", material: "", proceso: "", caracteristicas: "", largo: "", requerido: "", conjunto: "",
 };
 
-export const actualizarDatos =(registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso)=>{
-	const r = registros[0];
-	axios.put(`http://localhost:3001/listado/pmt/update/${registroEditando}`, {
-		...r,
-	}).then(()=>{
-		Swal.fire({icon: 'success', title: 'PMT actualizado correctamente'});
-		setRegistroEditando(null);
-		setRegistros([registroVacio]);
-		if (onRegistroExitoso) onRegistroExitoso(); // refrescar tabla
-	}).catch((error)=>{
-		Swal.fire({
-			icon: 'error',
-			title: 'Oops....',
-			text: JSON.parse(JSON.stringify(error)).message === "Network Error"
-				? "Error de conexión, intente más tarde"
-				: JSON.parse(JSON.stringify(error)).message,
-		});
-	});
+export const actualizarDatos = (
+  registros,
+  setRegistros,
+  setRegistroEditando,
+  registroEditando,
+  onRegistroExitoso
+) => {
+  const r = registros[0];
+  const material = r.material?.trim().toUpperCase();
+  if (material !== "F" && material !== "M" && material !== "L") {
+    Swal.fire({
+      icon: 'error',
+      title: 'Material inválido',
+      html: `El material "${r.material}" no es válido. Solo se permiten F, M o L.`,
+    });
+    return; // evita limpiar campos
+  }
+  axios.put(`http://localhost:3001/listado/pmt/update/${registroEditando}`, {
+    ...r,
+    material,
+  })
+    .then(() => {
+      Swal.fire({ icon: 'success', title: 'PMT actualizado correctamente' });
+      setRegistroEditando(null);
+      setRegistros([registroVacio]);
+      if (onRegistroExitoso) onRegistroExitoso();
+    })
+    .catch((error) => {
+      Swal.fire({
+        icon: 'error',
+        title: 'Oops....',
+        text: JSON.parse(JSON.stringify(error)).message === "Network Error"
+          ? "Error de conexión, intente más tarde"
+          : JSON.parse(JSON.stringify(error)).message,
+      });
+    });
 };
+
 
 export const editarDatos =(pmt, setMasivo, setRegistroEditando, setRegistros)=>{
 	setMasivo(false);
@@ -72,7 +91,24 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros) =
 	});
 };
 
-export const registrar = async ({ registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso}) => {
+export const registrar = async ({ registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso }) => {
+  // Normalizar y validar materiales antes de enviar
+  const materialesInvalidos = registros
+    .map((r, i) => ({ index: i + 1, valor: r.material?.trim().toUpperCase() }))
+    .filter(({ valor }) => valor !== "F" && valor !== "M" && valor !== "L");
+
+  if (materialesInvalidos.length > 0) {
+    const detalleErrores = materialesInvalidos
+      .map(({ index, valor }) => `Fila ${index}: material inválido "${valor}"`)
+      .join("<br/>");
+
+    Swal.fire({
+      icon: 'error',
+      title: 'Error en Material',
+      html: `Se encontraron valores no válidos en material:<br/>${detalleErrores}`,
+    });
+    return; // corta la ejecución, no se limpia el formulario
+  }
 
   try {
     const res = await axios.post('http://localhost:3001/listado/create/pmt', {
@@ -81,13 +117,14 @@ export const registrar = async ({ registros, equipoSeleccionado, setRegistros, s
     });
 
     Swal.fire({ icon: 'success', title: 'PMT registrados', text: res.data });
-		setRegistros([registroVacio]);
-		setMasivo(false);
-		if (onRegistroExitoso) onRegistroExitoso(); // refrescar tabla
+    setRegistros([registroVacio]);
+    setMasivo(false);
+    if (onRegistroExitoso) onRegistroExitoso();
   } catch (err) {
     Swal.fire({ icon: 'error', title: 'Error al registrar PMT', text: err.response?.data || 'Error interno' });
   }
 };
+
 
 export const eliminarPMT = (id_pmt, onDeleteSuccess) => {
   Swal.fire({
