@@ -1,4 +1,4 @@
-import React, {useRef, useEffect} from "react";
+import React, { useRef, useEffect } from "react";
 import { handlePasteEnCampo } from './FuncionesPernos';
 
 const placeholders = {
@@ -22,7 +22,7 @@ const FormularioPernos = ({
 	const lastFocused = useRef({ index: 0, campo: "descripcion" });
 
 	useEffect(() => {
-		if (masivo){
+		if (masivo) {
 			setTimeout(() => {
 				const { campo } = lastFocused.current;
 				const ref = inputRefs.current.find(
@@ -31,9 +31,9 @@ const FormularioPernos = ({
 						parseInt(r?.dataset?.index) === registros.length - 1
 				);
 				if (ref) ref.focus();
-			},0);
+			}, 0);
 		}
-	},[masivo, registros.length]);
+	}, [masivo, registros.length]);
 
 	const handleArrowNavigation = (e, index, campo) => {
 		const campoIndex = campos.indexOf(campo);
@@ -54,7 +54,7 @@ const FormularioPernos = ({
 				targetCampoIndex = Math.min(campos.length - 1, campoIndex + 1);
 				break;
 			default:
-				return; 
+				return;
 		}
 
 		const ref = inputRefs.current.find(
@@ -70,12 +70,12 @@ const FormularioPernos = ({
 	};
 
 	const handleKeyDown = (e) => {
-		if(e.key ==="Enter"){
+		if (e.key === "Enter") {
 			e.preventDefault();
-			if(!masivo){
+			if (!masivo) {
 				setMasivo(true);
 				setRegistros((prev) => [...prev, registroVacio]);
-			}else{
+			} else {
 				setRegistros((prev) => [...prev, registroVacio]);
 			}
 		}
@@ -85,92 +85,92 @@ const FormularioPernos = ({
 		return null;
 	}
 
-	return(
+	return (
 		<>
-		{masivo?(
-			<div>
-				{registros.map((registro, index)=>(
-					<div className="input-group m-2" key={index}>
-						{campos.map((campo) => (
-							<input
-								key={`${campo}-${index}`}
-								name={`${campo}-${index}`}
-								id={`input-${campo}-${index}`}
-								className="form-control"
-								placeholder={placeholders[campo]}
-								value={registro[campo]??""}
-								onChange={(e)=>actualizarCampo(index,campo, e.target.value, setRegistros)}
-								onPaste={campo==="descripcion"? (e)=>handlePasteEnCampo(e, index, setMasivo, setRegistros, registroVacio) : undefined}
-								onKeyDown={(e)=>{
-									lastFocused.current = { index, campo };
-									handleArrowNavigation(e, index, campo);
-									handleKeyDown(e);
-								}}
-								ref={(el) => {
-									if(el){
-										el.dataset.index = index;
-										el.dataset.campo = campo;
-										inputRefs.current = inputRefs.current.filter(
-											(r) =>
-												r &&
-												!(r.dataset.index === String(index) && r.dataset.campo === campo)
-										);
-										inputRefs.current.push(el);
-									}
-								}}
-							/>
-						))}
-						<button
-							className="btn btn-outline-danger"
-							onClick={()=> setRegistros((prev) => prev.filter((_, i) => i !== index))}
-							disabled={registros.length === 1}
-						>
-							X
-						</button>
-					</div>
-				))}
-			</div>
-		):(
-			<div className="input-group">
-				{campos.map((campo, i)=>(
-					<input
-						key={campo}
-						ref={(el)=>{
-							if(el){
-								inputRefs.current[campo]=el;
-							}
-						}}
-						name={campo}
-						id={`input-${campo}`}
-						type="text"
-						className="form-control"
-						placeholder={placeholders[campo]}
-						value={registros[0][campo] ?? ""}
-						onChange={(e)=>actualizarCampo(0, campo, e.target.value, setRegistros)}
-						onPaste={campo==="descripcion"? (e) => handlePasteEnCampo(e, 0, setMasivo, setRegistros, registroVacio) : undefined}
-						onKeyDown={(e)=>{
-							lastFocused.current = { index: 0, campo };
-							if(e.key === "ArrowRight"){
-								e.preventDefault();
-								const next= campos[i+1];
-								if(next && inputRefs.current[next])inputRefs.current[next].focus();
-							} else if (e.key === "ArrowLeft") {
-								e.preventDefault();
-								const prev = campos[i - 1];
-								if (prev && inputRefs.current[prev]) inputRefs.current[prev].focus();
-							}else if (e.key ==="Enter"){
-								e.preventDefault();
-								lastFocused.current= { index: 0, campo };
-								setMasivo(true);
-								setTimeout(() => {
-									setRegistros((prev) => [...prev, registroVacio]);
-								}, 0);
-							}
-						}} 
-					/>
-				))}
-			</div>
-		)}
+			{masivo ? (
+				<div>
+					{registros.map((registro, index) => (
+						<div className="input-group m-2" key={index}>
+							{campos.map((campo) => (
+								<input
+									key={`${campo}-${index}`}
+									name={`${campo}-${index}`}
+									id={`input-${campo}-${index}`}
+									className="form-control"
+									placeholder={placeholders[campo]}
+									value={registro[campo] ?? ""}
+									onChange={(e) => actualizarCampo(index, campo, e.target.value, setRegistros)}
+									onPaste={campo === "descripcion" ? (e) => handlePasteEnCampo(e, index, setMasivo, setRegistros, registroVacio) : undefined}
+									onKeyDown={(e) => {
+										lastFocused.current = { index, campo };
+										handleArrowNavigation(e, index, campo);
+										handleKeyDown(e);
+									}}
+									ref={(el) => {
+										if (el) {
+											el.dataset.index = index;
+											el.dataset.campo = campo;
+											inputRefs.current = inputRefs.current.filter(
+												(r) =>
+													r &&
+													!(r.dataset.index === String(index) && r.dataset.campo === campo)
+											);
+											inputRefs.current.push(el);
+										}
+									}}
+								/>
+							))}
+							<button
+								className="btn btn-outline-danger"
+								onClick={() => setRegistros((prev) => prev.filter((_, i) => i !== index))}
+								disabled={registros.length === 1}
+							>
+								X
+							</button>
+						</div>
+					))}
+				</div>
+			) : (
+				<div className="input-group">
+					{campos.map((campo, i) => (
+						<input
+							key={campo}
+							ref={(el) => {
+								if (el) {
+									inputRefs.current[campo] = el;
+								}
+							}}
+							name={campo}
+							id={`input-${campo}`}
+							type="text"
+							className="form-control"
+							placeholder={placeholders[campo]}
+							value={registros[0][campo] ?? ""}
+							onChange={(e) => actualizarCampo(0, campo, e.target.value, setRegistros)}
+							onPaste={campo === "descripcion" ? (e) => handlePasteEnCampo(e, 0, setMasivo, setRegistros, registroVacio) : undefined}
+							onKeyDown={(e) => {
+								lastFocused.current = { index: 0, campo };
+								if (e.key === "ArrowRight") {
+									e.preventDefault();
+									const next = campos[i + 1];
+									if (next && inputRefs.current[next]) inputRefs.current[next].focus();
+								} else if (e.key === "ArrowLeft") {
+									e.preventDefault();
+									const prev = campos[i - 1];
+									if (prev && inputRefs.current[prev]) inputRefs.current[prev].focus();
+								} else if (e.key === "Enter") {
+									e.preventDefault();
+									lastFocused.current = { index: 0, campo };
+									setMasivo(true);
+									setTimeout(() => {
+										setRegistros((prev) => [...prev, registroVacio]);
+									}, 0);
+								}
+							}}
+						/>
+					))}
+				</div>
+			)}
 		</>
 	);
 };

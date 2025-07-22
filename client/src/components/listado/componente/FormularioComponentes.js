@@ -93,9 +93,9 @@ const FormularioComponentes = ({
 					<div>
 						{registros.map((registro, index)=>(
 							<div className="input-group m-2" key={index}>
-								{["pieza", "categoria", "uso", "cantidad", "unidad","material"].map((campo) => (
+								{campos.map((campo) => (
 									<input
-										key={campo}
+										key={`${campo}-${index}`}
 										name={`${campo}-${index}`}      
 										id={`input-${campo}-${index}`}
 										className="form-control"
@@ -106,15 +106,19 @@ const FormularioComponentes = ({
 										onKeyDown={(e)=>{
 											lastFocused.current = { index, campo };
 											handleArrowNavigation(e, index, campo);
-											handleKeyDown(e, index, campo);
+											handleKeyDown(e);
 										}}
 										ref={(el)=>{
 											if(el){
 												el.dataset.index = index;
 												el.dataset.campo = campo;
+												inputRefs.current = inputRefs.current.filter(
+													(r)=>
+														r &&
+														!(r.dataset.index === String(index) && r.dataset.campo === campo)
+												);
+												inputRefs.current.push(el);
 											}
-											inputRefs.current = inputRefs.current.filter((r)=> r!==null);
-											inputRefs.current.push(el);
 										}}
 									/>
 								))}
