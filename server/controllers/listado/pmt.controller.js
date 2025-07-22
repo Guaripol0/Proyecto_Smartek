@@ -93,13 +93,39 @@ exports.delete_pmt = async (req, res) => {
 };
 
 exports.update_pmt = async (req, res) => {
-	const {id_pmt} = req.params;
-	const { marca, plano, material, proceso, caracteristicas, largo, requerido, conjunto } = req.body;
+	const { id_pmt } = req.params;
+	const {
+		marca,
+		plano,
+		material,
+		proceso,
+		caracteristicas,
+		largo,
+		requerido,
+		conjunto,
+		cortado,
+		listo
+	} = req.body;
 
-	try{
+	try {
 		await pool.query(
-			`UPDATE pmt SET marca = $1, plano = $2, material = $3, proceso = $4, caracteristicas = $5, largo = $6, requerido = $7, conjunto = $8 WHERE id_pmt = $9`,
-			[marca, plano, material, proceso, caracteristicas, largo, requerido, conjunto, id_pmt]
+			`UPDATE pmt 
+			 SET marca = $1, plano = $2, material = $3, proceso = $4, caracteristicas = $5,
+			     largo = $6, requerido = $7, conjunto = $8, cortado = $9, listo = $10
+			 WHERE id_pmt = $11`,
+			[
+				marca,
+				plano,
+				material,
+				proceso,
+				caracteristicas,
+				largo,
+				requerido,
+				conjunto,
+				cortado,
+				listo,
+				id_pmt
+			]
 		);
 		res.status(200).send("PMT actualizado exitosamente");
 	} catch (err) {

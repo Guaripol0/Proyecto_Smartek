@@ -6,8 +6,15 @@ const ListadoTaller = ({ subSeccionTaller }) => {
   //estados independientes para cada sección de la sierra
   const [combinacionesSierra1, setCombinacionesSierra1] = useState([{ ot: null, equipo: null }]);
   const [equiposSierra1, setEquiposSierra1] = useState({});
+  const [trabajoDefinido1, setTrabajoDefinido1] = useState(false);
+  const [pmtData1, setPmtData1] = useState([]);
   const [combinacionesSierra2, setCombinacionesSierra2] = useState([{ ot: null, equipo: null }]);
   const [equiposSierra2, setEquiposSierra2] = useState({});
+  const [trabajoDefinido2, setTrabajoDefinido2] = useState(false);
+  const [pmtData2, setPmtData2] = useState([]);
+
+
+
 
   return (
     <div className="container">
@@ -52,6 +59,10 @@ const ListadoTaller = ({ subSeccionTaller }) => {
                   equiposPorOt={equiposSierra1}
                   setEquiposPorOt={setEquiposSierra1}
                   titulo="Sierra 1"
+                  trabajoDefinido={trabajoDefinido1}
+                  setTrabajoDefinido={setTrabajoDefinido1}
+                  pmtData={pmtData1}
+                  setPmtData={setPmtData1}
                 />
               )}
               {pestanaActiva === 'sierra2' && (
@@ -61,6 +72,10 @@ const ListadoTaller = ({ subSeccionTaller }) => {
                   equiposPorOt={equiposSierra2}
                   setEquiposPorOt={setEquiposSierra2}
                   titulo="Sierra 2"
+                  trabajoDefinido={trabajoDefinido2}
+                  setTrabajoDefinido={setTrabajoDefinido2}
+                  pmtData={pmtData2}
+                  setPmtData={setPmtData2}
                 />
               )}
             </>
