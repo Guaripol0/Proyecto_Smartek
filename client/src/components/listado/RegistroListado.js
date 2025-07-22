@@ -33,12 +33,13 @@ const RegistroListado = () => {
   const [registroEditando, setRegistroEditando] = useState(null);
   //paginacion
   const [componentesPaginados, setComponentesPaginados] = useState([]);
-  const [pmtPaginados, setPmtPaginados] = useState([]);
   const [pernosPaginados, setPernosPaginados] = useState([]);
   const [planosPaginados, setPlanosPaginados] = useState([]);
   const [totalPaginasListado, setTotalPaginasListado] = useState(1);
   const [paginaActual, setPaginaActual] = useState(1);
   const [limite] = useState(10);
+  const [reverseSort, setReverseSort] = useState(true);
+  const [pmtTotalData, setPmtTotalData] = useState([]);
 
   const acciones =
     pestanaActiva === "componentes"
@@ -96,35 +97,51 @@ const RegistroListado = () => {
 
   const fetchData = useCallback(async () => {
     if (!equipoSeleccionado) return;
-
+  
     const endpoint =
       pestanaActiva === "componentes"
         ? `componentes/${equipoSeleccionado.id_equipo}/paged`
         : pestanaActiva === "pmt"
           ? `pmt/${equipoSeleccionado.id_equipo}/paged`
           : pestanaActiva === "pernos"
-            ?`pernos/${equipoSeleccionado.id_equipo}/paged`
+            ? `pernos/${equipoSeleccionado.id_equipo}/paged`
             : `planos/${equipoSeleccionado.id_equipo}/paged`;
+  
     try {
-      const res = await axios.get(`http://localhost:3001/listado/${endpoint}?page=${paginaActual}&limit=${limite}`);
+      const res = await axios.get(`http://localhost:3001/listado/${endpoint}?page=1&limit=10000`); // límite alto para traer todo
+  
       if (pestanaActiva === "componentes") {
         setComponentesPaginados(res.data.data);
+        setTotalPaginasListado(res.data.totalPages);
       } else if (pestanaActiva === "pmt") {
-        setPmtPaginados(res.data.data);
+        setPmtTotalData(res.data.data); // ✅ guardas toda la data PMT
+        const totalPaginas = Math.ceil(res.data.data.length / limite);
+        setTotalPaginasListado(totalPaginas);
       } else if (pestanaActiva === "pernos") {
         setPernosPaginados(res.data.data);
-      } else if( pestanaActiva === "planos") {
+        setTotalPaginasListado(res.data.totalPages);
+      } else if (pestanaActiva === "planos") {
         setPlanosPaginados(res.data.data);
+        setTotalPaginasListado(res.data.totalPages);
       }
-      setTotalPaginasListado(res.data.totalPages);
     } catch (err) {
       console.error("Error al obtener listado paginado:", err);
     }
-  }, [equipoSeleccionado, pestanaActiva, paginaActual, limite]);
+  }, [equipoSeleccionado, pestanaActiva, limite]);
+  
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const pmtOrdenado = [...pmtTotalData].sort((a, b) => {
+    const listoA = a.listo ? 1 : 0;
+    const listoB = b.listo ? 1 : 0;
+    return reverseSort ? listoB - listoA : listoA - listoB;
+  });
+  
+  const pmtPaginados = pmtOrdenado.slice((paginaActual - 1) * limite, paginaActual * limite);
+  
 
   return (
     <div className="container">
@@ -302,6 +319,8 @@ const RegistroListado = () => {
                 }
                 eliminarPMT={acciones.eliminarPMT}
                 onDeleteSuccess={fetchData}
+                reverseSort={reverseSort}
+                setReverseSort={setReverseSort}
               />
             )}
             {pestanaActiva === "pernos" && (

@@ -1,25 +1,59 @@
-import React from "react";
+import React, { useState } from "react";
 import axios from "axios";
 
-const TablaSierra = ({ pmtData, actualizarLista }) => {
-	const actualizarCortado = async (pmt, nuevoCortado) => {
-		const requerido = pmt.requerido ?? 0;
-		const cortado = Math.min(Math.max(nuevoCortado, 0), requerido);
-		const listo = cortado >= requerido;
-	
-		try {
-			await axios.put(`http://localhost:3001/listado/pmt/update/${pmt.id_pmt}`, {
-				...pmt,
-				cortado,
-				listo
-			});
-			if (actualizarLista) actualizarLista();
-		} catch (error) {
-			console.error("Error actualizando cortado:", error);
-			alert("Error actualizando cortado");
-		}
-	};
-	
+const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion, reverseSort, setReverseSort }) => {
+
+  const [campoOrden, setCampoOrden] = useState('otNombre'); // default
+
+  const actualizarCortado = async (pmt, nuevoCortado) => {
+    const requerido = pmt.requerido ?? 0;
+    const cortado = Math.min(Math.max(nuevoCortado, 0), requerido);
+    const listo = cortado >= requerido;
+
+
+
+    try {
+      await axios.put(`http://localhost:3001/listado/pmt/update/${pmt.id_pmt}`, {
+        ...pmt,
+        cortado,
+        listo
+      });
+      if (actualizarLista) actualizarLista();
+      if (setRefreshVersion) setRefreshVersion(prev => prev + 1);
+    } catch (error) {
+      console.error("Error actualizando cortado:", error);
+      alert("Error actualizando cortado");
+    }
+  };
+
+  const handleOrdenarPor = (campo) => {
+    if (campo === campoOrden) {
+      setReverseSort(prev => !prev);
+    } else {
+      setCampoOrden(campo);
+      setReverseSort(false); // reset orden ascendente cuando cambias campo
+    }
+  };
+
+  const pmtDataOrdenado = [...pmtData].sort((a, b) => {
+    const carA = a.caracteristicas?.toLowerCase() || "";
+    const carB = b.caracteristicas?.toLowerCase() || "";
+
+    if (carA < carB) return -1;
+    if (carA > carB) return 1;
+
+    // Si caracteristicas son iguales, ordenar por campoOrden
+    const valA = (a[campoOrden] ?? "").toString().toLowerCase();
+    const valB = (b[campoOrden] ?? "").toString().toLowerCase();
+
+    if (valA < valB) return reverseSort ? 1 : -1;
+    if (valA > valB) return reverseSort ? -1 : 1;
+
+    return 0;
+  });
+
+
+
 
   return (
     <table className="table table-bordered table-sm">
@@ -27,9 +61,20 @@ const TablaSierra = ({ pmtData, actualizarLista }) => {
         <tr>
           <th>OT</th>
           <th>Marca</th>
-          <th>Característica</th>
-          <th>Largo</th>
-          <th>Requerido</th>
+          <th>Característica
+            <button
+              type="button"
+              className="btn btn-light bi bi-arrow-down-up"
+              onClick={() => setReverseSort(prev => !prev)}
+            >
+            </button>
+          </th>
+          <th onClick={() => handleOrdenarPor('largo')}>
+            Largo {campoOrden === 'largo' && (reverseSort ? '↓' : '↑')}
+          </th>
+          <th onClick={() => handleOrdenarPor('requerido')}>
+            Requerido {campoOrden === 'requerido' && (reverseSort ? '↓' : '↑')}
+          </th>
           <th>Cortado</th>
           <th>Material</th>
           <th>Estado</th>
@@ -37,7 +82,7 @@ const TablaSierra = ({ pmtData, actualizarLista }) => {
       </thead>
       <tbody>
         {pmtData.length > 0 ? (
-          pmtData.map((pmt, idx) => (
+          pmtDataOrdenado.map((pmt, idx) => (
             <tr key={idx}>
               <td>{pmt.otNombre}</td>
               <td>{pmt.marca}</td>

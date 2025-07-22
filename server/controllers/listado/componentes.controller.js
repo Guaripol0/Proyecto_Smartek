@@ -31,9 +31,9 @@ exports.create_componente = async (req, res) => {
     // 3. Insertar componentes
     for (const r of registros) {
       await client.query(
-        `INSERT INTO componente (pieza, categoria, uso, cantidad, unidad, material, id_listado, ingresa)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [r.pieza, r.categoria, r.uso, r.cantidad, r.unidad, r.material, id_listado, usuario]
+        `INSERT INTO componente (pieza, categoria, uso, cantidad, unidad, material, conjunto, id_listado, ingresa)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [r.pieza, r.categoria, r.uso, r.cantidad, r.unidad, r.material, r.conjunto,id_listado, usuario]
       );
     }
 
@@ -96,12 +96,12 @@ exports.delete_componente = async (req, res) => {
 
 exports.update_componente = async (req, res) => {
   const { id_componente } = req.params;
-  const { pieza, categoria, uso, cantidad, unidad, material } = req.body;
+  const { pieza, categoria, uso, cantidad, unidad, material, conjunto } = req.body;
 
   try {
     await pool.query(
-      "UPDATE componente SET pieza = $1, categoria = $2, uso = $3, cantidad = $4, unidad = $5, material = $6 WHERE id_componente = $7",
-      [pieza, categoria, uso, cantidad, unidad, material, id_componente]
+      "UPDATE componente SET pieza = $1, categoria = $2, uso = $3, cantidad = $4, unidad = $5, material = $6, conjunto = $7 WHERE id_componente = $8",
+      [pieza, categoria, uso, cantidad, unidad, material, conjunto, id_componente]
     );
     res.status(200).send("Componente actualizado correctamente");
   } catch (err) {

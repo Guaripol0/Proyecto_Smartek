@@ -8,7 +8,8 @@ const placeholders = {
 	uso: "Uso",
 	cantidad: "Cantidad",
 	unidad: "Unidad",
-	material: "Material/Características"
+	material: "Material/Características",
+	conjunto:"Conjunto"
 };
 
 const FormularioComponentes = ({ 

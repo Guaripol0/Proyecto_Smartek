@@ -11,6 +11,7 @@ const TablaComponentes = ({ componentesPaginados , editarDatos, eliminarComponen
 					<th>Cantidad</th>
 					<th>Unidad</th>
 					<th>Material</th>
+					<th>Conjunto</th>
 					<th>Fecha Ingreso</th>
 					<th>Ingresa</th>
 					<th>Acciones</th>
@@ -19,7 +20,7 @@ const TablaComponentes = ({ componentesPaginados , editarDatos, eliminarComponen
 			<tbody>
 				{componentesPaginados.length === 0 ? (
 					<tr>
-						<td colSpan="9" className="text-center">No hay datos</td>
+						<td colSpan="10" className="text-center">No hay datos</td>
 					</tr>
 				) : (
 					componentesPaginados.map((comp, i) => (
@@ -30,6 +31,7 @@ const TablaComponentes = ({ componentesPaginados , editarDatos, eliminarComponen
 							<td>{comp.cantidad}</td>
 							<td>{comp.unidad}</td>
 							<td>{comp.material}</td>
+							<td>{comp.conjunto}</td>
 							<td>{comp.fecha_ingreso?.split("T")[0]}</td>
 							<td>{comp.ingresa}</td>
 							<td style={{ width: "150px", whiteSpace: "nowrap" }}>

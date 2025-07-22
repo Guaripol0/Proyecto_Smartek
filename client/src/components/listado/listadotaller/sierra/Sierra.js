@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback} from "react";
 import axios from "axios";
 import SelectSierra from "./SelectSierra";
 import TablaSierra from "./TablaSierra";
 
-const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt, titulo, trabajoDefinido, setTrabajoDefinido, pmtData, setPmtData, actualizarLista }) => {
+const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt, titulo, trabajoDefinido, setTrabajoDefinido, pmtData, setPmtData, reverseSort, setReverseSort}) => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
 
   useEffect(() => {
@@ -28,6 +29,7 @@ const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt
       }
     }
   };
+
 
   const handleEquipoChange = (index, selectedEquipo) => {
     const nuevas = [...combinaciones];
@@ -70,7 +72,8 @@ const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt
     }));
   };
 
-  const obtenerPMTData = async () => {
+
+  const obtenerPMTData = useCallback(async () => {
     try {
       const todasLasPeticiones = combinaciones
         .filter(combo => combo.ot && combo.equipo)
@@ -81,7 +84,7 @@ const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt
               otNombre: combo.ot.label
             }))
         );
-
+  
       const respuestas = await Promise.all(todasLasPeticiones);
       const datosConsolidados = respuestas.flatMap(({ datos, otNombre }) =>
         datos
@@ -92,9 +95,16 @@ const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt
     } catch (error) {
       console.error("Error al obtener datos PMT:", error);
     }
+  }, [combinaciones, setPmtData]);
+  
+  useEffect(() => {
+    if (trabajoDefinido) obtenerPMTData();
+  }, [refreshVersion, trabajoDefinido, obtenerPMTData]);
+  
+  const actualizarLista = async () => {
+    await obtenerPMTData();
   };
-
-
+  
 
   return (
     <div className="border rounded">
@@ -140,6 +150,9 @@ const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt
               <TablaSierra 
                 pmtData={pmtData} 
                 actualizarLista={actualizarLista}
+                setRefreshVersion={setRefreshVersion}
+                reverseSort={reverseSort}
+                setReverseSort={setReverseSort}
               />
             </>
           ) : (

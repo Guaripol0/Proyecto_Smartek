@@ -2,7 +2,7 @@ import axios from "axios";
 import Swal from "sweetalert2";
 
 export const registroVacio = {
-  pieza: "", categoria: "", uso: "", cantidad: "", unidad: "", material: ""
+  pieza: "", categoria: "", uso: "", cantidad: "", unidad: "", material: "", conjunto:""
 };
 
 export const editarDatos = (componente, setMasivo, setRegistroEditando, setRegistros) => {
@@ -15,6 +15,7 @@ export const editarDatos = (componente, setMasivo, setRegistroEditando, setRegis
 		cantidad: componente.cantidad,
 		unidad: componente.unidad,
 		material: componente.material,
+    conjunto: componente.conjunto
 	}]);
 };
 
@@ -56,7 +57,8 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, r
       uso: cols[2] || "",
       cantidad: cols[3] || "",
       unidad: cols[4] || "",
-      material: cols[5] || ""
+      material: cols[5] || "",
+      conjunto: cols[6] || ""
     };
   });
 
