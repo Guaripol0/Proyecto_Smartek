@@ -50,16 +50,29 @@ exports.create_componente = async (req, res) => {
 
 exports.get_componentesByEquipoIdPaged = async (req, res) => {
   const { id_equipo } = req.params;
-  const { page = 1, limit = 10 } = req.query;
+  const { page = 1, limit = 10, conjunto="" } = req.query;
   const tipo = 'componente';
   const offset = (page - 1) * limit;
 
   try {
+    const filtros=[];
+    const valores=[id_equipo, tipo];
+
+    let queryFiltro = "";
+    if(conjunto){
+      filtros.push(`LOWER(c.conjunto) LIKE LOWER($${valores.length + 1})`);
+      valores.push(`%${conjunto}%`);
+    }
+
+    if (filtros.length > 0) {
+      queryFiltro = `AND ${filtros.join(" AND ")}`; // Unir filtros con AND
+    }
+
     const total = await pool.query(
       `SELECT COUNT(*) FROM componente c
        JOIN listado l ON c.id_listado = l.id_listado
-       WHERE l.id_equipo = $1 AND l.tipo = $2`,
-      [id_equipo, tipo]
+       WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}`,
+      valores
     );
 
     const totalPages = Math.ceil(total.rows[0].count / limit);
@@ -68,10 +81,10 @@ exports.get_componentesByEquipoIdPaged = async (req, res) => {
       `SELECT c.*, l.id_equipo
        FROM componente c
        JOIN listado l ON c.id_listado = l.id_listado
-       WHERE l.id_equipo = $1 AND l.tipo = $2
+       WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}
        ORDER BY c.id_componente ASC
-       LIMIT $3 OFFSET $4`,
-      [id_equipo, tipo, limit, offset]
+       LIMIT $${valores.length+1} OFFSET $${valores.length+2}`,
+      [...valores,limit, offset]
     );
 
     res.status(200).json({ data: result.rows, totalPages });
@@ -109,5 +122,27 @@ exports.update_componente = async (req, res) => {
     res.status(500).send("Error al actualizar componente");
   }
 
+};
+
+exports.get_conjuntosUnicosByEquipo = async (req, res) => {
+  const { id_equipo } = req.params;
+  const tipo = 'componente';
+
+  try {
+    const result = await pool.query(
+      `SELECT DISTINCT c.conjunto
+       FROM componente c
+       JOIN listado l ON c.id_listado = l.id_listado
+       WHERE l.id_equipo = $1 AND l.tipo = $2
+       AND c.conjunto IS NOT NULL AND c.conjunto <> ''`,
+      [id_equipo, tipo]
+    );
+
+    const conjuntos = result.rows.map(r => r.conjunto);
+    res.status(200).json(conjuntos);
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error al obtener conjuntos únicos");
+  }
 };
 

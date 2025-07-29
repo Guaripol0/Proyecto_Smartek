@@ -2,7 +2,7 @@ import axios from "axios";
 import Swal from "sweetalert2";
 
 export const registroVacio = {
-	plano:"", area:"", componente:"", subconjunto:"", descripcion:""
+	plano:"", area:"", componente:"", conjunto:"", descripcion:""
 };
 
 export const editarDatos = (plano, setMasivo, setRegistroEditando, setRegistros)=>{
@@ -12,7 +12,7 @@ export const editarDatos = (plano, setMasivo, setRegistroEditando, setRegistros)
 		plano: plano.plano,
 		area: plano.area,
 		componente: plano.componente,
-		subconjunto: plano.subconjunto,
+		conjunto: plano.conjunto,
 		descripcion: plano.descripcion
 	}]);
 };
@@ -48,7 +48,7 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, r
 			plano: cols[0]?.trim() || "",
 			area: cols[1]?.trim() || "",
 			componente: cols[2]?.trim() || "",
-			subconjunto: cols[3]?.trim() || "",
+			conjunto: cols[3]?.trim() || "",
 			descripcion: cols[4]?.trim() || ""
 		};
 	})

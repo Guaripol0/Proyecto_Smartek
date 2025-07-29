@@ -5,7 +5,7 @@ const placeholders = {
   plano: "Plano",
   area: "Área",
   componente: "Componente",
-  subconjunto: "Subconjunto",
+  conjunto: "Conjunto",
   descripcion: "Descripción"
 };
 

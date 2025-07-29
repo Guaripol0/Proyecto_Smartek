@@ -8,7 +8,7 @@ const TablaPlanos = ({planosPaginados, editarDatos, eliminarPlano, onDeleteSucce
 					<th>Plano</th>
 					<th>Área</th>
 					<th>Componente</th>
-					<th>Subconjunto</th>
+					<th>Conjunto</th>
 					<th>Descripción</th>
 					<th>Fecha Ingreso</th>
 					<th>Ingresa</th>
@@ -26,7 +26,7 @@ const TablaPlanos = ({planosPaginados, editarDatos, eliminarPlano, onDeleteSucce
 							<td>{plano.plano}</td>
 							<td>{plano.area}</td>
 							<td>{plano.componente}</td>
-							<td>{plano.subconjunto}</td>
+							<td>{plano.conjunto}</td>
 							<td>{plano.descripcion}</td>
 							<td>{plano.fecha_ingreso?.split("T")[0]}</td>
 							<td>{plano.ingresa}</td>

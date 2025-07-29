@@ -48,16 +48,29 @@ exports.create_pmt = async (req, res) => {
 
 exports.get_pmtByEquipoIdPaged = async (req, res) => {
   const { id_equipo } = req.params;
-  const { page = 1, limit = 10 } = req.query;
+  const { page = 1, limit = 10, conjunto=""} = req.query;
   const tipo = 'pmt';
   const offset = (page - 1) * limit;
 
   try {
+    const filtros= [];
+    const valores = [id_equipo, tipo];
+
+    let queryFiltro ="";
+    if (conjunto) {
+      filtros.push(`LOWER(p.conjunto) LIKE LOWER($${valores.length + 1})`);
+      valores.push(`%${conjunto}%`);
+    }
+
+    if (filtros.length > 0) {
+      queryFiltro = `AND ${filtros.join(" AND ")}`;
+    }
+
     const total = await pool.query(
       `SELECT COUNT(*) FROM pmt p
        JOIN listado l ON p.id_listado = l.id_listado
-       WHERE l.id_equipo = $1 AND l.tipo = $2`,
-      [id_equipo, tipo]
+       WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}`,
+      valores
     );
 
     const totalPages = Math.ceil(total.rows[0].count / limit);
@@ -66,10 +79,10 @@ exports.get_pmtByEquipoIdPaged = async (req, res) => {
       `SELECT p.*, l.id_equipo
        FROM pmt p
        JOIN listado l ON p.id_listado = l.id_listado
-       WHERE l.id_equipo = $1 AND l.tipo = $2
+       WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}
        ORDER BY p.id_pmt ASC
-       LIMIT $3 OFFSET $4`,
-      [id_equipo, tipo, limit, offset]
+       LIMIT $${valores.length+1} OFFSET $${valores.length+2}`,
+      [...valores, limit, offset]
     );
 
     res.status(200).json({ data: result.rows, totalPages });
@@ -132,4 +145,26 @@ exports.update_pmt = async (req, res) => {
 		console.error(err);
 		res.status(500).send("Error al actualizar PMT");
 	}
+};
+
+exports.get_conjuntosUnicosByEquipo = async (req, res) => {
+  const { id_equipo } = req.params;
+  const tipo = 'pmt';
+
+  try {
+    const result = await pool.query(
+      `SELECT DISTINCT p.conjunto
+       FROM pmt p
+       JOIN listado l ON p.id_listado = l.id_listado
+       WHERE l.id_equipo = $1 AND l.tipo = $2
+       AND p.conjunto IS NOT NULL AND p.conjunto <> ''`,
+      [id_equipo, tipo]
+    );
+
+    const conjuntos = result.rows.map(r => r.conjunto);
+    res.status(200).json(conjuntos);
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error al obtener conjuntos únicos");
+  }
 };

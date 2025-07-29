@@ -29,9 +29,9 @@ exports.create_plano = async(req, res)=>{
 
 		for (const r of registros){
 			await client.query(
-				`INSERT INTO planos(plano, area, componente, subconjunto, descripcion, id_listado, ingresa)
+				`INSERT INTO planos(plano, area, componente, conjunto, descripcion, id_listado, ingresa)
 				VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-				[r.plano, r.area, r.componente, r.subconjunto, r.descripcion, id_listado, usuario]
+				[r.plano, r.area, r.componente, r.conjunto, r.descripcion, id_listado, usuario]
 			);
 		}
 		await client.query('COMMIT');
@@ -47,16 +47,29 @@ exports.create_plano = async(req, res)=>{
 
 exports.get_planoByEquipoIdPaged = async(req, res) => {
 	const {id_equipo} = req.params;
-	const {page = 1, limit = 10}= req.query;
+	const {page = 1, limit = 10, conjunto=""}= req.query;
 	const tipo = 'plano';
 	const offset = (page-1) * limit;
 
 	try{
+		const filtros = [];
+		const valores = [id_equipo, tipo];
+
+		let queryFiltro = "";
+		if (conjunto) {
+			filtros.push(` LOWER(p.conjunto) LIKE LOWER($${valores.length + 1})`);
+			valores.push(conjunto);
+		}
+
+		if (filtros.length > 0) {
+			queryFiltro = " AND " + filtros.join(" AND ");
+		}
+
 		const total = await pool.query(
 			`SELECT COUNT(*) FROM planos p
 			JOIN listado l ON p.id_listado = l.id_listado
-			WHERE l.id_equipo = $1 AND l.tipo = $2`,
-			[id_equipo, tipo]
+			WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}`,
+			valores
 		);
 
 		const totalPages = Math.ceil(total.rows[0].count / limit);
@@ -65,10 +78,10 @@ exports.get_planoByEquipoIdPaged = async(req, res) => {
 			`SELECT p.*, l.id_listado
 			FROM planos p
 			JOIN listado l ON p.id_listado = l.id_listado
-			WHERE l.id_equipo = $1 AND l.tipo = $2
+			WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}
 			ORDER BY p.id_plano ASC
-			LIMIT $3 OFFSET $4`,
-			[id_equipo, tipo, limit, offset]
+			LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
+			[...valores, limit, offset]
 		);
 
 		res.status(200).json({ data: result.rows, totalPages });
@@ -93,16 +106,38 @@ exports.delete_plano = async(req, res) => {
 
 exports.update_plano = async(req, res) => {
 	const {id_plano} = req.params;
-	const { plano, area, componente, subconjunto, descripcion } = req.body;
+	const { plano, area, componente, conjunto, descripcion } = req.body;
 
 	try{
 		await pool.query(
-			`UPDATE planos SET plano = $1, area = $2, componente = $3, subconjunto = $4, descripcion = $5 WHERE id_plano = $6`,
-			[plano, area, componente, subconjunto, descripcion, id_plano]
+			`UPDATE planos SET plano = $1, area = $2, componente = $3, conjunto = $4, descripcion = $5 WHERE id_plano = $6`,
+			[plano, area, componente, conjunto, descripcion, id_plano]
 		);
 		res.status(200).send("Plano actualizado correctamente");
 	} catch (err) {
 		console.error(err);
 		res.status(500).send("Error al actualiza plano")
 	}
+};
+
+exports.get_conjuntosUnicosByEquipo = async (req, res) => {
+  const { id_equipo } = req.params;
+  const tipo = 'plano';
+
+  try {
+    const result = await pool.query(
+      `SELECT DISTINCT p.conjunto
+       FROM planos p
+       JOIN listado l ON p.id_listado = l.id_listado
+       WHERE l.id_equipo = $1 AND l.tipo = $2
+       AND p.conjunto IS NOT NULL AND p.conjunto <> ''`,
+      [id_equipo, tipo]
+    );
+
+    const conjuntos = result.rows.map(r => r.conjunto);
+    res.status(200).json(conjuntos);
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error al obtener conjuntos únicos");
+  }
 };

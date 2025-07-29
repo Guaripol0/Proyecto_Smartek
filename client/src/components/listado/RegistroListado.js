@@ -18,7 +18,7 @@ import TablaPlanos from './planos/TablaPlanos'
 import PaginacionListado from './PaginacionListado'
 
 
-const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
+const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
   //seleccion de ot y equipo
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [equiposDisponibles, setEquiposDisponibles] = useState([]);
@@ -27,6 +27,10 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
   const [masivo, setMasivo] = useState(false);
   const [registros, setRegistros] = useState([]);
   const [registroEditando, setRegistroEditando] = useState(null);
+  //filtro conjunto
+  const [filtroConjunto, setFiltroConjunto] = useState("");
+  const permiteFiltrarConjunto = ["componentes", "pmt", "planos"].includes(pestanaActiva);
+  const [conjuntosDisponibles, setConjuntosDisponibles] = useState([]);
   //paginacion
   const [componentesPaginados, setComponentesPaginados] = useState([]);
   const [pernosPaginados, setPernosPaginados] = useState([]);
@@ -50,11 +54,11 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
   const actualizarOT = useCallback((ot) => {
     setEstadoRegistro(prev => ({ ...prev, otSeleccionada: ot, equipoSeleccionado: null }));
   }, [setEstadoRegistro]);
-  
+
   const actualizarEquipo = useCallback((equipo) => {
     setEstadoRegistro(prev => ({ ...prev, equipoSeleccionado: equipo }));
   }, [setEstadoRegistro]);
-  
+
 
   useEffect(() => {
     axios.get("http://localhost:3001/ot/activas")
@@ -71,20 +75,25 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
       axios.get(`http://localhost:3001/equipo/ot/${estadoRegistro.otSeleccionada.id_ot}`)
         .then(res => {
           setEquiposDisponibles(res.data);
-  
+
           // Prioridad: equipo en URL → equipo ya seleccionado → ninguno
           const equipoDesdeURL = res.data.find(e => e.id_equipo === parseInt(id_equipo));
+          let equipoSeleccionadoFinal = null;
           if (equipoDesdeURL) {
-            actualizarEquipo(equipoDesdeURL);
+            equipoSeleccionadoFinal = equipoDesdeURL;
           } else if (estadoRegistro.equipoSeleccionado) {
             const equipoAunValido = res.data.find(e => e.id_equipo === estadoRegistro.equipoSeleccionado.id_equipo);
             if (equipoAunValido) {
-              actualizarEquipo(equipoAunValido);
-            } else {
-              actualizarEquipo(null);
+              equipoSeleccionadoFinal = equipoAunValido;
             }
-          } else {
-            actualizarEquipo(null);
+          }
+          if (
+            !estadoRegistro.equipoSeleccionado ||
+            equipoSeleccionadoFinal?.id_equipo !== estadoRegistro.equipoSeleccionado.id_equipo
+          ) {
+            // Solo si cambia realmente el equipo
+            actualizarEquipo(equipoSeleccionadoFinal);
+            setFiltroConjunto("");
           }
         })
         .catch(err => console.error("Error al cargar equipos", err));
@@ -93,11 +102,11 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
       actualizarEquipo(null);
     }
   }, [estadoRegistro.otSeleccionada, id_equipo, estadoRegistro.equipoSeleccionado, actualizarEquipo]);
-  
+
 
   useEffect(() => {
     setRegistros([acciones.registroVacio]);
-    setRegistroEditando(null); 
+    setRegistroEditando(null);
     setMasivo(false);
     setPaginaActual(1);
   }, [pestanaActiva, acciones.registroVacio]);
@@ -111,7 +120,7 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
 
   const fetchData = useCallback(async () => {
     if (!estadoRegistro.equipoSeleccionado) return;
-  
+
     const endpoint =
       pestanaActiva === "componentes"
         ? `componentes/${estadoRegistro.equipoSeleccionado.id_equipo}/paged`
@@ -120,9 +129,10 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
           : pestanaActiva === "pernos"
             ? `pernos/${estadoRegistro.equipoSeleccionado.id_equipo}/paged`
             : `planos/${estadoRegistro.equipoSeleccionado.id_equipo}/paged`;
-  
+
     try {
-      const res = await axios.get(`http://localhost:3001/listado/${endpoint}?page=1&${limite}`); // límite alto para traer todo
+      const conjuntoParam = filtroConjunto ? `&conjunto=${encodeURIComponent(filtroConjunto)}` : '';
+      const res = await axios.get(`http://localhost:3001/listado/${endpoint}?page=${paginaActual}&limit=${limite}${conjuntoParam}`);
       if (pestanaActiva === "componentes") {
         setComponentesPaginados(res.data.data);
         setTotalPaginasListado(res.data.totalPages);
@@ -139,15 +149,48 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
     } catch (err) {
       console.error("Error al obtener listado paginado:", err);
     }
-  }, [estadoRegistro.equipoSeleccionado, pestanaActiva, limite]);
-  
+  }, [estadoRegistro.equipoSeleccionado, pestanaActiva, paginaActual, limite, filtroConjunto]);
+
+
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
 
+  useEffect(() => {
+    const fetchConjuntos = async () => {
+      if (!estadoRegistro.equipoSeleccionado || !permiteFiltrarConjunto) {
+        setConjuntosDisponibles([]);
+        return;
+      }
 
-    
+      // Determinar el tipo de endpoint según la pestaña activa
+      const endpoint =
+        pestanaActiva === "componentes"
+          ? "componentes"
+          : pestanaActiva === "pmt"
+            ? "pmt"
+            : pestanaActiva === "planos"
+              ? "planos"
+              : null;
+
+      if (!endpoint) return;
+
+      try {
+        const res = await axios.get(`http://localhost:3001/listado/${endpoint}/${estadoRegistro.equipoSeleccionado.id_equipo}/conjuntos`);
+        setConjuntosDisponibles(res.data || []);
+      } catch (err) {
+        console.error("Error al obtener conjuntos únicos:", err);
+        setConjuntosDisponibles([]);
+      }
+    };
+
+    fetchConjuntos();
+  }, [estadoRegistro.equipoSeleccionado, pestanaActiva, permiteFiltrarConjunto]);
+
+
+
+
 
   return (
     <div className="container">
@@ -203,6 +246,36 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
                   ))}
                 </ul>
               </div>
+              {permiteFiltrarConjunto && (
+                <div className="dropdown">
+                  <button
+                    className="btn btn-secondary dropdown-toggle"
+                    type="button"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false"
+                    disabled={!estadoRegistro.equipoSeleccionado}
+                  >
+                    {filtroConjunto ? `Conjunto: ${filtroConjunto}` : 'Conjuntos'}
+                  </button>
+                  <ul className="dropdown-menu">
+                    <li>
+                      <button className="dropdown-item" onClick={() => setFiltroConjunto("")}>
+                        Todos
+                      </button>
+                    </li>
+                    {conjuntosDisponibles.map((conj, idx) => (
+                      <li key={idx}>
+                        <button
+                          className="dropdown-item"
+                          onClick={() => setFiltroConjunto(conj)}
+                        >
+                          {conj}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </div>
           <ul className="nav nav-tabs">
@@ -235,7 +308,7 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
           <AccionesListado
             masivo={masivo}
             registroEditando={registroEditando}
-            registrar={() => acciones.registrar({ registros, equipoSeleccionado:estadoRegistro.equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso: fetchData })}
+            registrar={() => acciones.registrar({ registros, equipoSeleccionado: estadoRegistro.equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso: fetchData })}
             actualizarDatos={() => acciones.actualizarDatos(registros, setRegistros, setRegistroEditando, registroEditando, fetchData)}
             limpiarCampos={limpiarCampos}
             registros={registros}
