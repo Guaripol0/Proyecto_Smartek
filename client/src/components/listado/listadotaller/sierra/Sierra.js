@@ -3,7 +3,24 @@ import axios from "axios";
 import SelectSierra from "./SelectSierra";
 import TablaSierra from "./TablaSierra";
 
-const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt, titulo, trabajoDefinido, setTrabajoDefinido, pmtData, setPmtData, reverseSort, setReverseSort}) => {
+const Sierra = ({
+  combinaciones,
+  setCombinaciones,
+  equiposPorOt,
+  setEquiposPorOt,
+  titulo,
+  trabajoDefinido,
+  setTrabajoDefinido,
+  pmtData,
+  setPmtData,
+  reverseCaracteristicas,
+  setReverseCaracteristicas,
+  campoOrdenSecundario,
+  setCampoOrdenSecundario,
+  reverseSecundario,
+  setReverseSecundario
+}) => {
+
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [refreshVersion, setRefreshVersion] = useState(0);
 
@@ -20,11 +37,15 @@ const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt
     nuevas[index].equipo = null;
     setCombinaciones(nuevas);
 
-    if (!equiposPorOt[selectedOt.value]) {
+    if (!Array.isArray(equiposPorOt[selectedOt.value]) || equiposPorOt[selectedOt.value].length === 0) {
       try {
         const res = await axios.get(`http://localhost:3001/equipo/ot/${selectedOt.value}`);
-        setEquiposPorOt(prev => ({ ...prev, [selectedOt.value]: res.data }));
-      } catch (err) {
+        setEquiposPorOt(prev => ({
+          ...prev,
+          [selectedOt.value]: res.data
+        }));
+        
+        } catch (err) {
         console.error("Error al cargar equipos", err);
       }
     }
@@ -38,12 +59,16 @@ const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt
   };
 
   const agregarFila = () => {
-    setCombinaciones(prev => [...prev, { ot: null, equipo: null }]);
+    const nuevas = [...combinaciones, { ot: null, equipo: null }];
+    setCombinaciones(nuevas);
   };
+  
 
   const eliminarFila = (index) => {
-    setCombinaciones(combinaciones.filter((_, i) => i !== index));
+    const nuevas = combinaciones.filter((_, i) => i !== index);
+    setCombinaciones(nuevas);
   };
+  
 
   const opcionesOt = otsDisponibles.map(ot => ({
     value: ot.id_ot,
@@ -61,9 +86,11 @@ const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt
       .filter((combo) => combo.ot?.value === otId && combo.equipo)
       .map((combo) => combo.equipo.value);
 
+
     const opcionesDisponibles = equiposPorOt[otId]?.filter(eq =>
       !equiposSeleccionados.includes(eq.id_equipo)
     ) || [];
+
 
     return opcionesDisponibles.map(eq => ({
       value: eq.id_equipo,
@@ -104,6 +131,27 @@ const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt
   const actualizarLista = async () => {
     await obtenerPMTData();
   };
+  
+  useEffect(() => {
+    const cargarEquiposFaltantes = async () => {
+      for (const combo of combinaciones) {
+        const otId = combo.ot?.value;
+        if (otId && !equiposPorOt[otId]) {
+          try {
+            const res = await axios.get(`http://localhost:3001/equipo/ot/${otId}`);
+            setEquiposPorOt(prev => ({
+              ...prev,
+              [otId]: res.data
+            }));
+          } catch (error) {
+            console.error(`Error cargando equipos para OT ${otId}:`, error);
+          }
+        }
+      }
+    };
+  
+    cargarEquiposFaltantes();
+  }, [combinaciones, equiposPorOt, setEquiposPorOt]);
   
 
   return (
@@ -146,15 +194,17 @@ const Sierra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt
         </div>
         <div className="p-3 bg-light border rounded">
           {trabajoDefinido ? (
-            <>
               <TablaSierra 
                 pmtData={pmtData} 
                 actualizarLista={actualizarLista}
                 setRefreshVersion={setRefreshVersion}
-                reverseSort={reverseSort}
-                setReverseSort={setReverseSort}
+                reverseCaracteristicas={reverseCaracteristicas}
+                setReverseCaracteristicas={setReverseCaracteristicas}
+                campoOrdenSecundario={campoOrdenSecundario}
+                setCampoOrdenSecundario={setCampoOrdenSecundario}
+                reverseSecundario={reverseSecundario}
+                setReverseSecundario={setReverseSecundario}
               />
-            </>
           ) : (
             <span className="text-muted">Defina OTs y equipos para el trabajo</span>
           )

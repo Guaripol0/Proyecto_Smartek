@@ -1,22 +1,32 @@
 import React, { useState } from 'react';
 import Sierra from "./listadotaller/sierra/Sierra";
 
-const ListadoTaller = ({ subSeccionTaller }) => {
+
+const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }) => {
+
+
   const [pestanaActiva, setPestanaActiva] = useState('sierra1');
-  //estados independientes para cada sección de la sierra
-  const [combinacionesSierra1, setCombinacionesSierra1] = useState([{ ot: null, equipo: null }]);
-  const [equiposSierra1, setEquiposSierra1] = useState({});
-  const [trabajoDefinido1, setTrabajoDefinido1] = useState(false);
-  const [combinacionesSierra2, setCombinacionesSierra2] = useState([{ ot: null, equipo: null }]);
-  const [equiposSierra2, setEquiposSierra2] = useState({});
-  const [trabajoDefinido2, setTrabajoDefinido2] = useState(false);
-  const [pmtData1, setPmtData1] = useState([]);
-  const [pmtData2, setPmtData2] = useState([]);
-  const [reverseSort1, setReverseSort1] = useState(false);  
-  const [reverseSort2, setReverseSort2] = useState(false);  
+
+
+  const sierraState = estadoTallerPMT;
 
 
 
+  const updateCampoSierra = (key, campo, valor) => {
+    setEstadoTallerPMT(prev => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        [campo]: valor
+      }
+    }));
+  };
+
+
+  const obtenerNombreLegible = (key) => {
+    const numero = key.replace("sierra", "");
+    return `Sierra ${numero}`;
+  };
 
   return (
     <div className="container">
@@ -28,62 +38,57 @@ const ListadoTaller = ({ subSeccionTaller }) => {
           {subSeccionTaller === 'pmt' && (
             <>
               <ul className="nav nav-tabs">
+                {Object.keys(sierraState).map(key => (
+                  <li className="nav-item" key={key}>
+                    <button
+                      className={`nav-link ${pestanaActiva === key ? 'active' : ""}`}
+                      onClick={() => setPestanaActiva(key)}
+                    >
+                      {obtenerNombreLegible(key)}
+                    </button>
+                  </li>
+                ))}
                 <li className="nav-item">
                   <button
-                    className={`nav-link ${pestanaActiva === 'sierra1' ? 'active' : ""}`}
-                    onClick={() => setPestanaActiva('sierra1')}
-                  >
-                    Sierra 1
-                  </button>
-                </li>
-                <li className="nav-item">
-                  <button
-                    className={`nav-link ${pestanaActiva === 'sierra2' ? 'active' : ""}`}
-                    onClick={() => setPestanaActiva('sierra2')}
-                  >
-                    Sierra 2
-                  </button>
-                </li>
-                <li className="nav-item">
-                  <button
-                    className={`nav-link ${pestanaActiva === 'cnc' ? 'active' : ""}`}
-                    onClick={() => setPestanaActiva('cnc')}
+                    className={`nav-link ${pestanaActiva === 'CNC' ? 'active' : ""}`}
+                    onClick={() => setPestanaActiva('CNC')}
                   >
                     CNC
                   </button>
                 </li>
               </ul>
 
-              {pestanaActiva === 'sierra1' && (
+              {pestanaActiva !== "CNC" && (
                 <Sierra
-                  combinaciones={combinacionesSierra1}
-                  setCombinaciones={setCombinacionesSierra1}
-                  equiposPorOt={equiposSierra1}
-                  setEquiposPorOt={setEquiposSierra1}
-                  titulo="Sierra 1"
-                  trabajoDefinido={trabajoDefinido1}
-                  setTrabajoDefinido={setTrabajoDefinido1}
-                  pmtData={pmtData1} 
-                  setPmtData={setPmtData1}
-                  reverseSort={reverseSort1}
-                  setReverseSort={setReverseSort1}
+                  combinaciones={sierraState[pestanaActiva].combinaciones}
+                  setCombinaciones={val => updateCampoSierra(pestanaActiva, "combinaciones", val)}
+                  equiposPorOt={sierraState[pestanaActiva].equiposPorOt}
+                  setEquiposPorOt={(updater) =>
+                    setEstadoTallerPMT((prev) => {
+                      const anterior = typeof updater === "function" ? updater(prev[pestanaActiva].equiposPorOt) : updater;
+                      return {
+                        ...prev,
+                        [pestanaActiva]: {
+                          ...prev[pestanaActiva],
+                          equiposPorOt: anterior,
+                        },
+                      };
+                    })
+                  }
+                  titulo={obtenerNombreLegible(pestanaActiva)}
+                  trabajoDefinido={sierraState[pestanaActiva].trabajoDefinido}
+                  setTrabajoDefinido={val => updateCampoSierra(pestanaActiva, "trabajoDefinido", val)}
+                  pmtData={sierraState[pestanaActiva].pmtData}
+                  setPmtData={val => updateCampoSierra(pestanaActiva, "pmtData", val)}
+                  reverseCaracteristicas={sierraState[pestanaActiva].reverseCaracteristicas}
+                  setReverseCaracteristicas={val => updateCampoSierra(pestanaActiva, "reverseCaracteristicas", val)}
+                  campoOrdenSecundario={sierraState[pestanaActiva].campoOrdenSecundario}
+                  setCampoOrdenSecundario={val => updateCampoSierra(pestanaActiva, "campoOrdenSecundario", val)}
+                  reverseSecundario={sierraState[pestanaActiva].reverseSecundario}
+                  setReverseSecundario={val => updateCampoSierra(pestanaActiva, "reverseSecundario", val)}
                 />
               )}
-              {pestanaActiva === 'sierra2' && (
-                <Sierra
-                  combinaciones={combinacionesSierra2}
-                  setCombinaciones={setCombinacionesSierra2}
-                  equiposPorOt={equiposSierra2}
-                  setEquiposPorOt={setEquiposSierra2}
-                  titulo="Sierra 2"
-                  trabajoDefinido={trabajoDefinido2}
-                  setTrabajoDefinido={setTrabajoDefinido2}
-                  pmtData={pmtData2} 
-                  setPmtData={setPmtData2}
-                  reverseSort={reverseSort2}
-                  setReverseSort={setReverseSort2}
-                />
-              )}
+
             </>
           )}
 
@@ -100,4 +105,3 @@ const ListadoTaller = ({ subSeccionTaller }) => {
 };
 
 export default ListadoTaller;
-

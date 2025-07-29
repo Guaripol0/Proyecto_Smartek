@@ -18,14 +18,10 @@ import TablaPlanos from './planos/TablaPlanos'
 import PaginacionListado from './PaginacionListado'
 
 
-const RegistroListado = () => {
+const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
   //seleccion de ot y equipo
   const [otsDisponibles, setOtsDisponibles] = useState([]);
-  const [otSeleccionada, setOtSeleccionada] = useState(null);
   const [equiposDisponibles, setEquiposDisponibles] = useState([]);
-  const [equipoSeleccionado, setEquipoSeleccionado] = useState(null);
-  //equipo seleccionado por url
-  const [equipoInicialAsignado, setEquipoInicialAsignado] = useState(false);
   //control pestañas y registros
   const [pestanaActiva, setPestanaActiva] = useState("componentes");
   const [masivo, setMasivo] = useState(false);
@@ -52,42 +48,51 @@ const RegistroListado = () => {
 
   const { id_ot, id_equipo } = useParams();
 
+  const actualizarOT = useCallback((ot) => {
+    setEstadoRegistro(prev => ({ ...prev, otSeleccionada: ot, equipoSeleccionado: null }));
+  }, [setEstadoRegistro]);
+  
+  const actualizarEquipo = useCallback((equipo) => {
+    setEstadoRegistro(prev => ({ ...prev, equipoSeleccionado: equipo }));
+  }, [setEstadoRegistro]);
+  
+
   useEffect(() => {
     axios.get("http://localhost:3001/ot/activas")
       .then(res => {
         setOtsDisponibles(res.data);
         const ot = res.data.find(o => o.id_ot === parseInt(id_ot));
-        if (ot) setOtSeleccionada(ot);
+        if (ot) actualizarOT(ot);
       })
       .catch(err => console.error("Error al cargar OTs", err));
-  }, [id_ot]);
+  }, [id_ot, actualizarOT]);
 
   useEffect(() => {
-    if (otSeleccionada) {
-      axios.get(`http://localhost:3001/equipo/ot/${otSeleccionada.id_ot}`)
+    if (estadoRegistro.otSeleccionada) {
+      axios.get(`http://localhost:3001/equipo/ot/${estadoRegistro.otSeleccionada.id_ot}`)
         .then(res => {
           setEquiposDisponibles(res.data);
-          if (!equipoInicialAsignado && id_equipo) {
-            const equipo = res.data.find(e => e.id_equipo === parseInt(id_equipo));
-            if (equipo) {
-              setEquipoSeleccionado(equipo);
-              setEquipoInicialAsignado(true);
-            }
+          const equipoURL = res.data.find(e => e.id_equipo === parseInt(id_equipo));
+          if (equipoURL) {
+            actualizarEquipo(equipoURL);
+          } else {
+            actualizarEquipo(null); // reset si no calza
           }
         })
         .catch(err => console.error("Error al cargar equipos", err));
     } else {
       setEquiposDisponibles([]);
-      setEquipoSeleccionado(null);
+      actualizarEquipo(null);
     }
-  }, [otSeleccionada, id_equipo, equipoInicialAsignado]);
+  }, [estadoRegistro.otSeleccionada, id_equipo, actualizarEquipo]);
 
   useEffect(() => {
     setRegistros([acciones.registroVacio]);
-    setRegistroEditando(null);
+    setRegistroEditando(null); 
     setMasivo(false);
     setPaginaActual(1);
   }, [pestanaActiva, acciones.registroVacio]);
+
 
   const limpiarCampos = () => {
     setRegistroEditando(null);
@@ -96,25 +101,24 @@ const RegistroListado = () => {
   };
 
   const fetchData = useCallback(async () => {
-    if (!equipoSeleccionado) return;
+    if (!estadoRegistro.equipoSeleccionado) return;
   
     const endpoint =
       pestanaActiva === "componentes"
-        ? `componentes/${equipoSeleccionado.id_equipo}/paged`
+        ? `componentes/${estadoRegistro.equipoSeleccionado.id_equipo}/paged`
         : pestanaActiva === "pmt"
-          ? `pmt/${equipoSeleccionado.id_equipo}/paged`
+          ? `pmt/${estadoRegistro.equipoSeleccionado.id_equipo}/paged`
           : pestanaActiva === "pernos"
-            ? `pernos/${equipoSeleccionado.id_equipo}/paged`
-            : `planos/${equipoSeleccionado.id_equipo}/paged`;
+            ? `pernos/${estadoRegistro.equipoSeleccionado.id_equipo}/paged`
+            : `planos/${estadoRegistro.equipoSeleccionado.id_equipo}/paged`;
   
     try {
       const res = await axios.get(`http://localhost:3001/listado/${endpoint}?page=1&limit=10000`); // límite alto para traer todo
-  
       if (pestanaActiva === "componentes") {
         setComponentesPaginados(res.data.data);
         setTotalPaginasListado(res.data.totalPages);
       } else if (pestanaActiva === "pmt") {
-        setPmtTotalData(res.data.data); // ✅ guardas toda la data PMT
+        setPmtTotalData(res.data.data); // guardar toda la data PMT
         const totalPaginas = Math.ceil(res.data.data.length / limite);
         setTotalPaginasListado(totalPaginas);
       } else if (pestanaActiva === "pernos") {
@@ -127,7 +131,7 @@ const RegistroListado = () => {
     } catch (err) {
       console.error("Error al obtener listado paginado:", err);
     }
-  }, [equipoSeleccionado, pestanaActiva, limite]);
+  }, [estadoRegistro.equipoSeleccionado, pestanaActiva, limite]);
   
 
   useEffect(() => {
@@ -159,12 +163,12 @@ const RegistroListado = () => {
                   data-bs-toggle="dropdown"
                   aria-expanded="false"
                 >
-                  {otSeleccionada ? `OT: ${otSeleccionada.ot}` : 'OTs'}
+                  {estadoRegistro.otSeleccionada ? `OT: ${estadoRegistro.otSeleccionada.ot}` : 'OTs'}
                 </button>
                 <ul className="dropdown-menu">
                   {otsDisponibles.map((ot) => (
                     <li key={ot.id_ot}>
-                      <button className="dropdown-item" onClick={() => { setOtSeleccionada(ot); setEquipoSeleccionado(null) }}>
+                      <button className="dropdown-item" onClick={() => actualizarOT(ot)}>
                         OT {ot.ot}
                       </button>
                     </li>
@@ -178,10 +182,10 @@ const RegistroListado = () => {
                   type="button"
                   data-bs-toggle="dropdown"
                   aria-expanded="false"
-                  disabled={!otSeleccionada}
+                  disabled={!estadoRegistro.otSeleccionada}
                 >
-                  {equipoSeleccionado
-                    ? `Equipo: ${equipoSeleccionado.nro_equipo}`
+                  {estadoRegistro.equipoSeleccionado
+                    ? `Equipo: ${estadoRegistro.equipoSeleccionado.nro_equipo}`
                     : 'Equipos'}
                 </button>
                 <ul className="dropdown-menu">
@@ -189,7 +193,7 @@ const RegistroListado = () => {
                     <li key={equipo.id_equipo}>
                       <button
                         className="dropdown-item"
-                        onClick={() => setEquipoSeleccionado(equipo)}
+                        onClick={() => actualizarEquipo(equipo)}
                       >
                         {equipo.nro_equipo} - {equipo.nombre_equipo}
                       </button>
@@ -200,106 +204,47 @@ const RegistroListado = () => {
             </div>
           </div>
           <ul className="nav nav-tabs">
-            <li className="nav-item">
-              <button
-                className={`nav-link ${pestanaActiva === "componentes" ? "active" : ""}`}
-                onClick={() => setPestanaActiva("componentes")}
-              >
-                Componentes
-              </button>
-            </li>
-            <li className="nav-item">
-              <button
-                className={`nav-link ${pestanaActiva === "pmt" ? "active" : ""}`}
-                onClick={() => setPestanaActiva("pmt")}
-              >
-                PMT
-              </button>
-            </li>
-            <li className="nav-item">
-              <button
-                className={`nav-link ${pestanaActiva === "pernos" ? "active" : ""}`}
-                onClick={() => setPestanaActiva("pernos")}
-              >
-                Pernos
-              </button>
-            </li>
-            <li className="nav-item">
-              <button
-                className={`nav-link ${pestanaActiva === "planos" ? "active" : ""}`}
-                onClick={() => setPestanaActiva("planos")}
-              >
-                Planos
-              </button>
-            </li>
+            {['componentes', 'pmt', 'pernos', 'planos'].map((key) => (
+              <li className="nav-item" key={key}>
+                <button
+                  className={`nav-link ${pestanaActiva === key ? "active" : ""}`}
+                  onClick={() => setPestanaActiva(key)}
+                >
+                  {key.charAt(0).toUpperCase() + key.slice(1)}
+                </button>
+              </li>
+            ))}
           </ul>
 
           {pestanaActiva === "componentes" && (
-            <FormularioComponentes
-              otSeleccionada={otSeleccionada}
-              equipoSeleccionado={equipoSeleccionado}
-              registros={registros}
-              masivo={masivo}
-              actualizarCampo={(index, campo, value) => acciones.actualizarCampo(index, campo, value, setRegistros)}
-              setRegistros={setRegistros}
-              registroVacio={acciones.registroVacio}
-              setMasivo={setMasivo}
-            />
+            <FormularioComponentes {...formularioProps()} />
           )}
           {pestanaActiva === "pmt" && (
-            <FormularioPMT
-              otSeleccionada={otSeleccionada}
-              equipoSeleccionado={equipoSeleccionado}
-              registros={registros}
-              masivo={masivo}
-              actualizarCampo={(index, campo, value) => acciones.actualizarCampo(index, campo, value, setRegistros)}
-              setRegistros={setRegistros}
-              registroVacio={acciones.registroVacio}
-              setMasivo={setMasivo}
-            />
+            <FormularioPMT {...formularioProps()} />
           )}
           {pestanaActiva === "pernos" && (
-            <FormularioPernos
-              otSeleccionada={otSeleccionada}
-              equipoSeleccionado={equipoSeleccionado}
-              registros={registros}
-              masivo={masivo}
-              actualizarCampo={(index, campo, value) => acciones.actualizarCampo(index, campo, value, setRegistros)}
-              setRegistros={setRegistros}
-              registroVacio={acciones.registroVacio}
-              setMasivo={setMasivo}
-            />
+            <FormularioPernos {...formularioProps()} />
           )}
           {pestanaActiva === "planos" && (
-            <FormularioPlanos
-              otSeleccionada={otSeleccionada}
-              equipoSeleccionado={equipoSeleccionado}
-              registros={registros}
-              masivo={masivo}
-              actualizarCampo={(index, campo, value) => acciones.actualizarCampo(index, campo, value, setRegistros)}
-              setRegistros={setRegistros}
-              registroVacio={acciones.registroVacio}
-              setMasivo={setMasivo}
-            />
+            <FormularioPlanos {...formularioProps()} />
           )}
         </div>
         <div className="card-footer text-muted">
           <AccionesListado
             masivo={masivo}
             registroEditando={registroEditando}
-            registrar={() => acciones.registrar({ registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso: fetchData })}
+            registrar={() => acciones.registrar({ registros, equipoSeleccionado:estadoRegistro.equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso: fetchData })}
             actualizarDatos={() => acciones.actualizarDatos(registros, setRegistros, setRegistroEditando, registroEditando, fetchData)}
             limpiarCampos={limpiarCampos}
             registros={registros}
             setMasivo={setMasivo}
             setRegistros={setRegistros}
             registroVacio={acciones.registroVacio}
-            otSeleccionada={otSeleccionada}
-            equipoSeleccionado={equipoSeleccionado}
-
+            otSeleccionada={estadoRegistro.otSeleccionada}
+            equipoSeleccionado={estadoRegistro.equipoSeleccionado}
           />
         </div>
-        {equipoSeleccionado ? (
+        {estadoRegistro.equipoSeleccionado ? (
           <>
             {pestanaActiva === "componentes" && (
               <TablaComponentes
@@ -359,6 +304,18 @@ const RegistroListado = () => {
       </div>
     </div>
   );
+  function formularioProps() {
+    return {
+      otSeleccionada: estadoRegistro.otSeleccionada,
+      equipoSeleccionado: estadoRegistro.equipoSeleccionado,
+      registros,
+      masivo,
+      actualizarCampo: (index, campo, value) => acciones.actualizarCampo(index, campo, value, setRegistros),
+      setRegistros,
+      registroVacio: acciones.registroVacio,
+      setMasivo
+    };
+  }
 };
 
 export default RegistroListado

@@ -1,16 +1,20 @@
-import React, { useState } from "react";
+import { useState } from "react";
+import React from "react";
 import axios from "axios";
 
-const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion, reverseSort, setReverseSort }) => {
+const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion}) => {
 
-  const [campoOrden, setCampoOrden] = useState('otNombre'); // default
+  const [ordenDescendentePrincipal, setOrdenDescendentePrincipal] = useState(false);
+const [columnaSecundaria, setColumnaSecundaria] = useState(null);
+const [ordenDescendenteSecundario, setOrdenDescendenteSecundario] = useState(false);
+
+
+
 
   const actualizarCortado = async (pmt, nuevoCortado) => {
     const requerido = pmt.requerido ?? 0;
     const cortado = Math.min(Math.max(nuevoCortado, 0), requerido);
     const listo = cortado >= requerido;
-
-
 
     try {
       await axios.put(`http://localhost:3001/listado/pmt/update/${pmt.id_pmt}`, {
@@ -26,31 +30,51 @@ const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion, reverseSort,
     }
   };
 
-  const handleOrdenarPor = (campo) => {
-    if (campo === campoOrden) {
-      setReverseSort(prev => !prev);
+  const handleOrdenarColumna = (columna) => {
+    if (columna === 'caracteristicas') {
+      setColumnaSecundaria(null);
+      setOrdenDescendentePrincipal(prev => !prev);
     } else {
-      setCampoOrden(campo);
-      setReverseSort(false); // reset orden ascendente cuando cambias campo
+      if (columnaSecundaria === columna) {
+        setOrdenDescendenteSecundario(prev => !prev);
+      } else {
+        setColumnaSecundaria(columna);
+        setOrdenDescendenteSecundario(false); // nuevo campo empieza ascendente
+      }
     }
   };
+  
 
   const pmtDataOrdenado = [...pmtData].sort((a, b) => {
     const carA = a.caracteristicas?.toLowerCase() || "";
     const carB = b.caracteristicas?.toLowerCase() || "";
-
-    if (carA < carB) return -1;
-    if (carA > carB) return 1;
-
-    // Si caracteristicas son iguales, ordenar por campoOrden
-    const valA = (a[campoOrden] ?? "").toString().toLowerCase();
-    const valB = (b[campoOrden] ?? "").toString().toLowerCase();
-
-    if (valA < valB) return reverseSort ? 1 : -1;
-    if (valA > valB) return reverseSort ? -1 : 1;
-
+  
+    const compCar = ordenDescendentePrincipal
+      ? carB.localeCompare(carA)
+      : carA.localeCompare(carB);
+  
+    if (compCar !== 0) return compCar;
+  
+    // Si hay columna secundaria (ej: largo, requerido)
+    if (columnaSecundaria) {
+      const valA = a[columnaSecundaria];
+      const valB = b[columnaSecundaria];
+  
+      if (typeof valA === 'number' && typeof valB === 'number') {
+        return ordenDescendenteSecundario ? valB - valA : valA - valB;
+      } else {
+        const strA = (valA ?? "").toString().toLowerCase();
+        const strB = (valB ?? "").toString().toLowerCase();
+        return ordenDescendenteSecundario
+          ? strB.localeCompare(strA)
+          : strA.localeCompare(strB);
+      }
+    }
+  
     return 0;
   });
+  
+
 
 
 
@@ -61,20 +85,15 @@ const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion, reverseSort,
         <tr>
           <th>OT</th>
           <th>Marca</th>
-          <th>Característica
-            <button
-              type="button"
-              className="btn btn-light bi bi-arrow-down-up"
-              onClick={() => setReverseSort(prev => !prev)}
-            >
-            </button>
-          </th>
-          <th onClick={() => handleOrdenarPor('largo')}>
-            Largo {campoOrden === 'largo' && (reverseSort ? '↓' : '↑')}
-          </th>
-          <th onClick={() => handleOrdenarPor('requerido')}>
-            Requerido {campoOrden === 'requerido' && (reverseSort ? '↓' : '↑')}
-          </th>
+          <th onClick={() => handleOrdenarColumna('caracteristicas')} style={{ cursor: 'pointer' }}>
+  Característica {ordenDescendentePrincipal ? '↓' : '↑'}
+</th>
+<th onClick={() => handleOrdenarColumna('largo')} style={{ cursor: 'pointer' }}>
+  Largo {columnaSecundaria === 'largo' && (ordenDescendenteSecundario ? '↓' : '↑')}
+</th>
+<th onClick={() => handleOrdenarColumna('requerido')} style={{ cursor: 'pointer' }}>
+  Requerido {columnaSecundaria === 'requerido' && (ordenDescendenteSecundario ? '↓' : '↑')}
+</th>
           <th>Cortado</th>
           <th>Material</th>
           <th>Estado</th>

@@ -6,11 +6,33 @@ const ListadoMaterial = () => {
   const [seccionActiva, setSeccionActiva] = useState('registro');
   const [subSeccionTaller, setSubSeccionTaller] = useState('pmt');
 
+  const crearSierraBase = () => ({
+    combinaciones: [{ ot: null, equipo: null }],
+    equiposPorOt: {},
+    pmtData: [],
+    trabajoDefinido: false,
+    reverseCaracteristicas: false,
+    campoOrdenSecundario: null,
+    reverseSecundario: false
+  });
+  
+
   const breadcrumbMap = {
     registro: 'Registro de Material',
     listado_taller_pmt: 'Listado Taller - PMT',
     listado_taller_mh: 'Listado Taller - M&H'
   };
+
+  const [estadoRegistro, setEstadoRegistro] = useState({
+    otSeleccionada: null,
+    equipoSeleccionado: null
+  });
+
+  const [estadoTallerPMT, setEstadoTallerPMT] = useState({
+    sierra1: crearSierraBase(),
+    sierra2: crearSierraBase()
+  });
+
 
   const cambiarSeccion = (clave) => {
     if (clave === 'registro') {
@@ -51,13 +73,20 @@ const ListadoMaterial = () => {
       </nav>
 
       <div className="mt-4">
-        {seccionActiva === 'registro' && <RegistroListado />}
-        {seccionActiva === 'listado_taller' && (
-          <ListadoTaller
-            subSeccionTaller={subSeccionTaller}
-            setSubSeccionTaller={setSubSeccionTaller}
-          />
-        )}
+      {seccionActiva === 'registro' && (
+        <RegistroListado
+          estadoRegistro={estadoRegistro}
+          setEstadoRegistro={setEstadoRegistro}
+        />
+      )}
+
+      {seccionActiva === 'listado_taller' && (
+        <ListadoTaller
+          subSeccionTaller={subSeccionTaller}
+          estadoTallerPMT={estadoTallerPMT}
+          setEstadoTallerPMT={setEstadoTallerPMT}
+        />
+      )}
       </div>
     </div>
   );
