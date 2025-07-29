@@ -2,11 +2,11 @@ import { useState } from "react";
 import React from "react";
 import axios from "axios";
 
-const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion}) => {
+const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion }) => {
 
   const [ordenDescendentePrincipal, setOrdenDescendentePrincipal] = useState(false);
-const [columnaSecundaria, setColumnaSecundaria] = useState(null);
-const [ordenDescendenteSecundario, setOrdenDescendenteSecundario] = useState(false);
+  const [columnaSecundaria, setColumnaSecundaria] = useState(null);
+  const [ordenDescendenteSecundario, setOrdenDescendenteSecundario] = useState(false);
 
 
 
@@ -43,23 +43,23 @@ const [ordenDescendenteSecundario, setOrdenDescendenteSecundario] = useState(fal
       }
     }
   };
-  
+
 
   const pmtDataOrdenado = [...pmtData].sort((a, b) => {
     const carA = a.caracteristicas?.toLowerCase() || "";
     const carB = b.caracteristicas?.toLowerCase() || "";
-  
+
     const compCar = ordenDescendentePrincipal
       ? carB.localeCompare(carA)
       : carA.localeCompare(carB);
-  
+
     if (compCar !== 0) return compCar;
-  
+
     // Si hay columna secundaria (ej: largo, requerido)
     if (columnaSecundaria) {
       const valA = a[columnaSecundaria];
       const valB = b[columnaSecundaria];
-  
+
       if (typeof valA === 'number' && typeof valB === 'number') {
         return ordenDescendenteSecundario ? valB - valA : valA - valB;
       } else {
@@ -70,10 +70,10 @@ const [ordenDescendenteSecundario, setOrdenDescendenteSecundario] = useState(fal
           : strA.localeCompare(strB);
       }
     }
-  
+
     return 0;
   });
-  
+
 
 
 
@@ -86,14 +86,15 @@ const [ordenDescendenteSecundario, setOrdenDescendenteSecundario] = useState(fal
           <th>OT</th>
           <th>Marca</th>
           <th onClick={() => handleOrdenarColumna('caracteristicas')} style={{ cursor: 'pointer' }}>
-  Característica {ordenDescendentePrincipal ? '↓' : '↑'}
-</th>
-<th onClick={() => handleOrdenarColumna('largo')} style={{ cursor: 'pointer' }}>
-  Largo {columnaSecundaria === 'largo' && (ordenDescendenteSecundario ? '↓' : '↑')}
-</th>
-<th onClick={() => handleOrdenarColumna('requerido')} style={{ cursor: 'pointer' }}>
-  Requerido {columnaSecundaria === 'requerido' && (ordenDescendenteSecundario ? '↓' : '↑')}
-</th>
+            Característica {ordenDescendentePrincipal ? '↓' : '↑'}
+          </th>
+          <th onClick={() => handleOrdenarColumna('largo')} style={{ cursor: 'pointer' }}>
+            Largo {columnaSecundaria === 'largo' && (ordenDescendenteSecundario ? '↓' : '↑')}
+          </th>
+          <th onClick={() => handleOrdenarColumna('requerido')} style={{ cursor: 'pointer' }}>
+            Requerido {columnaSecundaria === 'requerido' && (ordenDescendenteSecundario ? '↓' : '↑')}
+          </th>
+          <th>Conjunto</th>
           <th>Cortado</th>
           <th>Material</th>
           <th>Estado</th>
@@ -108,6 +109,7 @@ const [ordenDescendenteSecundario, setOrdenDescendenteSecundario] = useState(fal
               <td>{pmt.caracteristicas}</td>
               <td>{pmt.largo}</td>
               <td>{pmt.requerido}</td>
+              <td>{pmt.conjunto}</td>
               <td>
                 <div className="d-flex align-items-center gap-1 justify-content-center">
                   <button
@@ -131,7 +133,7 @@ const [ordenDescendenteSecundario, setOrdenDescendenteSecundario] = useState(fal
           ))
         ) : (
           <tr>
-            <td colSpan="8" className="text-center">No hay datos</td>
+            <td colSpan="9" className="text-center">No hay datos</td>
           </tr>
         )}
       </tbody>
