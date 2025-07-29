@@ -31,11 +31,10 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
   const [componentesPaginados, setComponentesPaginados] = useState([]);
   const [pernosPaginados, setPernosPaginados] = useState([]);
   const [planosPaginados, setPlanosPaginados] = useState([]);
+  const [pmtPaginados, setPmtPaginados] = useState([]);
   const [totalPaginasListado, setTotalPaginasListado] = useState(1);
   const [paginaActual, setPaginaActual] = useState(1);
   const [limite] = useState(10);
-  const [reverseSort, setReverseSort] = useState(true);
-  const [pmtTotalData, setPmtTotalData] = useState([]);
 
   const acciones =
     pestanaActiva === "componentes"
@@ -123,14 +122,13 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
             : `planos/${estadoRegistro.equipoSeleccionado.id_equipo}/paged`;
   
     try {
-      const res = await axios.get(`http://localhost:3001/listado/${endpoint}?page=1&limit=10000`); // límite alto para traer todo
+      const res = await axios.get(`http://localhost:3001/listado/${endpoint}?page=1&${limite}`); // límite alto para traer todo
       if (pestanaActiva === "componentes") {
         setComponentesPaginados(res.data.data);
         setTotalPaginasListado(res.data.totalPages);
       } else if (pestanaActiva === "pmt") {
-        setPmtTotalData(res.data.data); // guardar toda la data PMT
-        const totalPaginas = Math.ceil(res.data.data.length / limite);
-        setTotalPaginasListado(totalPaginas);
+        setPmtPaginados(res.data.data);
+        setTotalPaginasListado(res.data.totalPages);
       } else if (pestanaActiva === "pernos") {
         setPernosPaginados(res.data.data);
         setTotalPaginasListado(res.data.totalPages);
@@ -148,14 +146,8 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
     fetchData();
   }, [fetchData]);
 
-  const pmtOrdenado = [...pmtTotalData].sort((a, b) => {
-    const listoA = a.listo ? 1 : 0;
-    const listoB = b.listo ? 1 : 0;
-    return reverseSort ? listoB - listoA : listoA - listoB;
-  });
-  
-  const pmtPaginados = pmtOrdenado.slice((paginaActual - 1) * limite, paginaActual * limite);
-  
+
+    
 
   return (
     <div className="container">
@@ -274,8 +266,6 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
                 }
                 eliminarPMT={acciones.eliminarPMT}
                 onDeleteSuccess={fetchData}
-                reverseSort={reverseSort}
-                setReverseSort={setReverseSort}
               />
             )}
             {pestanaActiva === "pernos" && (

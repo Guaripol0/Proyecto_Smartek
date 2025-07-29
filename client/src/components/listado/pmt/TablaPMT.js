@@ -1,6 +1,6 @@
 import React from "react";
 
-const TablaPMT = ({ pmtPaginados, editarDatos, eliminarPMT, onDeleteSuccess, reverseSort, setReverseSort }) => {
+const TablaPMT = ({ pmtPaginados, editarDatos, eliminarPMT, onDeleteSuccess}) => {
 
 	return (
 		<table className="table table-bordered table-sm">
@@ -16,18 +16,7 @@ const TablaPMT = ({ pmtPaginados, editarDatos, eliminarPMT, onDeleteSuccess, rev
 					<th>Conjunto</th>
 					<th>Fecha ingreso</th>
 					<th>Ingresa</th>
-					<th>
-						<span>Listo</span>
-						<button
-							type="button"
-							className="btn btn-sm btn-light p-1 ms-1"
-							style={{ width: "24px", height: "24px" }}
-							onClick={() => setReverseSort(prev => !prev)}
-							title="Ordenar por estado"
-						>
-							<i className={reverseSort ? "bi bi-caret-down-fill" : "bi bi-caret-up-fill"}></i>
-						</button>
-					</th>
+					<th>Listo</th>
 					<th>Acciones</th>
 				</tr>
 			</thead>
