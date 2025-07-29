@@ -72,11 +72,20 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
       axios.get(`http://localhost:3001/equipo/ot/${estadoRegistro.otSeleccionada.id_ot}`)
         .then(res => {
           setEquiposDisponibles(res.data);
-          const equipoURL = res.data.find(e => e.id_equipo === parseInt(id_equipo));
-          if (equipoURL) {
-            actualizarEquipo(equipoURL);
+  
+          // Prioridad: equipo en URL → equipo ya seleccionado → ninguno
+          const equipoDesdeURL = res.data.find(e => e.id_equipo === parseInt(id_equipo));
+          if (equipoDesdeURL) {
+            actualizarEquipo(equipoDesdeURL);
+          } else if (estadoRegistro.equipoSeleccionado) {
+            const equipoAunValido = res.data.find(e => e.id_equipo === estadoRegistro.equipoSeleccionado.id_equipo);
+            if (equipoAunValido) {
+              actualizarEquipo(equipoAunValido);
+            } else {
+              actualizarEquipo(null);
+            }
           } else {
-            actualizarEquipo(null); // reset si no calza
+            actualizarEquipo(null);
           }
         })
         .catch(err => console.error("Error al cargar equipos", err));
@@ -84,7 +93,8 @@ const RegistroListado = ({estadoRegistro, setEstadoRegistro}) => {
       setEquiposDisponibles([]);
       actualizarEquipo(null);
     }
-  }, [estadoRegistro.otSeleccionada, id_equipo, actualizarEquipo]);
+  }, [estadoRegistro.otSeleccionada, id_equipo, estadoRegistro.equipoSeleccionado, actualizarEquipo]);
+  
 
   useEffect(() => {
     setRegistros([acciones.registroVacio]);

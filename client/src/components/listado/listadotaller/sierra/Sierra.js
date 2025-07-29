@@ -35,6 +35,8 @@ const Sierra = ({
     const nuevas = [...combinaciones];
     nuevas[index].ot = selectedOt;
     nuevas[index].equipo = null;
+    setTrabajoDefinido(false);
+    setPmtData([]); // también puedes limpiar la tabla si deseas
     setCombinaciones(nuevas);
 
     if (!Array.isArray(equiposPorOt[selectedOt.value]) || equiposPorOt[selectedOt.value].length === 0) {
@@ -56,17 +58,28 @@ const Sierra = ({
     const nuevas = [...combinaciones];
     nuevas[index].equipo = selectedEquipo;
     setCombinaciones(nuevas);
+  
+    // Si el trabajo ya estaba definido, se invalida al cambiar equipo
+    if (trabajoDefinido) {
+      setTrabajoDefinido(false);
+      setPmtData([]);
+    }
   };
 
   const agregarFila = () => {
     const nuevas = [...combinaciones, { ot: null, equipo: null }];
     setCombinaciones(nuevas);
+    setTrabajoDefinido(false); // nueva fila incompleta => desactivar trabajo
+    setPmtData([]);
   };
+  
   
 
   const eliminarFila = (index) => {
     const nuevas = combinaciones.filter((_, i) => i !== index);
     setCombinaciones(nuevas);
+    setTrabajoDefinido(false); // nueva fila incompleta => desactivar trabajo
+    setPmtData([]);
   };
   
 
@@ -101,16 +114,21 @@ const Sierra = ({
 
 
   const obtenerPMTData = useCallback(async () => {
+    const combinacionesValidas = combinaciones.filter(combo => combo.ot && combo.equipo);
+    if (combinacionesValidas.length === 0) return; // prevenir fetch innecesario
+    
     try {
       const todasLasPeticiones = combinaciones
         .filter(combo => combo.ot && combo.equipo)
-        .map(combo =>
-          axios.get(`http://localhost:3001/listado/pmt/${combo.equipo.value}/paged?page=1&limit=100`)
+        .map(combo => {
+          if (!combo.equipo?.value) return Promise.resolve({ datos: [], otNombre: combo.ot?.label ?? '' });
+          return axios.get(`http://localhost:3001/listado/pmt/${combo.equipo.value}/paged?page=1&limit=100`)
             .then(res => ({
               datos: res.data.data,
               otNombre: combo.ot.label
-            }))
-        );
+            }));
+        })
+        
   
       const respuestas = await Promise.all(todasLasPeticiones);
       const datosConsolidados = respuestas.flatMap(({ datos, otNombre }) =>
