@@ -7,13 +7,15 @@ const ListadoMaterial = () => {
   const [subSeccionTaller, setSubSeccionTaller] = useState('pmt');
 
   const crearSierraBase = () => ({
-    combinaciones: [{ ot: null, equipo: null }],
+    combinaciones: [{ ot: null, equipo: null, conjuntos: null }],
     equiposPorOt: {},
     pmtData: [],
     trabajoDefinido: false,
     reverseCaracteristicas: false,
     campoOrdenSecundario: null,
-    reverseSecundario: false
+    reverseSecundario: false,
+    filtroConjunto: "",
+    conjuntosDisponibles: []
   });
   
 

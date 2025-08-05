@@ -86,6 +86,10 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
                   setCampoOrdenSecundario={val => updateCampoSierra(pestanaActiva, "campoOrdenSecundario", val)}
                   reverseSecundario={sierraState[pestanaActiva].reverseSecundario}
                   setReverseSecundario={val => updateCampoSierra(pestanaActiva, "reverseSecundario", val)}
+                  filtroConjunto={sierraState[pestanaActiva].filtroConjunto}
+                  setFiltroConjunto={(val) => updateCampoSierra(pestanaActiva, "filtroConjunto", val)}
+                  conjuntosDisponibles={sierraState[pestanaActiva].conjuntosDisponibles}
+                  setConjuntosDisponibles={(val) => updateCampoSierra(pestanaActiva, "conjuntosDisponibles", val)}
                 />
               )}
 
