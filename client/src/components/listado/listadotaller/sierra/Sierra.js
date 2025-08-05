@@ -49,6 +49,7 @@ const Sierra = ({
     const nuevas = [...combinaciones];
     nuevas[index].ot = selectedOt;
     nuevas[index].equipo = null;
+    nuevas[index].conjuntos = null; // Resetear conjuntos al cambiar OT
     setTrabajoDefinido(false);
     setPmtData([]);
     setCombinaciones(nuevas);
@@ -67,11 +68,15 @@ const Sierra = ({
     }
   };
 
-
+  
   const handleEquipoChange = (index, selectedEquipo) => {
     const nuevas = [...combinaciones];
+    console.log("Combinacion antes de cambio equipo:", nuevas[index]);
     nuevas[index].equipo = selectedEquipo;
+    nuevas[index].conjuntos = null;
     setCombinaciones(nuevas);
+
+    console.log("Combinacion después de cambio equipo:", nuevas[index]);
 
     // Si el trabajo ya estaba definido, se invalida al cambiar equipo
     if (trabajoDefinido) {
@@ -82,8 +87,17 @@ const Sierra = ({
 
   const handleConjuntoChange = (index, selectedConjunto) => {
     const nuevas = [...combinaciones];
-    nuevas[index].conjuntos = selectedConjunto;
+    console.log("Combinacion antes de cambio:", nuevas[index]);
+    if (selectedConjunto?.value === "_ALL_") {
+      // Reset a null para mostrar todos
+      nuevas[index].conjuntos = null;
+    } else {
+      nuevas[index].conjuntos = selectedConjunto;
+    }
+    console.log("Combinacion después de cambio:", nuevas[index]);
     setCombinaciones(nuevas);
+
+    console.log("Conjuntos después de cambio:", nuevas[index].conjuntos);
   
     // Si trabajo ya estaba definido, puedes decidir si reseteas
     if (trabajoDefinido) {
@@ -118,22 +132,33 @@ const Sierra = ({
   const obtenerOpcionesEquipoFiltradas = (index, otId) => {
     if (!otId) return [];
   
-    const opcionesDisponibles = (equiposPorOt[otId] || []).filter(eq => {
-      // Buscar si este equipo ya está usado en otra fila
-      const otraFila = combinaciones.find((combo, i) => i !== index && combo.equipo?.value === eq.id_equipo);
+    return (equiposPorOt[otId] || []).filter(eq => {
+      const equipoId = eq.id_equipo;
   
-      if (!otraFila) return true; // equipo no usado -> disponible
+      // Conjuntos reales cargados para este equipo
+      const conjuntosReales = (conjuntosPorEquipo[equipoId] || []).filter(cj => cj !== "_ALL_");
+      // Si aún no hay conjuntos cargados, mostramos el equipo para permitir selección
+      if (!conjuntosPorEquipo[equipoId]) return true;
+      // Si ya no quedan conjuntos reales -> ocultar
+      if (conjuntosReales.length === 0) return false;
+      // Verificar si el equipo está usado en otra fila
+      const otraFila = combinaciones.find((combo, i) => i !== index && combo.equipo?.value === equipoId);
+      if (!otraFila) return true; // Equipo aún no se usa -> disponible
+      // Si ya se usa sin conjunto en otra fila -> no disponible
+      if (!otraFila.conjuntos) return false;
+      // Si ya se usa con conjunto, mostrarlo solo si quedan conjuntos reales libres
+      const conjuntosUsados = combinaciones
+        .filter((combo, i) => i !== index && combo.equipo?.value === equipoId && combo.conjuntos)
+        .map(combo => combo.conjuntos.value);
   
-      // Si está usado en otra fila, sólo permitirlo si esa fila ya tiene conjunto seleccionado
-      return !!otraFila.conjuntos;
-    });
-  
-    return opcionesDisponibles.map(eq => ({
+      return conjuntosReales.some(cj => !conjuntosUsados.includes(cj));
+    }).map(eq => ({
       value: eq.id_equipo,
       label: `${eq.nro_equipo} - ${eq.nombre_equipo}`,
       raw: eq
     }));
   };
+    
   
 
   const obtenerOpcionesConjunto = (index, equipoId) => {
@@ -144,14 +169,14 @@ const Sierra = ({
       .filter((combo) => combo.equipo?.value === equipoId && combo.conjuntos)
       .map((combo) => combo.conjuntos.value);
 
-    const opcionesDisponibles = conjuntosPorEquipo[equipoId]?.filter(cj =>
-      !conjuntosSeleccionados.includes(cj)
-    ) || [];
+    const opcionesDisponibles = (conjuntosPorEquipo[equipoId] || [])
+    .filter(cj =>!conjuntosSeleccionados.includes(cj)
+    );
 
-    return opcionesDisponibles.map(cj => ({
-      value: cj,
-      label: cj
-    }) );
+    return [
+      { value: "_ALL_", label: "Todos" }, // opción reset
+      ...opcionesDisponibles.map(cj => ({ value: cj, label: cj }))
+    ];
   };
 
 
