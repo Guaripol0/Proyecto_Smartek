@@ -24,10 +24,12 @@ const Sierra = ({
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [conjuntosPorEquipo, setConjuntosPorEquipo] = useState({});
+  const [opcionesConjuntoPorFila, setOpcionesConjuntoPorFila] = useState({});
+
 
   // Validación de selección
-  const haySeleccionValida = combinaciones.every((combo, _, arr) =>{
-    if(!combo.ot || !combo.equipo) return false; // Debe haber OT y equipo
+  const haySeleccionValida = combinaciones.every((combo, _, arr) => {
+    if (!combo.ot || !combo.equipo) return false; // Debe haber OT y equipo
 
     const equipoId = combo.equipo.value;
     const filasMismoEquipo = arr.filter(c => c.equipo?.value === equipoId);
@@ -61,14 +63,13 @@ const Sierra = ({
           ...prev,
           [selectedOt.value]: res.data
         }));
-
       } catch (err) {
         console.error("Error al cargar equipos", err);
       }
     }
   };
 
-  
+
   const handleEquipoChange = (index, selectedEquipo) => {
     const nuevas = [...combinaciones];
     console.log("Combinacion antes de cambio equipo:", nuevas[index]);
@@ -98,7 +99,7 @@ const Sierra = ({
     setCombinaciones(nuevas);
 
     console.log("Conjuntos después de cambio:", nuevas[index].conjuntos);
-  
+
     // Si trabajo ya estaba definido, puedes decidir si reseteas
     if (trabajoDefinido) {
       setTrabajoDefinido(false);
@@ -129,12 +130,13 @@ const Sierra = ({
     raw: ot
   }));
 
+
   const obtenerOpcionesEquipoFiltradas = (index, otId) => {
     if (!otId) return [];
-  
+
     return (equiposPorOt[otId] || []).filter(eq => {
       const equipoId = eq.id_equipo;
-  
+
       // Conjuntos reales cargados para este equipo
       const conjuntosReales = (conjuntosPorEquipo[equipoId] || []).filter(cj => cj !== "_ALL_");
       // Si aún no hay conjuntos cargados, mostramos el equipo para permitir selección
@@ -150,7 +152,7 @@ const Sierra = ({
       const conjuntosUsados = combinaciones
         .filter((combo, i) => i !== index && combo.equipo?.value === equipoId && combo.conjuntos)
         .map(combo => combo.conjuntos.value);
-  
+
       return conjuntosReales.some(cj => !conjuntosUsados.includes(cj));
     }).map(eq => ({
       value: eq.id_equipo,
@@ -158,26 +160,46 @@ const Sierra = ({
       raw: eq
     }));
   };
-    
-  
 
-  const obtenerOpcionesConjunto = (index, equipoId) => {
-    if (!equipoId) return [];
+  useEffect(() => {
+    const fetchOpciones = async () => {
+      const nuevasOpciones = {};
+      for (let index = 0; index < combinaciones.length; index++) {
+        const equipoId = combinaciones[index].equipo?.value;
+        if (!equipoId) {
+          nuevasOpciones[index] = [];
+          continue;
+        }
 
-    const conjuntosSeleccionados = combinaciones
-      .filter(( _, i) => i !== index) // excluye el index actual
-      .filter((combo) => combo.equipo?.value === equipoId && combo.conjuntos)
-      .map((combo) => combo.conjuntos.value);
+        const conjuntosExistentes = conjuntosPorEquipo[equipoId] || [];
+        const res = await axios.get(`http://localhost:3001/listado/pmt/${equipoId}/paged?page=1&limit=100`);
 
-    const opcionesDisponibles = (conjuntosPorEquipo[equipoId] || [])
-    .filter(cj =>!conjuntosSeleccionados.includes(cj)
-    );
+        const conjuntosConDatos = conjuntosExistentes.filter(cj =>
+          res.data.data.some(
+            pmt =>
+              (pmt.material === 'F' || pmt.material === 'M') &&
+              pmt.conjunto === cj
+          )
+        );
 
-    return [
-      { value: "_ALL_", label: "Todos" }, // opción reset
-      ...opcionesDisponibles.map(cj => ({ value: cj, label: cj }))
-    ];
-  };
+        // Evitar conjuntos repetidos
+        const conjuntosSeleccionados = combinaciones
+          .filter((_, i) => i !== index)
+          .filter(combo => combo.equipo?.value === equipoId && combo.conjuntos)
+          .map(combo => combo.conjuntos.value);
+
+        const opcionesDisponibles = conjuntosConDatos
+          .filter(cj => !conjuntosSeleccionados.includes(cj))
+          .map(cj => ({ value: cj, label: cj }));
+
+        nuevasOpciones[index] = [{ value: "_ALL_", label: "Todos" }, ...opcionesDisponibles];
+      }
+
+      setOpcionesConjuntoPorFila(nuevasOpciones);
+    };
+
+    fetchOpciones();
+  }, [combinaciones, conjuntosPorEquipo]);
 
 
   const obtenerPMTData = useCallback(async () => {
@@ -265,7 +287,7 @@ const Sierra = ({
 
     cargarEquiposFaltantes();
   }, [combinaciones, equiposPorOt, setEquiposPorOt]);
-  
+
 
   return (
     <div className="border rounded">
@@ -281,9 +303,7 @@ const Sierra = ({
             equipo={combo.equipo}
             opcionesOt={opcionesOt}
             opcionesEquipo={
-              combo.ot
-                ? obtenerOpcionesEquipoFiltradas(index, combo.ot.value)
-                : []
+              combo.ot ? obtenerOpcionesEquipoFiltradas(index, combo.ot.value) : []
             }
             onChangeOt={handleOtChange}
             onChangeEquipo={handleEquipoChange}
@@ -291,13 +311,10 @@ const Sierra = ({
             onEliminar={index !== 0 ? eliminarFila : undefined}
             mostrarAgregar={index === 0}
             conjuntos={combo.conjuntos}
-            opcionesConjunto={
-              combo.equipo
-                ? obtenerOpcionesConjunto(index, combo.equipo.value)
-                : []
-            }
+            opcionesConjunto={opcionesConjuntoPorFila[index] || []} // ← Ahora siempre array
             onChangeConjunto={handleConjuntoChange}
           />
+
         ))}
 
         <div className="align-items-center mb-2">

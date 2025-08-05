@@ -57,11 +57,15 @@ const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion }) => {
 
     // Si hay columna secundaria (ej: largo, requerido)
     if (columnaSecundaria) {
-      const valA = a[columnaSecundaria];
-      const valB = b[columnaSecundaria];
-
-      if (typeof valA === 'number' && typeof valB === 'number') {
-        return ordenDescendenteSecundario ? valB - valA : valA - valB;
+      let valA = a[columnaSecundaria];
+      let valB = b[columnaSecundaria];
+    
+      // Intentar convertir a número si corresponde
+      const numA = Number(valA);
+      const numB = Number(valB);
+    
+      if (!isNaN(numA) && !isNaN(numB)) {
+        return ordenDescendenteSecundario ? numB - numA : numA - numB;
       } else {
         const strA = (valA ?? "").toString().toLowerCase();
         const strB = (valB ?? "").toString().toLowerCase();
@@ -70,6 +74,7 @@ const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion }) => {
           : strA.localeCompare(strB);
       }
     }
+    
 
     return 0;
   });
