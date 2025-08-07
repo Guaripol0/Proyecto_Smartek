@@ -8,9 +8,6 @@ const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion }) => {
   const [columnaSecundaria, setColumnaSecundaria] = useState(null);
   const [ordenDescendenteSecundario, setOrdenDescendenteSecundario] = useState(false);
 
-
-
-
   const actualizarCortado = async (pmt, nuevoCortado) => {
     const requerido = pmt.requerido ?? 0;
     const cortado = Math.min(Math.max(nuevoCortado, 0), requerido);

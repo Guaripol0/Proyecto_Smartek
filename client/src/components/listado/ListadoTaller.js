@@ -1,15 +1,40 @@
 import React, { useState } from 'react';
 import Sierra from "./listadotaller/sierra/Sierra";
+import CNC from './listadotaller/cnc/CNC';
 
 
 const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }) => {
-
 
   const [pestanaActiva, setPestanaActiva] = useState('sierra1');
 
 
   const sierraState = estadoTallerPMT;
 
+  const setEquiposPorOtCNC = (updater) => {
+    setEstadoTallerPMT(prev => {
+      const anterior = typeof updater === "function"
+        ? updater(prev.CNC.equiposPorOt)
+        : updater;
+  
+      return {
+        ...prev,
+        CNC: {
+          ...prev.CNC,
+          equiposPorOt: anterior
+        }
+      };
+    });
+  };
+  
+  const updateCampoCNC = (campo, valor) => {
+    setEstadoTallerPMT(prev => ({
+      ...prev,
+      CNC: {
+        ...prev.CNC,
+        [campo]: valor
+      }
+    }));
+  };
 
 
   const updateCampoSierra = (key, campo, valor) => {
@@ -38,16 +63,18 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
           {subSeccionTaller === 'pmt' && (
             <>
               <ul className="nav nav-tabs">
-                {Object.keys(sierraState).map(key => (
-                  <li className="nav-item" key={key}>
-                    <button
-                      className={`nav-link ${pestanaActiva === key ? 'active' : ""}`}
-                      onClick={() => setPestanaActiva(key)}
-                    >
-                      {obtenerNombreLegible(key)}
-                    </button>
-                  </li>
-                ))}
+                {Object.keys(sierraState)
+                  .filter(key => key.startsWith('sierra'))
+                  .map(key => (
+                    <li className="nav-item" key={key}>
+                      <button
+                        className={`nav-link ${pestanaActiva === key ? 'active' : ""}`}
+                        onClick={() => setPestanaActiva(key)}
+                      >
+                        {obtenerNombreLegible(key)}
+                      </button>
+                    </li>
+                  ))}
                 <li className="nav-item">
                   <button
                     className={`nav-link ${pestanaActiva === 'CNC' ? 'active' : ""}`}
@@ -92,6 +119,30 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
                   setConjuntosDisponibles={(val) => updateCampoSierra(pestanaActiva, "conjuntosDisponibles", val)}
                 />
               )}
+              {pestanaActiva === 'CNC' && (
+                <CNC
+                  combinaciones={sierraState.CNC.combinaciones}
+                  setCombinaciones={val => updateCampoCNC("combinaciones", val)}
+                  equiposPorOt={sierraState.CNC.equiposPorOt}
+                  setEquiposPorOt={setEquiposPorOtCNC}
+                  titulo="CNC"
+                  trabajoDefinido={sierraState.CNC.trabajoDefinido}
+                  setTrabajoDefinido={val => updateCampoCNC("trabajoDefinido", val)}
+                  pmtData={sierraState.CNC.pmtData}
+                  setPmtData={val => updateCampoCNC("pmtData", val)}
+                  reverseCaracteristicas={sierraState.CNC.reverseCaracteristicas}
+                  setReverseCaracteristicas={val => updateCampoCNC("reverseCaracteristicas", val)}
+                  campoOrdenSecundario={sierraState.CNC.campoOrdenSecundario}
+                  setCampoOrdenSecundario={val => updateCampoCNC("campoOrdenSecundario", val)}
+                  reverseSecundario={sierraState.CNC.reverseSecundario}
+                  setReverseSecundario={val => updateCampoCNC("reverseSecundario", val)}
+                  filtroConjunto={sierraState.CNC.filtroConjunto}
+                  setFiltroConjunto={(val) => updateCampoCNC("filtroConjunto", val)}
+                  conjuntosDisponibles={sierraState.CNC.conjuntosDisponibles}
+                  setConjuntosDisponibles={(val) => updateCampoCNC("conjuntosDisponibles", val)}
+                />
+              )}
+
 
             </>
           )}

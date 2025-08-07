@@ -32,7 +32,8 @@ const ListadoMaterial = () => {
 
   const [estadoTallerPMT, setEstadoTallerPMT] = useState({
     sierra1: crearSierraBase(),
-    sierra2: crearSierraBase()
+    sierra2: crearSierraBase(),
+    CNC: crearSierraBase(), // Asumiendo que CNC usa la misma estructura base
   });
 
 

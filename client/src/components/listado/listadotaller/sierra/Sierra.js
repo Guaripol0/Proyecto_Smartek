@@ -72,12 +72,10 @@ const Sierra = ({
 
   const handleEquipoChange = (index, selectedEquipo) => {
     const nuevas = [...combinaciones];
-    console.log("Combinacion antes de cambio equipo:", nuevas[index]);
     nuevas[index].equipo = selectedEquipo;
     nuevas[index].conjuntos = null;
     setCombinaciones(nuevas);
 
-    console.log("Combinacion después de cambio equipo:", nuevas[index]);
 
     // Si el trabajo ya estaba definido, se invalida al cambiar equipo
     if (trabajoDefinido) {
@@ -88,17 +86,14 @@ const Sierra = ({
 
   const handleConjuntoChange = (index, selectedConjunto) => {
     const nuevas = [...combinaciones];
-    console.log("Combinacion antes de cambio:", nuevas[index]);
     if (selectedConjunto?.value === "_ALL_") {
       // Reset a null para mostrar todos
       nuevas[index].conjuntos = null;
     } else {
       nuevas[index].conjuntos = selectedConjunto;
     }
-    console.log("Combinacion después de cambio:", nuevas[index]);
     setCombinaciones(nuevas);
 
-    console.log("Conjuntos después de cambio:", nuevas[index].conjuntos);
 
     // Si trabajo ya estaba definido, puedes decidir si reseteas
     if (trabajoDefinido) {
@@ -326,7 +321,7 @@ const Sierra = ({
               obtenerPMTData();
             }}
           >
-            Definir equipos y OTs
+            Definir Trabajo
           </button>
         </div>
         <div className="p-3 bg-light border rounded">
