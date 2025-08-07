@@ -1,0 +1,46 @@
+import {Routes, Route} from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import 'bootstrap/dist/js/bootstrap.bundle.min.js';
+import {useAuth} from './context/AuthContext';
+import RutaProtegida from './components/RutaProtegida';
+import Navbar from './components/navegacion/Navbar';
+import Principal from './components/paginas/Principal';
+import Ot from './components/paginas/Ot';
+import Equipo from './components/paginas/Equipo';
+import ListadoMaterial from './components/paginas/ListadoMaterial';
+import Compras from './components/paginas/Compras';
+import Login from './components/paginas/Login';
+
+function App() {
+  return (
+    <div className="App">
+      <AppContent />
+    </div>
+  );
+}
+
+
+function AppContent() {
+  const location = useLocation();
+  const esLogin = location.pathname === "/";
+
+  return (
+    <>
+      {!esLogin && <Navbar />}
+      <Routes>
+        <Route path="/" element={<Login />} />
+        <Route element={<RutaProtegida />}>
+          <Route path="/dashboard" element={<Principal />} />
+          <Route path="/ot" element={<Ot />} />
+          <Route path="/equipos" element={<Equipo />} />
+          <Route path="/equipos/:id_ot" element={<Equipo />} />
+          <Route path="/listado" element={<ListadoMaterial />} />
+          <Route path="/listado/:id_ot/:id_equipo" element={<ListadoMaterial />} />
+          <Route path="/compras" element={<Compras />} />
+        </Route>
+      </Routes>
+    </>
+  );
+}
+ 
+export default App;

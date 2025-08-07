@@ -6,4 +6,5 @@ const { verificarToken, requireAdmin } = require("../utils/auth.middleware");
 router.post("/register", verificarToken, requireAdmin, register);
 router.post("/login", login);
 
+
 module.exports = router;

@@ -1,0 +1,104 @@
+import React, { useState } from "react";
+import axios from "axios";
+import { useAuth } from "../../context/AuthContext";
+
+const Login = () => {
+  const [email, setEmail] = useState("");
+  const [contrasena, setContrasena] = useState("");
+  const [error, setError] = useState("");
+	const [loading, setLoading] = useState(false);
+  const auth = useAuth();
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+		setError("");
+
+		if (!email || !contrasena) {
+			setError("Todos los campos son obligatorios");
+			return;
+		}
+
+    try {
+			setLoading(true);
+
+      const res = await axios.post("http://localhost:3001/auth/login", {
+        email,
+        contrasena,
+      });
+
+      localStorage.setItem("token", res.data.token);	
+			auth.login(res.data.token)	
+		} catch (err) {
+      setError(err.response?.data?.error || "Error al iniciar sesión");
+    } finally {
+			setLoading(false);
+		}
+  };
+
+  return (
+    <div className="container-fluid min-vh-100 d-flex flex-column flex-lg-row p-0">
+      <div className="d-flex flex-column justify-content-center align-items-center flex-fill p-4">
+        <div className="w-100" style={{ maxWidth: "350px" }}>
+          <div className="text-center mb-4">
+            <h1 className="h3 mb-3 font-weight-normal">Smartek</h1>
+            <p className="text-muted">
+              Ingresa tu Email y Contraseña para acceder a tu cuenta
+            </p>
+          </div>
+
+					{error &&(
+						<div className="alert alert-danger" role="alert">
+							{error}
+						</div>
+					)}
+
+          <form onSubmit={handleLogin}>
+            <div className="form-group mb-3">
+              <label htmlFor="email">
+								Email <span className="text-danger">*</span>
+							</label>
+              <input
+                type="email"
+                className="form-control"
+                id="email"
+                placeholder="usuario@example.com"
+								value={email}
+								onChange={(e) => setEmail(e.target.value)}
+								required
+              />
+            </div>
+
+            <div className="form-group mb-4">
+              <label htmlFor="password">
+								Contraseña <span className="text-danger">*</span>
+							</label>
+              <input
+                type="password"
+                className="form-control"
+                id="password"
+								placeholder="Contraseña"
+								value={contrasena}
+								onChange={(e) => setContrasena(e.target.value)}
+								required
+              />
+            </div>
+
+            <button type="submit" className="btn btn-primary w-100" disabled={loading}>
+              {loading ? "Iniciando sesión..." : "Iniciar sesión"}
+            </button>
+          </form>
+        </div>
+      </div>
+      <div className="d-none d-lg-block flex-fill">
+        <img
+          src="/imagen.jpg"
+          alt="Imagen"
+          className="w-100 h-100 object-fit-cover"
+          style={{ objectFit: "cover", height: "100vh" }}
+        />
+      </div>
+    </div>
+  );
+};
+
+export default Login;
