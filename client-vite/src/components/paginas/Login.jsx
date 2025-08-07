@@ -6,33 +6,34 @@ const Login = () => {
   const [email, setEmail] = useState("");
   const [contrasena, setContrasena] = useState("");
   const [error, setError] = useState("");
-	const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [recordarSesion, setRecordarSesion] = useState(false);
   const auth = useAuth();
 
   const handleLogin = async (e) => {
     e.preventDefault();
-		setError("");
+    setError("");
 
-		if (!email || !contrasena) {
-			setError("Todos los campos son obligatorios");
-			return;
-		}
+    if (!email || !contrasena) {
+      setError("Todos los campos son obligatorios");
+      return;
+    }
 
     try {
-			setLoading(true);
+      setLoading(true);
 
       const res = await axios.post("http://localhost:3001/auth/login", {
         email,
         contrasena,
       });
 
-      localStorage.setItem("token", res.data.token);	
-			auth.login(res.data.token)	
-		} catch (err) {
+
+      auth.login(res.data.token, recordarSesion);
+    } catch (err) {
       setError(err.response?.data?.error || "Error al iniciar sesión");
     } finally {
-			setLoading(false);
-		}
+      setLoading(false);
+    }
   };
 
   return (
@@ -40,47 +41,65 @@ const Login = () => {
       <div className="d-flex flex-column justify-content-center align-items-center flex-fill p-4">
         <div className="w-100" style={{ maxWidth: "350px" }}>
           <div className="text-center mb-4">
-            <h1 className="h3 mb-3 font-weight-normal">Smartek</h1>
+            <img
+              src="/Logo_smartek.png"
+              alt="Logo Smartek"
+              style={{ maxWidth: "200px", height: "auto" }}
+              className="mb-3"
+            />
             <p className="text-muted">
               Ingresa tu Email y Contraseña para acceder a tu cuenta
             </p>
           </div>
 
-					{error &&(
-						<div className="alert alert-danger" role="alert">
-							{error}
-						</div>
-					)}
+          {error && (
+            <div className="alert alert-danger" role="alert">
+              {error}
+            </div>
+          )}
 
           <form onSubmit={handleLogin}>
             <div className="form-group mb-3">
               <label htmlFor="email">
-								Email <span className="text-danger">*</span>
-							</label>
+                Email <span className="text-danger">*</span>
+              </label>
               <input
                 type="email"
                 className="form-control"
                 id="email"
                 placeholder="usuario@example.com"
-								value={email}
-								onChange={(e) => setEmail(e.target.value)}
-								required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
               />
             </div>
 
             <div className="form-group mb-4">
               <label htmlFor="password">
-								Contraseña <span className="text-danger">*</span>
-							</label>
+                Contraseña <span className="text-danger">*</span>
+              </label>
               <input
                 type="password"
                 className="form-control"
                 id="password"
-								placeholder="Contraseña"
-								value={contrasena}
-								onChange={(e) => setContrasena(e.target.value)}
-								required
+                placeholder="Contraseña"
+                value={contrasena}
+                onChange={(e) => setContrasena(e.target.value)}
+                required
               />
+            </div>
+
+            <div className="form-check mb-3">
+              <input
+                type="checkbox"
+                className="form-check-input"
+                id="recordarSesion"
+                checked={recordarSesion}
+                onChange={(e) => setRecordarSesion(e.target.checked)}
+              />
+              <label className="form-check-label" htmlFor="recordarSesion">
+                Recordar sesión
+              </label>
             </div>
 
             <button type="submit" className="btn btn-primary w-100" disabled={loading}>

@@ -1,7 +1,7 @@
 import {Routes, Route} from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
-import {useAuth} from './context/AuthContext';
+import { useAuth } from './context/AuthContext.jsx';
 import RutaProtegida from './components/RutaProtegida';
 import Navbar from './components/navegacion/Navbar';
 import Principal from './components/paginas/Principal';

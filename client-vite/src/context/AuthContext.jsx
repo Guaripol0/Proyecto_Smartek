@@ -7,40 +7,52 @@ const AuthContext = createContext();
 export const AuthProvider = ({ children }) => {
   const navigate = useNavigate();
   const [usuario, setUsuario] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  // Al iniciar, intenta leer el token
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = localStorage.getItem("token") || sessionStorage.getItem("token");
+    console.log("Token detectado al montar:", token);
     if (token) {
       try {
         const decoded = jwtDecode(token);
-        // Verifica si expiró
         if (decoded.exp * 1000 > Date.now()) {
-          setUsuario(decoded); // carga los datos
+          setUsuario(decoded);
         } else {
-          logout(); // token expirado
+          logout(false); // evitar redirigir al login aquí
         }
       } catch (err) {
-        logout(); // token corrupto
+        logout(false); // evitar redirigir al login aquí
       }
     }
+    setLoading(false);
   }, []);
-
-  const login = (token) => {
-    localStorage.setItem("token", token);
+  
+  
+  
+  const login = (token, guardarEnLocal = false) => {
+    if (guardarEnLocal) {
+      sessionStorage.removeItem("token"); // Limpia el otro
+      localStorage.setItem("token", token);
+    } else {
+      localStorage.removeItem("token"); // Limpia el otro
+      sessionStorage.setItem("token", token);
+    }
+  
     const decoded = jwtDecode(token);
     setUsuario(decoded);
     navigate("/dashboard");
   };
+  
 
-  const logout = () => {
+  const logout = (redirigir = true) => {
     localStorage.removeItem("token");
+    sessionStorage.removeItem("token");
     setUsuario(null);
-    navigate("/login");
-  };
-
+    if (redirigir) navigate("/login");
+  };  
+  
   return (
-    <AuthContext.Provider value={{ usuario, login, logout }}>
+    <AuthContext.Provider value={{ usuario, login, logout, loading}}>
       {children}
     </AuthContext.Provider>
   );

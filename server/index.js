@@ -21,7 +21,7 @@ app.use('/auth', authRoutes);
 
 // Servir frontend solo en producción
 if (process.env.NODE_ENV === 'production') {
-  const distPath = path.join(__dirname, '../client/dist');
+  const distPath = path.join(__dirname, '../client-vite/dist');
   app.use(express.static(distPath));
 
   // Para rutas que no son API, devolver index.html
