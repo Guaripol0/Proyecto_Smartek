@@ -8,9 +8,7 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    console.log("Cargando AuthContext...");
     const token = localStorage.getItem("token") || sessionStorage.getItem("token");
-    console.log("Token detectado al montar:", token);      
     if (token) {
       try {
         const decoded = jwtDecode(token);

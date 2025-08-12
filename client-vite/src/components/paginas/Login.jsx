@@ -29,8 +29,6 @@ const Login = () => {
         contrasena,
       });
       auth.login(res.data.token, recordarSesion);
-      console.log("Token guardado:", res.data.token);
-      console.log("Recordar sesión:", recordarSesion);
       navigate("/dashboard");
     } catch (err) {
       setError(err.response?.data?.error || "Error al iniciar sesión");

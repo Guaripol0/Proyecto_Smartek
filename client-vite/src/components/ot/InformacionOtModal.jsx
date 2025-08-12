@@ -111,7 +111,7 @@ function InformacionOtModal({ ot }) {
               ></button>
             </div>
             <div className="modal-body">
-              <ul className="list-group list-group-horizontal w-100 justify-content-around text-start mb-3">
+              <ul className="list-group list-group-horizontal w-100 justify-content-around text-start mb-2">
                 <li className="list-group-item flex-fill">
                   <strong>Costo: $</strong> {ot.coste_ot}
                 </li>
@@ -122,11 +122,11 @@ function InformacionOtModal({ ot }) {
                   <strong>Restante: $</strong> {restante}
                 </li>
               </ul>
-              <div className="d-flex justify-content-between align-items-center mt-3">
-                <h6 className="mb-0">Equipos registrados</h6>
+              <div className="d-flex justify-content-between align-items-center ">
+                <h6 className="mb-2 ms-2">Equipos registrados</h6>
                 {ot.estado_ot && (
                   <button
-                    className="btn btn-sm btn-outline-primary"
+                    className="btn btn-sm btn-outline-primary mb-2"
                     data-bs-dismiss="modal"
                     onClick={() => navigate("/equipos", { state: { otSeleccionada: ot } })}
                   >

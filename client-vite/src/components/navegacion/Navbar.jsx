@@ -2,10 +2,12 @@ import React from 'react';
 import './Navbar.css';
 import { Link, useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
+import { useAuth } from '../../context/AuthContext';
 
 
 const Navbar = () => {
   const navigate = useNavigate();
+  const { logout } = useAuth();
 
   const handleLogout = () => {
     Swal.fire({
@@ -19,34 +21,13 @@ const Navbar = () => {
       cancelButtonColor: '#6c757d',
     }).then((result) => {
       if (result.isConfirmed) {
-        localStorage.removeItem("token");
-        sessionStorage.removeItem("token");
-        navigate("/");
+        logout();
+        const oc = document.querySelector(".offcanvas.show");
+        if (oc && window.bootstrap) window.bootstrap.Offcanvas.getInstance(oc)?.hide();
+        navigate("/", {replace: true}); // Redirigir a la página de login
       }
     });
   };
-
-  const closeAndGo = (to) => (e) => {
-    e.preventDefault();
-    const el = document.getElementById('offcanvasNavbar');
-
-    const inst = window.bootstrap?.Offcanvas.getInstance(el) ||
-      (window.bootstrap ? new window.bootstrap.Offcanvas(el) : null);
-    if (!inst) return navigate(to);
-
-    const onHidden = () => {
-      el.removeEventListener('hidden.bs.offcanvas', onHidden);
-      document.querySelectorAll('.offcanvas-backdrop').forEach(b => b.remove());
-      document.body.classList.remove('offcanvas-open');
-      document.body.style.removeProperty('overflow');
-      document.body.style.removeProperty('paddingRight');
-      navigate(to);
-    };
-
-    el.addEventListener('hidden.bs.offcanvas', onHidden, { once: true });
-    inst.hide();
-  };
-
 
 
 
