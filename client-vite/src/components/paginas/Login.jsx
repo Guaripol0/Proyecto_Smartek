@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { useAuth } from "../../context/AuthContext";
+import { useNavigate } from "react-router-dom";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -9,6 +10,7 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [recordarSesion, setRecordarSesion] = useState(false);
   const auth = useAuth();
+  const navigate = useNavigate();
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -26,9 +28,10 @@ const Login = () => {
         email,
         contrasena,
       });
-
-
       auth.login(res.data.token, recordarSesion);
+      console.log("Token guardado:", res.data.token);
+      console.log("Recordar sesión:", recordarSesion);
+      navigate("/dashboard");
     } catch (err) {
       setError(err.response?.data?.error || "Error al iniciar sesión");
     } finally {

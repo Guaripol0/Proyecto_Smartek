@@ -3,6 +3,7 @@ import './Navbar.css';
 import { Link, useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 
+
 const Navbar = () => {
   const navigate = useNavigate();
 
@@ -19,16 +20,40 @@ const Navbar = () => {
     }).then((result) => {
       if (result.isConfirmed) {
         localStorage.removeItem("token");
-				sessionStorage.removeItem("token");
+        sessionStorage.removeItem("token");
         navigate("/");
       }
     });
   };
 
+  const closeAndGo = (to) => (e) => {
+    e.preventDefault();
+    const el = document.getElementById('offcanvasNavbar');
+
+    const inst = window.bootstrap?.Offcanvas.getInstance(el) ||
+      (window.bootstrap ? new window.bootstrap.Offcanvas(el) : null);
+    if (!inst) return navigate(to);
+
+    const onHidden = () => {
+      el.removeEventListener('hidden.bs.offcanvas', onHidden);
+      document.querySelectorAll('.offcanvas-backdrop').forEach(b => b.remove());
+      document.body.classList.remove('offcanvas-open');
+      document.body.style.removeProperty('overflow');
+      document.body.style.removeProperty('paddingRight');
+      navigate(to);
+    };
+
+    el.addEventListener('hidden.bs.offcanvas', onHidden, { once: true });
+    inst.hide();
+  };
+
+
+
+
   return (
     <nav className="navbar navbar-expand-md" style={{ backgroundColor: "#4479d9" }}>
       <div className="container-fluid position-relative d-flex justify-content-between align-items-center">
-        
+
         {/* Botón menú (solo móvil) */}
         <button
           className="btn btn-outline-light d-md-none"
@@ -78,11 +103,60 @@ const Navbar = () => {
           </div>
           <div className="offcanvas-body">
             <ul className="navbar-nav">
-              <li><Link className="nav-link" to='/dashboard'>Inicio</Link></li>
-              <li><Link className="nav-link" to='/ot'>OTs</Link></li>
-              <li><Link className="nav-link" to='/equipos'>Equipos</Link></li>
-              <li><Link className="nav-link" to='/listado'>Listados</Link></li>
-              <li><Link className="nav-link" to='/compras'>Compras</Link></li>
+              <li>
+                <button
+                  type="button"
+                  className="nav-link btn btn-link text-start"
+                  data-bs-dismiss="offcanvas"
+                  onClick={() => setTimeout(() => navigate('/dashboard'), 180)}
+                >
+                  Inicio
+                </button>
+              </li>
+
+              <li>
+                <button
+                  type="button"
+                  className="nav-link btn btn-link text-start"
+                  data-bs-dismiss="offcanvas"
+                  onClick={() => setTimeout(() => navigate('/ot'), 180)}
+                >
+                  OTs
+                </button>
+              </li>
+
+              <li>
+                <button
+                  type="button"
+                  className="nav-link btn btn-link text-start"
+                  data-bs-dismiss="offcanvas"
+                  onClick={() => setTimeout(() => navigate('/equipos'), 180)}
+                >
+                  Equipos
+                </button>
+              </li>
+
+              <li>
+                <button
+                  type="button"
+                  className="nav-link btn btn-link text-start"
+                  data-bs-dismiss="offcanvas"
+                  onClick={() => setTimeout(() => navigate('/listado'), 180)}
+                >
+                  Listados
+                </button>
+              </li>
+
+              <li>
+                <button
+                  type="button"
+                  className="nav-link btn btn-link text-start"
+                  data-bs-dismiss="offcanvas"
+                  onClick={() => setTimeout(() => navigate('/compras'), 180)}
+                >
+                  Compras
+                </button>
+              </li>
             </ul>
           </div>
         </div>
