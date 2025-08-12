@@ -6,7 +6,7 @@ import FormularioOT from "../ot/FormularioOT";
 import TablaOT from "../ot/TablaOT";
 import PaginacionOT from "../ot/PaginacionOT";
 import AccionesFormularioOT from "../ot/AccionesFormularioOT";
-
+import '../../Tables.css';
 
 
 const Ot = () => {

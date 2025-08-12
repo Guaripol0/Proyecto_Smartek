@@ -82,7 +82,8 @@ const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion }) => {
 
 
   return (
-    <table className="table table-bordered table-sm">
+    <div className="table-wrap">
+    <table className="table table-bordered table-sm table-wide">
       <thead>
         <tr>
           <th>OT</th>
@@ -140,6 +141,7 @@ const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion }) => {
         )}
       </tbody>
     </table>
+    </div>
   );
 };
 

@@ -7,6 +7,7 @@ import AccionesFormularioEquipo from '../equipo/AccionesFormularioEquipo';
 import TablaEquipo from '../equipo/TablaEquipo';
 import PaginacionEquipo from '../equipo/PaginacionEquipo';
 import { useLocation } from "react-router-dom";
+import '../../Tables.css';
 
 const Equipo = () => {
 	const registroVacio = { nro_equipo: '', nombre_equipo: '', presupuesto: ''}

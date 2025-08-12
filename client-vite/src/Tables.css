@@ -1,0 +1,31 @@
+/* Contenedor con scroll horizontal */
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Solo forzar min-width en tablas "grandes" y solo bajo lg */
+@media (max-width: 992px) {   /* < lg */
+  .table-wide-sm {
+    min-width: 1000px;        /* ajusta 900–1200px según tu contenido */
+  }
+}
+
+/* Opcional: que fechas y números no salten de línea si les pones la clase */
+.text-nowrap {
+  white-space: nowrap;
+}
+
+
+.table-wide th,
+.table-wide td {
+  white-space: nowrap; /* Evita que el texto se parta en varias líneas */
+}
+
+/* (Opcional) Cabecera pegajosa si hay scroll vertical */
+.table-sticky thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bs-body-bg);
+}

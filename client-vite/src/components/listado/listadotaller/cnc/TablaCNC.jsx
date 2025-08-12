@@ -39,62 +39,64 @@ const TablaCNC = ({pmtData, actualizarLista, setRefreshVersion}) => {
   });
 
 	return(
-		<table className="table table-bordered table-sm">
-			<thead>
-				<tr>
-					<th>OT</th>
-					<th>Marca</th>
-					<th onClick={handleOrdenar} style={{cursor : "pointer"}}>
-						Características {ordenDescendente ? "↓" : "↑"}
-					</th>
-					<th>Largo</th>
-					<th>Requerido</th>
-					<th>Conjunto</th>
-					<th>Cortado</th>
-					<th>Estado</th>
-				</tr>
-			</thead>
-      <tbody>
-        {pmtData.length > 0 ? (
-          pmtDataOrdenado.map((pmt, idx) => (
-            <tr key={idx}>
-              <td>{pmt.otNombre}</td>
-              <td>{pmt.marca}</td>
-              <td>{pmt.caracteristicas}</td>
-              <td>{pmt.largo}</td>
-              <td>{pmt.requerido}</td>
-              <td>{pmt.conjunto}</td>
-              <td>
-                <div className="d-flex align-items-center gap-1 justify-content-center">
-                  <button
-                    className="btn btn-outline-secondary btn-sm bi bi-arrow-down"
-                    onClick={() =>
-                      actualizarCortado(pmt, Math.max(0, pmt.cortado - 1))
-                    }
-                  ></button>
-                  <span>{pmt.cortado}</span>
-                  <button
-                    className="btn btn-outline-secondary btn-sm bi bi-arrow-up"
-                    onClick={() => actualizarCortado(pmt, pmt.cortado + 1)}
-                  ></button>
-                </div>
-              </td>
-              <td
-                className={pmt.listo ? "text-success fw-bold" : "text-danger"}
-              >
-                {pmt.listo ? "Listo" : "Pendiente"}
+    <div className="table-responsive-lg">
+      <table className="table table-bordered table-sm table-wide-sm">
+        <thead>
+          <tr>
+            <th>OT</th>
+            <th>Marca</th>
+            <th onClick={handleOrdenar} style={{cursor : "pointer"}}>
+              Características {ordenDescendente ? "↓" : "↑"}
+            </th>
+            <th>Largo</th>
+            <th>Requerido</th>
+            <th>Conjunto</th>
+            <th>Cortado</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {pmtData.length > 0 ? (
+            pmtDataOrdenado.map((pmt, idx) => (
+              <tr key={idx}>
+                <td>{pmt.otNombre}</td>
+                <td>{pmt.marca}</td>
+                <td>{pmt.caracteristicas}</td>
+                <td>{pmt.largo}</td>
+                <td>{pmt.requerido}</td>
+                <td>{pmt.conjunto}</td>
+                <td>
+                  <div className="d-flex align-items-center gap-1 justify-content-center">
+                    <button
+                      className="btn btn-outline-secondary btn-sm bi bi-arrow-down"
+                      onClick={() =>
+                        actualizarCortado(pmt, Math.max(0, pmt.cortado - 1))
+                      }
+                    ></button>
+                    <span>{pmt.cortado}</span>
+                    <button
+                      className="btn btn-outline-secondary btn-sm bi bi-arrow-up"
+                      onClick={() => actualizarCortado(pmt, pmt.cortado + 1)}
+                    ></button>
+                  </div>
+                </td>
+                <td
+                  className={pmt.listo ? "text-success fw-bold" : "text-danger"}
+                >
+                  {pmt.listo ? "Listo" : "Pendiente"}
+                </td>
+              </tr>
+            ))
+          ) : (
+            <tr>
+              <td colSpan="8" className="text-center">
+                No hay datos
               </td>
             </tr>
-          ))
-        ) : (
-          <tr>
-            <td colSpan="8" className="text-center">
-              No hay datos
-            </td>
-          </tr>
-        )}
-      </tbody>
-		</table>
+          )}
+        </tbody>
+      </table>
+    </div>
 	)
 };
 

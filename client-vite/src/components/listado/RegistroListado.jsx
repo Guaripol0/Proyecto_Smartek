@@ -16,6 +16,7 @@ import TablaPMT from './pmt/TablaPMT'
 import TablaPernos from './pernos/TablaPernos'
 import TablaPlanos from './planos/TablaPlanos'
 import PaginacionListado from './PaginacionListado'
+import '../../Tables.css'
 
 
 const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
