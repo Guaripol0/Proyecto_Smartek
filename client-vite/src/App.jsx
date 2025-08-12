@@ -10,6 +10,7 @@ import Equipo from './components/paginas/Equipo';
 import ListadoMaterial from './components/paginas/ListadoMaterial';
 import Compras from './components/paginas/Compras';
 import Login from './components/paginas/Login';
+import Cuentas from './components/paginas/Cuentas';
 
 function App() {
   return (
@@ -39,6 +40,7 @@ function AppContent() {
           <Route path="/listado" element={<ListadoMaterial />} />
           <Route path="/listado/:id_ot/:id_equipo" element={<ListadoMaterial />} />
           <Route path="/compras" element={<Compras />} />
+          <Route path="/cuentas" element={<Cuentas />} />
         </Route>
       </Routes>
     </>

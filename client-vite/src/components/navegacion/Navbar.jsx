@@ -69,6 +69,7 @@ const Navbar = () => {
           <Link className="nav-link nav-link-custom text-white" to='/equipos'>Equipos</Link>
           <Link className="nav-link nav-link-custom text-white" to='/listado'>Listados</Link>
           <Link className="nav-link nav-link-custom text-white" to='/compras'>Compras</Link>
+          <Link className="nav-link nav-link-custom text-white" to='/cuentas'>Cuentas</Link>
         </div>
 
         {/* Offcanvas lateral (solo móvil) */}
@@ -136,6 +137,17 @@ const Navbar = () => {
                   onClick={() => setTimeout(() => navigate('/compras'), 180)}
                 >
                   Compras
+                </button>
+              </li>
+
+              <li>
+                <button
+                  type="button"
+                  className="nav-link btn btn-link text-start"
+                  data-bs-dismiss="offcanvas"
+                  onClick={() => setTimeout(() => navigate('/cuentas'), 180)}
+                >
+                  Cuentas
                 </button>
               </li>
             </ul>
