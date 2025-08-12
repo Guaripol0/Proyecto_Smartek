@@ -16,7 +16,7 @@ const Compras = () => {
     <div className="container mt-3">
       {/* Breadcrumbs navegables */}
       <nav aria-label="breadcrumb">
-        <ol className="breadcrumb">
+        <ol className="breadcrumb ms-3">
           <li className="breadcrumb-item fw-semibold">
             Compras
           </li>
