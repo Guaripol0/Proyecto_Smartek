@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import Sierra from "./listadotaller/sierra/Sierra";
 import CNC from './listadotaller/cnc/CNC';
-import '../../Tables.css';
+import '../../css/Tables.css';
+
 
 const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }) => {
 

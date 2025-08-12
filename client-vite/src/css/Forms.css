@@ -1,0 +1,6 @@
+@media (min-width: 992px) {         /* >= lg */
+  .col-lg-1-5 {
+    flex: 0 0 12.5%;                /* 1.5/12 = 12.5% */
+    max-width: 12.5%;
+  }
+}

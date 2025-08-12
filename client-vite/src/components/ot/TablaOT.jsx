@@ -12,13 +12,13 @@ const TablaOT = ({ OTList, editarDatos, eliminarDatos}) => {
             <th>Cliente</th>
             <th>Fecha de Venta</th>
             <th>Fecha de Entrega</th>
-            <th>Acciones</th>
+            <th style={{width:'220px'}}>Acciones</th>
           </tr>
         </thead>
         <tbody>
           {OTList.length === 0 ? (
             <tr>
-              <td colSpan="7" className="text-center">No hay datos registrados</td>
+              <td colSpan="6" className="text-center">No hay datos registrados</td>
             </tr>
           ) : (
             OTList.map((val) => (
@@ -28,11 +28,11 @@ const TablaOT = ({ OTList, editarDatos, eliminarDatos}) => {
                 <td>{val.cliente}</td>
                 <td>{val.fecha_inicio?.split("T")[0]}</td>
                 <td>{val.fecha_fin?.split("T")[0]}</td>
-                <td>
+                <td className="d-flex gap1 justify-content-center">
                   {val.estado_ot ? (
                     <>
-                      <button className="btn btn-info" onClick={() => editarDatos(val)}>Editar</button>
-                      <button className="btn btn-danger" onClick={() => eliminarDatos(val)}>Eliminar</button>
+                      <button className="btn btn-info btn-sm" onClick={() => editarDatos(val)}>Editar</button>
+                      <button className="btn btn-danger btn-sm ms-1" onClick={() => eliminarDatos(val)}>Eliminar</button>
                       <InformacionOtModal ot={val} />
                     </>
                   ) : (

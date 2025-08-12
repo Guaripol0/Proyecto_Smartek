@@ -2,12 +2,20 @@ const pool = require('../db');
 
 // Crear un solo registro
 exports.createOne = async (req, res) => {
-  const { ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto } = req.body;
-  try {
+  const {
+    ot,
+    nombre,
+    cliente,
+    fecha_inicio,
+    fecha_fin,
+    presupuesto = 0,
+    coste_ot = 0,
+    estado_ot = true,
+  } = req.body;  try {
     await pool.query(
       `INSERT INTO ot (ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto, coste_ot, estado_ot)
-       VALUES ($1, $2, $3, $4, $5, 0, 0, true)`,
-      [ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto]
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+       [ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto, coste_ot, estado_ot]
     );
     res.status(200).send("OT registrada exitosamente");
   } catch (err) {
@@ -29,31 +37,39 @@ exports.createMultiple = async (req, res) => {
   const duplicados = [];
 
   try {
+    await client.query("BEGIN");
     for (const reg of registros) {
+      const {
+        ot,
+        nombre,
+        cliente,
+        fecha_inicio,
+        fecha_fin,
+        presupuesto = null,
+        coste_ot = 0,
+        estado_ot = true,
+      } = reg;
+
       try {
-        await client.query("BEGIN");
         await client.query(
           `INSERT INTO ot (ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto, estado_ot, coste_ot)
-           VALUES ($1, $2, $3, $4, $5, 0, true, 0)`,
-          [reg.ot, reg.nombre, reg.cliente, reg.fecha_inicio, reg.fecha_fin, reg.presupuesto]
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto, estado_ot, coste_ot]
         );
-        await client.query("COMMIT");
-        insertados.push(reg.ot);
+        insertados.push(ot);
       } catch (err) {
-        await client.query("ROLLBACK");
-        if (err.code === '23505') {
-          duplicados.push(reg.ot);
+        if (err.code === "23505") {
+          duplicados.push(ot);
         } else {
-          console.error("Otro error al insertar:", err);
+          throw err; // aborta el batch por errores no-duplicado
         }
       }
     }
-
     await client.query("COMMIT");
     res.status(200).json({ mensaje: "Proceso completado", insertados, duplicados });
   } catch (err) {
     await client.query("ROLLBACK");
-    console.error(err);
+    console.error("createMultiple error:", err);
     res.status(500).send("Error al insertar múltiples OTs");
   } finally {
     client.release();

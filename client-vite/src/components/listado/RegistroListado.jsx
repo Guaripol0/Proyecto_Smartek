@@ -16,7 +16,8 @@ import TablaPMT from './pmt/TablaPMT'
 import TablaPernos from './pernos/TablaPernos'
 import TablaPlanos from './planos/TablaPlanos'
 import PaginacionListado from './PaginacionListado'
-import '../../Tables.css'
+import '../../css/Tables.css';
+import '../../css/Forms.css';
 
 
 const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
@@ -204,7 +205,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
             <div className="d-flex gap-2">
               <div className="dropdown">
                 <button
-                  className="btn btn-secondary dropdown-toggle"
+                  className="btn btn-secondary dropdown-toggle btn-sm"
                   type="button"
                   data-bs-toggle="dropdown"
                   aria-expanded="false"
@@ -224,7 +225,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
 
               <div className="dropdown">
                 <button
-                  className="btn btn-secondary dropdown-toggle"
+                  className="btn btn-secondary dropdown-toggle btn-sm"
                   type="button"
                   data-bs-toggle="dropdown"
                   aria-expanded="false"
@@ -250,7 +251,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
               {permiteFiltrarConjunto && (
                 <div className="dropdown">
                   <button
-                    className="btn btn-secondary dropdown-toggle"
+                    className="btn btn-secondary dropdown-toggle btn-sm"
                     type="button"
                     data-bs-toggle="dropdown"
                     aria-expanded="false"

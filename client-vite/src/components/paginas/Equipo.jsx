@@ -7,7 +7,9 @@ import AccionesFormularioEquipo from '../equipo/AccionesFormularioEquipo';
 import TablaEquipo from '../equipo/TablaEquipo';
 import PaginacionEquipo from '../equipo/PaginacionEquipo';
 import { useLocation } from "react-router-dom";
-import '../../Tables.css';
+import '../../css/Tables.css';
+import '../../css/Forms.css';
+
 
 const Equipo = () => {
 	const registroVacio = { nro_equipo: '', nombre_equipo: '', presupuesto: ''}
@@ -232,7 +234,7 @@ const Equipo = () => {
 					<div className="mb-3 d-flex justify-content-start">
 						<div className="dropdown">
 							<button
-								className="btn btn-secondary dropdown-toggle"
+								className="btn btn-secondary dropdown-toggle btn-sm"
 								type="button"
 								id="dropdownMenuButton1"
 								data-bs-toggle="dropdown"

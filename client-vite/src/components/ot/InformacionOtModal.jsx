@@ -80,7 +80,7 @@ function InformacionOtModal({ ot }) {
     <>
       <button
         type="button"
-        className="btn btn-secondary"
+        className="btn btn-secondary btn-sm ms-1"
         data-bs-toggle="modal"
         data-bs-target={`#modalOT-${ot.id_ot}`}
       >

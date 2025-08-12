@@ -31,7 +31,7 @@ const TablaEquipo = ({ equipoList, editarDatos, eliminarDatos}) => {
 									<button className="btn btn-info btn-sm" onClick={() => editarDatos(equipo)}>Editar</button>
 									<button className="btn btn-danger btn-sm" onClick={() => eliminarDatos(equipo)}>Eliminar</button>
 									<button
-										className="btn btn-secondary"
+										className="btn btn-secondary btn-sm"
 										onClick={() => navigate(`/listado/${equipo.id_ot}/${equipo.id_equipo}`)}
 									>
 										Listado

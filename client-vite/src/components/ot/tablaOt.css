@@ -1,0 +1,14 @@
+/* tabla estable + truncate en celdas y header */
+.table-fixed { table-layout: fixed; width: 100%; }
+.table-fixed th,
+.table-fixed td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* columnas rígidas en rem (funciona bien en cualquier ancho) */
+.ot-col-ot       { width: 6rem; }   /* número de OT */
+.ot-col-fecha    { width: 9rem; }   /* cada fecha */
+.ot-col-acciones { width: 13rem; }  /* botones */
+
+/* minimos para las columnas flexibles */
+.ot-min-nombre  { min-width: 14rem; }  /* ajusta a gusto */
+.ot-min-cliente { min-width: 12rem; }
+

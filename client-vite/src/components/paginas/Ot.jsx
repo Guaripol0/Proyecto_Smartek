@@ -6,11 +6,12 @@ import FormularioOT from "../ot/FormularioOT";
 import TablaOT from "../ot/TablaOT";
 import PaginacionOT from "../ot/PaginacionOT";
 import AccionesFormularioOT from "../ot/AccionesFormularioOT";
-import '../../Tables.css';
+import '../../css/Tables.css';
+import '../../css/Forms.css';
 
 
 const Ot = () => {
-  const registroVacio = { ot: '', nombre: '', cliente: '', fecha_inicio: '', fecha_fin: '', presupuesto: '' };
+  const registroVacio = { ot: '', nombre: '', cliente: '', fecha_inicio: '', fecha_fin: '' };
   //control dinamico
   const [registros, setRegistros] = useState([registroVacio]);
   //control de paginas
@@ -47,8 +48,7 @@ const Ot = () => {
         nombre: cols[1]?.trim() || "",
         cliente: cols[2]?.trim() || "",
         fecha_inicio: cols[3]?.trim() || "",
-        fecha_fin: cols[4]?.trim() || "",
-        presupuesto: cols[5]?.trim() || ""
+        fecha_fin: cols[4]?.trim() || ""
       };
     });
     if (filas.length > 1) setMasivo(true);
@@ -157,8 +157,10 @@ const Ot = () => {
 
     const url = registros.length === 1 ? "/create" : "/create-multiple";
     const payload = registros.length === 1
-      ? { ...registros[0], estado_ot: true, coste_ot: 0 }
-      : registros.map(r => ({ ...r, estado_ot: true, coste_ot: 0 }));
+      ? { ...registros[0]}
+      : registros.map(r => ({ ...r}));
+    
+    console.log('POST /ot payload', payload);
 
     axios.post(`http://localhost:3001/ot${url}`, payload)
       .then( res => {
