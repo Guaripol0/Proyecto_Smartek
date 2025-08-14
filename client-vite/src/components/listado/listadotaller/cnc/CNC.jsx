@@ -2,6 +2,8 @@ import React, {useEffect, useState, useCallback} from "react";
 import { api } from "../../../../context/api";
 import TablaCNC from "./TablaCNC";
 import SelectCNC from "./SelectCNC";
+import { useAuth } from "../../../../context/AuthContext";
+
 
 const CNC = ({
 	combinaciones,
@@ -21,6 +23,9 @@ const CNC = ({
 	const [refreshVersion, setRefreshVersion] = useState(0);
 	const [conjuntosPorEquipo, setConjuntosPorEquipo] = useState({});
 	const [opcionesConjuntoPorFila, setOpcionesConjuntoPorFila] = useState({});
+
+	const { hasRole } = useAuth();
+  const esTaller = hasRole && hasRole("taller");
 
 	const haySeleccionValida = combinaciones.every((combo, _, arr) => {
 		if(!combo.ot || !combo.equipo) return false;
@@ -254,9 +259,30 @@ const CNC = ({
 	return(
 		<div className="border rounded">
 			<div className="p-3 bg-light border rounded">
-				<h5 className="mb-0">{titulo}</h5>
+				<h5 className="fw-bold mb-1">{titulo}</h5>
 			</div>
 			<div className="rounded-bottom mt-3">
+			{ esTaller ? 
+			(
+				<div>
+					{trabajoDefinido ? (
+						<TablaCNC
+							pmtData={pmtData}
+							actualizarLista={actualizarLista}
+							setRefreshVersion={setRefreshVersion}
+							reverseCaracteristicas={reverseCaracteristicas}
+							setReverseCaracteristicas={setReverseCaracteristicas}
+						/>
+					):(
+						<div className="text-muted mb-3">
+							No tiene trabajo definido. Comuniquese con el supervisor.
+						</div>					
+					)
+
+					}
+				</div>
+			):(
+			<>
 				{combinaciones.map((combo, index) => (
 					<SelectCNC
 						key={index}
@@ -303,6 +329,8 @@ const CNC = ({
 						<span className="text-muted">Defina OTs y equipos para el trabajo</span>
 					)}
 				</div>
+				</>
+				)}
 			</div>
 		</div>
 	)

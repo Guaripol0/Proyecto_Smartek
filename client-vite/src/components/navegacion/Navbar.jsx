@@ -7,7 +7,9 @@ import { useAuth } from '../../context/AuthContext';
 
 const Navbar = () => {
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { logout, hasRole } = useAuth();
+
+  const isTaller = hasRole && hasRole("taller");
 
   const handleLogout = () => {
     Swal.fire({
@@ -35,25 +37,24 @@ const Navbar = () => {
     <nav className="navbar navbar-expand-md" style={{ backgroundColor: "#4479d9" }}>
       <div className="container-fluid position-relative d-flex justify-content-between align-items-center">
 
-        {/* Botón menú (solo móvil) */}
-        <button
-          className="btn btn-outline-light d-md-none"
-          type="button"
-          data-bs-toggle="offcanvas"
-          data-bs-target="#offcanvasNavbar"
-          aria-controls="offcanvasNavbar"
-        >
-          <span className="navbar-toggler-icon"></span>
-        </button>
+      {!isTaller && (
+          <button
+            className="btn btn-outline-light d-md-none"
+            type="button"
+            data-bs-toggle="offcanvas"
+            data-bs-target="#offcanvasNavbar"
+            aria-controls="offcanvasNavbar"
+          >
+            <span className="navbar-toggler-icon"></span>
+          </button>
+        )}
 
-        {/* Logo centrado */}
         <div className="mx-auto">
           <Link to='/dashboard'>
             <img src='/Logo_smartek.png' alt="Logo smartek" width='200' />
           </Link>
         </div>
 
-        {/* Botón logout (siempre visible arriba a la derecha) */}
         <button
           className="btn btn-outline-light"
           onClick={handleLogout}
@@ -62,97 +63,94 @@ const Navbar = () => {
           <i className="bi bi-box-arrow-left"></i>
         </button>
 
-        {/* Menú horizontal (solo visible en pantallas medianas o grandes) */}
-        <div className="d-none d-md-flex position-absolute start-0 ms-4 gap-4">
-          <Link className="nav-link nav-link-custom text-white" to='/dashboard'>Inicio</Link>
-          <Link className="nav-link nav-link-custom text-white" to='/ot'>OTs</Link>
-          <Link className="nav-link nav-link-custom text-white" to='/equipos'>Equipos</Link>
-          <Link className="nav-link nav-link-custom text-white" to='/listado'>Listados</Link>
-          <Link className="nav-link nav-link-custom text-white" to='/compras'>Compras</Link>
-          <Link className="nav-link nav-link-custom text-white" to='/cuentas'>Cuentas</Link>
-        </div>
-
-        {/* Offcanvas lateral (solo móvil) */}
-        <div
-          className="offcanvas offcanvas-start d-md-none"
-          tabIndex="-1"
-          id="offcanvasNavbar"
-          aria-labelledby="offcanvasNavbarLabel"
-        >
-          <div className="offcanvas-header">
-            <h5 className="offcanvas-title" id="offcanvasNavbarLabel">Menú</h5>
-            <button type="button" className="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+        {!isTaller && (
+          <div className="d-none d-md-flex position-absolute start-0 ms-4 gap-4">
+            <Link className="nav-link nav-link-custom text-white" to='/dashboard'>Inicio</Link>
+            <Link className="nav-link nav-link-custom text-white" to='/ot'>OTs</Link>
+            <Link className="nav-link nav-link-custom text-white" to='/equipos'>Equipos</Link>
+            <Link className="nav-link nav-link-custom text-white" to='/listado'>Listados</Link>
+            <Link className="nav-link nav-link-custom text-white" to='/compras'>Compras</Link>
+            <Link className="nav-link nav-link-custom text-white" to='/cuentas'>Cuentas</Link>
           </div>
-          <div className="offcanvas-body">
-            <ul className="navbar-nav">
-              <li>
-                <button
-                  type="button"
-                  className="nav-link btn btn-link text-start"
-                  data-bs-dismiss="offcanvas"
-                  onClick={() => setTimeout(() => navigate('/dashboard'), 180)}
-                >
-                  Inicio
-                </button>
-              </li>
+        )}
 
-              <li>
-                <button
-                  type="button"
-                  className="nav-link btn btn-link text-start"
-                  data-bs-dismiss="offcanvas"
-                  onClick={() => setTimeout(() => navigate('/ot'), 180)}
-                >
-                  OTs
-                </button>
-              </li>
-
-              <li>
-                <button
-                  type="button"
-                  className="nav-link btn btn-link text-start"
-                  data-bs-dismiss="offcanvas"
-                  onClick={() => setTimeout(() => navigate('/equipos'), 180)}
-                >
-                  Equipos
-                </button>
-              </li>
-
-              <li>
-                <button
-                  type="button"
-                  className="nav-link btn btn-link text-start"
-                  data-bs-dismiss="offcanvas"
-                  onClick={() => setTimeout(() => navigate('/listado'), 180)}
-                >
-                  Listados
-                </button>
-              </li>
-
-              <li>
-                <button
-                  type="button"
-                  className="nav-link btn btn-link text-start"
-                  data-bs-dismiss="offcanvas"
-                  onClick={() => setTimeout(() => navigate('/compras'), 180)}
-                >
-                  Compras
-                </button>
-              </li>
-
-              <li>
-                <button
-                  type="button"
-                  className="nav-link btn btn-link text-start"
-                  data-bs-dismiss="offcanvas"
-                  onClick={() => setTimeout(() => navigate('/cuentas'), 180)}
-                >
-                  Cuentas
-                </button>
-              </li>
-            </ul>
+        {!isTaller && (
+          <div
+            className="offcanvas offcanvas-start d-md-none"
+            tabIndex="-1"
+            id="offcanvasNavbar"
+            aria-labelledby="offcanvasNavbarLabel"
+          >
+            <div className="offcanvas-header">
+              <h5 className="offcanvas-title" id="offcanvasNavbarLabel">Menú</h5>
+              <button type="button" className="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+            </div>
+            <div className="offcanvas-body">
+              <ul className="navbar-nav">
+                <li>
+                  <button
+                    type="button"
+                    className="nav-link btn btn-link text-start"
+                    data-bs-dismiss="offcanvas"
+                    onClick={() => setTimeout(() => navigate('/dashboard'), 180)}
+                  >
+                    Inicio
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="nav-link btn btn-link text-start"
+                    data-bs-dismiss="offcanvas"
+                    onClick={() => setTimeout(() => navigate('/ot'), 180)}
+                  >
+                    OTs
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="nav-link btn btn-link text-start"
+                    data-bs-dismiss="offcanvas"
+                    onClick={() => setTimeout(() => navigate('/equipos'), 180)}
+                  >
+                    Equipos
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="nav-link btn btn-link text-start"
+                    data-bs-dismiss="offcanvas"
+                    onClick={() => setTimeout(() => navigate('/listado'), 180)}
+                  >
+                    Listados
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="nav-link btn btn-link text-start"
+                    data-bs-dismiss="offcanvas"
+                    onClick={() => setTimeout(() => navigate('/compras'), 180)}
+                  >
+                    Compras
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="nav-link btn btn-link text-start"
+                    data-bs-dismiss="offcanvas"
+                    onClick={() => setTimeout(() => navigate('/cuentas'), 180)}
+                  >
+                    Cuentas
+                  </button>
+                </li>
+              </ul>
+            </div>
           </div>
-        </div>
+        )}
 
       </div>
     </nav>

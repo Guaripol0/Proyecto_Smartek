@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { api } from "../../../../context/api";
 import SelectSierra from "./SelectSierra";
 import TablaSierra from "./TablaSierra";
+import { useAuth } from "../../../../context/AuthContext";
 
 const Sierra = ({
   combinaciones,
@@ -25,6 +26,9 @@ const Sierra = ({
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [conjuntosPorEquipo, setConjuntosPorEquipo] = useState({});
   const [opcionesConjuntoPorFila, setOpcionesConjuntoPorFila] = useState({});
+
+  const { hasRole } = useAuth();
+  const esTaller = hasRole && hasRole("taller");
 
 
   // Validación de selección
@@ -290,60 +294,83 @@ const Sierra = ({
         <h5 className="fw-bold mb-1">{titulo}</h5>
       </div>
       <div className="rounded-bottom mt-3">
-        {combinaciones.map((combo, index) => (
-          <SelectSierra
-            key={index}
-            index={index}
-            ot={combo.ot}
-            equipo={combo.equipo}
-            opcionesOt={opcionesOt}
-            opcionesEquipo={
-              combo.ot ? obtenerOpcionesEquipoFiltradas(index, combo.ot.value) : []
-            }
-            onChangeOt={handleOtChange}
-            onChangeEquipo={handleEquipoChange}
-            onAgregar={index === 0 ? agregarFila : undefined}
-            onEliminar={index !== 0 ? eliminarFila : undefined}
-            mostrarAgregar={index === 0}
-            conjuntos={combo.conjuntos}
-            opcionesConjunto={opcionesConjuntoPorFila[index] || []} // ← Ahora siempre array
-            onChangeConjunto={handleConjuntoChange}
-          />
+        {esTaller ? (
+          <div >
+            {trabajoDefinido ? (
+              <TablaSierra
+                pmtData={pmtData}
+                actualizarLista={actualizarLista}
+                setRefreshVersion={setRefreshVersion}
+                reverseCaracteristicas={reverseCaracteristicas}
+                setReverseCaracteristicas={setReverseCaracteristicas}
+                campoOrdenSecundario={campoOrdenSecundario}
+                setCampoOrdenSecundario={setCampoOrdenSecundario}
+                reverseSecundario={reverseSecundario}
+                setReverseSecundario={setReverseSecundario}
+              />
+            ) : (
+              <div className="text-muted mb-3">
+                No tiene trabajo definido. Comuniquese con el supervisor.
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            {combinaciones.map((combo, index) => (
+              <SelectSierra
+                key={index}
+                index={index}
+                ot={combo.ot}
+                equipo={combo.equipo}
+                opcionesOt={opcionesOt}
+                opcionesEquipo={
+                  combo.ot ? obtenerOpcionesEquipoFiltradas(index, combo.ot.value) : []
+                }
+                onChangeOt={handleOtChange}
+                onChangeEquipo={handleEquipoChange}
+                onAgregar={index === 0 ? agregarFila : undefined}
+                onEliminar={index !== 0 ? eliminarFila : undefined}
+                mostrarAgregar={index === 0}
+                conjuntos={combo.conjuntos}
+                opcionesConjunto={opcionesConjuntoPorFila[index] || []}
+                onChangeConjunto={handleConjuntoChange}
+              />
+            ))}
 
-        ))}
+            <div className="align-items-center mb-2">
+              <button
+                className="btn btn-success btn-sm"
+                disabled={!haySeleccionValida}
+                onClick={() => {
+                  setTrabajoDefinido(true);
+                  obtenerPMTData();
+                }}
+              >
+                Definir Trabajo
+              </button>
+            </div>
 
-        <div className="align-items-center mb-2">
-          <button
-            className="btn btn-success btn-sm"
-            disabled={!haySeleccionValida}
-            onClick={() => {
-              setTrabajoDefinido(true);
-              obtenerPMTData();
-            }}
-          >
-            Definir Trabajo
-          </button>
-        </div>
-        <div className="p-3 bg-light border rounded">
-          {trabajoDefinido ? (
-            <TablaSierra
-              pmtData={pmtData}
-              actualizarLista={actualizarLista}
-              setRefreshVersion={setRefreshVersion}
-              reverseCaracteristicas={reverseCaracteristicas}
-              setReverseCaracteristicas={setReverseCaracteristicas}
-              campoOrdenSecundario={campoOrdenSecundario}
-              setCampoOrdenSecundario={setCampoOrdenSecundario}
-              reverseSecundario={reverseSecundario}
-              setReverseSecundario={setReverseSecundario}
-            />
-          ) : (
-            <span className="text-muted">Defina OTs y equipos para el trabajo</span>
-          )
-          }
-        </div>
-
+            <div className="p-3 bg-light border rounded">
+              {trabajoDefinido ? (
+                <TablaSierra
+                  pmtData={pmtData}
+                  actualizarLista={actualizarLista}
+                  setRefreshVersion={setRefreshVersion}
+                  reverseCaracteristicas={reverseCaracteristicas}
+                  setReverseCaracteristicas={setReverseCaracteristicas}
+                  campoOrdenSecundario={campoOrdenSecundario}
+                  setCampoOrdenSecundario={setCampoOrdenSecundario}
+                  reverseSecundario={reverseSecundario}
+                  setReverseSecundario={setReverseSecundario}
+                />
+              ) : (
+                <span className="text-muted">Defina OTs y equipos para el trabajo</span>
+              )}
+            </div>
+          </>
+        )}
       </div>
+
     </div>
   );
 };

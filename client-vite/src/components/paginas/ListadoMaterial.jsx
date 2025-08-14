@@ -1,10 +1,22 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect} from 'react'
+import { useAuth } from '../../context/AuthContext';
 import RegistroListado from '../listado/RegistroListado';
 import ListadoTaller from '../listado/ListadoTaller';
 
 const ListadoMaterial = () => {
-  const [seccionActiva, setSeccionActiva] = useState('registro');
+
+  const { hasRole } = useAuth();
+  const esTaller = hasRole && hasRole("taller");
+
+  const [seccionActiva, setSeccionActiva] = useState(esTaller ? 'listado_taller_pmt' : 'registro');
   const [subSeccionTaller, setSubSeccionTaller] = useState('pmt');
+
+  useEffect(() => {
+    if (esTaller) {
+      setSeccionActiva('listado_taller');
+      setSubSeccionTaller('pmt');
+    }
+  }, [esTaller]);
 
   const crearSierraBase = () => ({
     combinaciones: [{ ot: null, equipo: null, conjuntos: null }],
@@ -19,7 +31,12 @@ const ListadoMaterial = () => {
   });
   
 
-  const breadcrumbMap = {
+  const breadcrumbMap =
+  esTaller ? {
+    listado_taller_pmt: 'Listado Taller - PMT',
+    listado_taller_mh: 'Listado Taller - M&H'
+  }:
+   {
     registro: 'Registro de Material',
     listado_taller_pmt: 'Listado Taller - PMT',
     listado_taller_mh: 'Listado Taller - M&H'
@@ -76,7 +93,7 @@ const ListadoMaterial = () => {
       </nav>
 
       <div className="mt-4">
-      {seccionActiva === 'registro' && (
+      {seccionActiva === 'registro' && !esTaller &&(
         <RegistroListado
           estadoRegistro={estadoRegistro}
           setEstadoRegistro={setEstadoRegistro}
