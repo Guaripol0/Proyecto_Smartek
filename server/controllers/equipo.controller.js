@@ -1,6 +1,7 @@
-const pool = require("../db");
-const { actualizarPresupuestoOt } = require("../utils/ot");
+import pool from "../db.js";
+import * as otUtils from "../utils/ot.js"; 
 
+const { actualizarPresupuestoOt } = otUtils;
 
 // Validar si la OT está cerrada antes de permitir insertar
 async function verificarOtActiva(client, id_ot) {
@@ -11,7 +12,7 @@ async function verificarOtActiva(client, id_ot) {
 }
 
 // Crear un solo equipo
-exports.create = async (req, res) => {
+export const create = async (req, res) => {
 	const { nro_equipo, nombre_equipo, id_ot, presupuesto} = req.body;
 	const client = await pool.connect();
 
@@ -38,7 +39,7 @@ exports.create = async (req, res) => {
 
 
 //crear varios
-exports.createMultiple = async (req, res) => {
+export const createMultiple = async (req, res) => {
   const registros = req.body;
   const client = await pool.connect();
   const insertados = [];
@@ -77,7 +78,7 @@ exports.createMultiple = async (req, res) => {
   }
 };
 
-exports.findByOtId = async (req, res) => {
+export const findByOtId = async (req, res) => {
 	const { id_ot } = req.params;
 	try {
 		const result = await pool.query(
@@ -91,7 +92,7 @@ exports.findByOtId = async (req, res) => {
 	}
 }
 
-exports.update = async (req, res) => {
+export const update = async (req, res) => {
 	const { id_equipo } = req.params;
 	const { nro_equipo, nombre_equipo, costo, presupuesto} = req.body;
 
@@ -116,10 +117,14 @@ exports.update = async (req, res) => {
 }
 
 // Nueva versión para eliminar equipo solo si no tiene listados
-exports.remove = async (req, res) => {
+export const remove = async (req, res) => {
   const { id_equipo } = req.params;
 
-  try {
+ try {
+    const eq = await pool.query('SELECT id_ot FROM equipo WHERE id_equipo = $1', [id_equipo]);
+    if (eq.rowCount === 0) return res.status(404).send("Equipo no encontrado");
+    const id_ot = eq.rows[0].id_ot; 
+
     const listados = await pool.query('SELECT 1 FROM listado WHERE id_equipo = $1 LIMIT 1', [id_equipo]);
     if (listados.rowCount > 0) {
       return res.status(400).send("No se puede eliminar el equipo porque tiene listados asociados");
@@ -136,7 +141,7 @@ exports.remove = async (req, res) => {
 };
 
 
-exports.findByOtIdPaged = async (req, res) => {
+export const findByOtIdPaged = async (req, res) => {
 	const {id_ot} = req.params;
 	const { page = 1, limit = 10 } = req.query;
 	const offset = (page - 1) * limit;

@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import axios from 'axios';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import Swal from 'sweetalert2';
 import FormularioOT from "../ot/FormularioOT";
@@ -8,6 +7,7 @@ import PaginacionOT from "../ot/PaginacionOT";
 import AccionesFormularioOT from "../ot/AccionesFormularioOT";
 import '../../css/Tables.css';
 import '../../css/Forms.css';
+import { api } from '../../context/api';
 
 
 const Ot = () => {
@@ -68,8 +68,8 @@ const Ot = () => {
 
   const buscarOT = useCallback(() => {
     const estado = filtroEstado === "todas" ? "" : (filtroEstado === "activas" ? "true" : "false");
-      axios
-        .get(`http://localhost:3001/ot/search?q=${busqueda}&estado=${estado}&page=${paginaActual}&limit=${limite}`)
+      api
+        .get(`/ot/search?q=${busqueda}&estado=${estado}&page=${paginaActual}&limit=${limite}`)
         .then((res) => {
           setOtList(res.data.data);
           setTotalPaginas(res.data.totalPages);
@@ -96,7 +96,7 @@ const Ot = () => {
       cancelButtonText: 'No',
     }).then((result) => {
       if (result.isConfirmed) {
-        axios.delete(`http://localhost:3001/ot/delete/${val.id_ot}`)
+        api.delete(`/ot/delete/${val.id_ot}`)
           .then(() => {
             Swal.fire({
               icon: 'success',
@@ -162,7 +162,7 @@ const Ot = () => {
     
     console.log('POST /ot payload', payload);
 
-    axios.post(`http://localhost:3001/ot${url}`, payload)
+    api.post(`/ot${url}`, payload)
       .then( res => {
 				if (registros.length === 1) {
 					Swal.fire({ icon: 'success', title: 'OT registrada correctamente' });
@@ -198,7 +198,7 @@ const Ot = () => {
       });
       return;
     }
-    axios.put(`http://localhost:3001/ot/update/${registroEditando}`, {
+    api.put(`/ot/update/${registroEditando}`, {
       ...r,
       estado_ot: true,
       coste_ot: 0
@@ -222,7 +222,7 @@ const Ot = () => {
 
   return (
     <div className="container">
-      <div className="card text-center">
+      <div className="card text-center mt-1">
         <div className="card-header">
           <h5 className="card-title">Gestión de OTs</h5>
         </div>

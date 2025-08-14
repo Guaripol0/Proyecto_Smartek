@@ -1,5 +1,5 @@
 import React, {useState} from "react";
-import axios from "axios";
+import { api } from "../../../context/api";
 
 const TablaCNC = ({pmtData, actualizarLista, setRefreshVersion}) => {
 
@@ -11,7 +11,7 @@ const TablaCNC = ({pmtData, actualizarLista, setRefreshVersion}) => {
 		const listo = cortado >= requerido;
 
 		try{
-			await axios.put(`http://localhost:3001/listado/pmt/update/${pmt.id_pmt}`, {
+			await api.put(`/listado/pmt/update/${pmt.id_pmt}`, {
 				...pmt,
 				cortado,
 				listo

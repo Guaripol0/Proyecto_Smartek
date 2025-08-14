@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import axios from 'axios'
+import { api } from '../../context/api'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import { useParams } from 'react-router-dom'
 import AccionesListado from './AccionesListado'
@@ -63,7 +63,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
 
 
   useEffect(() => {
-    axios.get("http://localhost:3001/ot/activas")
+    api.get("/ot/activas")
       .then(res => {
         setOtsDisponibles(res.data);
         const ot = res.data.find(o => o.id_ot === parseInt(id_ot));
@@ -74,7 +74,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
 
   useEffect(() => {
     if (estadoRegistro.otSeleccionada) {
-      axios.get(`http://localhost:3001/equipo/ot/${estadoRegistro.otSeleccionada.id_ot}`)
+      api.get(`/equipo/ot/${estadoRegistro.otSeleccionada.id_ot}`)
         .then(res => {
           setEquiposDisponibles(res.data);
 
@@ -134,7 +134,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
 
     try {
       const conjuntoParam = filtroConjunto ? `&conjunto=${encodeURIComponent(filtroConjunto)}` : '';
-      const res = await axios.get(`http://localhost:3001/listado/${endpoint}?page=${paginaActual}&limit=${limite}${conjuntoParam}`);
+      const res = await api.get(`/listado/${endpoint}?page=${paginaActual}&limit=${limite}${conjuntoParam}`);
       if (pestanaActiva === "componentes") {
         setComponentesPaginados(res.data.data);
         setTotalPaginasListado(res.data.totalPages);
@@ -179,7 +179,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
       if (!endpoint) return;
 
       try {
-        const res = await axios.get(`http://localhost:3001/listado/${endpoint}/${estadoRegistro.equipoSeleccionado.id_equipo}/conjuntos`);
+        const res = await api.get(`/listado/${endpoint}/${estadoRegistro.equipoSeleccionado.id_equipo}/conjuntos`);
         setConjuntosDisponibles(res.data || []);
       } catch (err) {
         console.error("Error al obtener conjuntos únicos:", err);

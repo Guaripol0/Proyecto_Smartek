@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import axios from "axios";
+import { api } from "../../../context/api";
 import SelectSierra from "./SelectSierra";
 import TablaSierra from "./TablaSierra";
 
@@ -42,7 +42,7 @@ const Sierra = ({
 
   //Cargar OTs activas
   useEffect(() => {
-    axios.get("http://localhost:3001/ot/activas")
+    api.get("/ot/activas")
       .then(res => setOtsDisponibles(res.data))
       .catch(err => console.error("Error al cargar OTs", err));
   }, []);
@@ -58,7 +58,7 @@ const Sierra = ({
 
     if (!Array.isArray(equiposPorOt[selectedOt.value]) || equiposPorOt[selectedOt.value].length === 0) {
       try {
-        const res = await axios.get(`http://localhost:3001/equipo/ot/${selectedOt.value}`);
+        const res = await api.get(`/equipo/ot/${selectedOt.value}`);
         setEquiposPorOt(prev => ({
           ...prev,
           [selectedOt.value]: res.data
@@ -167,7 +167,7 @@ const Sierra = ({
         }
 
         const conjuntosExistentes = conjuntosPorEquipo[equipoId] || [];
-        const res = await axios.get(`http://localhost:3001/listado/pmt/${equipoId}/paged?page=1&limit=100`);
+        const res = await api.get(`/listado/pmt/${equipoId}/paged?page=1&limit=100`);
 
         const conjuntosConDatos = conjuntosExistentes.filter(cj =>
           res.data.data.some(
@@ -206,7 +206,7 @@ const Sierra = ({
         .filter(combo => combo.ot && combo.equipo)
         .map(combo => {
           if (!combo.equipo?.value) return Promise.resolve({ datos: [], otNombre: combo.ot?.label ?? '' });
-          return axios.get(`http://localhost:3001/listado/pmt/${combo.equipo.value}/paged?page=1&limit=100`)
+          return api.get(`/listado/pmt/${combo.equipo.value}/paged?page=1&limit=100`)
             .then(res => ({
               datos: res.data.data,
               otNombre: combo.ot.label
@@ -246,7 +246,7 @@ const Sierra = ({
         const equipoId = combo.equipo?.value;
         if (equipoId) {
           try {
-            const res = await axios.get(`http://localhost:3001/listado/pmt/${equipoId}/conjuntos`);
+            const res = await api.get(`/listado/pmt/${equipoId}/conjuntos`);
             nuevosConjuntos[equipoId] = res.data || [];
           } catch (err) {
             console.error(`Error al obtener conjuntos para equipo ${equipoId}:`, err);
@@ -268,7 +268,7 @@ const Sierra = ({
         const otId = combo.ot?.value;
         if (otId && !equiposPorOt[otId]) {
           try {
-            const res = await axios.get(`http://localhost:3001/equipo/ot/${otId}`);
+            const res = await api.get(`/equipo/ot/${otId}`);
             setEquiposPorOt(prev => ({
               ...prev,
               [otId]: res.data

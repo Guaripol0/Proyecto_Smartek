@@ -1,6 +1,7 @@
-const express = require('express');
-const router = express.Router();
-const otController = require('../controllers/ot.controller.js');
+import { Router } from "express";
+import * as otController from "../controllers/ot.controller.js";
+
+const router = Router();
 
 // Crear uno o varios
 router.post('/create', otController.createOne);
@@ -15,4 +16,4 @@ router.get('/activas', otController.findActive)
 router.put('/update/:id_ot', otController.update);
 router.delete('/delete/:id_ot', otController.remove);
 
-module.exports = router;
+export default router;

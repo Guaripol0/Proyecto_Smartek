@@ -1,7 +1,7 @@
 import React, { useState} from "react";
-import axios from "axios";
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { api } from "../../context/api";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -24,7 +24,7 @@ const Login = () => {
     try {
       setLoading(true);
 
-      const res = await axios.post("http://localhost:3001/auth/login", {
+      const res = await api.post("/auth/login", {
         email,
         contrasena,
       });

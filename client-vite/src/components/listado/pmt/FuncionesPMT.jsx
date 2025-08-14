@@ -1,4 +1,4 @@
-import axios from "axios";
+import { api } from "../../context/api";
 import Swal from "sweetalert2";
 
 export const registroVacio = {
@@ -22,7 +22,7 @@ export const actualizarDatos = (
     });
     return; // evita limpiar campos
   }
-  axios.put(`http://localhost:3001/listado/pmt/update/${registroEditando}`, {
+  api.put(`/listado/pmt/update/${registroEditando}`, {
     ...r,
     material,
   })
@@ -111,7 +111,7 @@ export const registrar = async ({ registros, equipoSeleccionado, setRegistros, s
   }
 
   try {
-    const res = await axios.post('http://localhost:3001/listado/create/pmt', {
+    const res = await api.post('/listado/create/pmt', {
       registros,
       id_equipo: equipoSeleccionado.id_equipo
     });
@@ -138,7 +138,7 @@ export const eliminarPMT = (id_pmt, onDeleteSuccess) => {
   }).then(async (result) => {
     if (result.isConfirmed) {
       try {
-        await axios.delete(`http://localhost:3001/listado/pmt/delete/${id_pmt}`);
+        await api.delete(`/listado/pmt/delete/${id_pmt}`);
         Swal.fire('Eliminado', 'El registro ha sido eliminado.', 'success');
         if (onDeleteSuccess) onDeleteSuccess();
       } catch (error) {

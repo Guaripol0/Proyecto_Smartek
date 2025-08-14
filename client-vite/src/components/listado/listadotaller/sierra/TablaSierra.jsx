@@ -1,6 +1,6 @@
 import { useState } from "react";
 import React from "react";
-import axios from "axios";
+import { api } from "../../../context/api";
 
 const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion }) => {
 
@@ -14,7 +14,7 @@ const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion }) => {
     const listo = cortado >= requerido;
 
     try {
-      await axios.put(`http://localhost:3001/listado/pmt/update/${pmt.id_pmt}`, {
+      await api.put(`/listado/pmt/update/${pmt.id_pmt}`, {
         ...pmt,
         cortado,
         listo

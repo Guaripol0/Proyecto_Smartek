@@ -1,6 +1,7 @@
-const express = require('express');
-const router = express.Router();
-const equipoController = require('../controllers/equipo.controller');
+import { Router } from "express";
+import * as equipoController from "../controllers/equipo.controller.js";
+
+const router = Router();
 
 //Crear uno o varios equipos
 router.post('/create', equipoController.create);
@@ -12,5 +13,4 @@ router.get('/ot/paged/:id_ot', equipoController.findByOtIdPaged);
 router.put('/update/:id_equipo', equipoController.update);
 router.delete('/delete/:id_equipo', equipoController.remove);
 
-module.exports = router;
-
+export default router;

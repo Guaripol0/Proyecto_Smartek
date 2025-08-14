@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import axios from 'axios';
+import { api } from '../../context/api';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import Swal from 'sweetalert2';
 import FormularioEquipo from '../equipo/FormularioEquipo';
@@ -29,7 +29,7 @@ const Equipo = () => {
 
 
 	useEffect(() => {
-		axios.get("http://localhost:3001/ot/activas")
+		api.get("ot/activas")
 			.then(res => setOtsDisponibles(res.data))
 			.catch(err => console.error("Error al cargar OTs", err));
 	}, []);
@@ -42,7 +42,7 @@ const Equipo = () => {
 
 	const cargarEquipos = useCallback(() => {
 		if (otSeleccionada) {
-			axios.get(`http://localhost:3001/equipo/ot/paged/${otSeleccionada.id_ot}?page=${paginaEquipos}&limit=${limite}`)
+			api.get(`equipo/ot/paged/${otSeleccionada.id_ot}?page=${paginaEquipos}&limit=${limite}`)
 				.then(res => {
 					setEquiposPaginados(res.data.data);
 					setTotalPaginasEquipos(res.data.totalPages);
@@ -113,7 +113,7 @@ const Equipo = () => {
 			: registros.map(r => ({ ...r, costo: 0, id_ot: otSeleccionada?.id_ot }));
 			console.log(registros)
 			console.log("Payload enviado:", payload);
-			axios.post(`http://localhost:3001/equipo${url}`, payload)
+			api.post(`equipo${url}`, payload)
 			.then(res => {
 				if (registros.length === 1) {
 					Swal.fire({ icon: 'success', title: 'Equipo registrado correctamente' });
@@ -157,7 +157,7 @@ const Equipo = () => {
 			});
 			return;
 		}
-		axios.put(`http://localhost:3001/equipo/update/${registroEditando.id_equipo}`, {
+		api.put(`equipo/update/${registroEditando.id_equipo}`, {
 			...r,
 			costo: registroEditando.costo,
 			id_ot: otSeleccionada?.id_ot
@@ -188,11 +188,11 @@ const Equipo = () => {
 			cancelButtonText: 'No'
 		}).then((result) => {
 			if (result.isConfirmed) {
-				axios.delete(`http://localhost:3001/equipo/delete/${equipo.id_equipo}`)
+				api.delete(`equipo/delete/${equipo.id_equipo}`)
 					.then(() => {
 						Swal.fire({ icon: 'success', title: 'Equipo eliminado correctamente' });
 						// Refrescar la tabla después de eliminar
-						axios.get(`http://localhost:3001/equipo/ot/paged/${otSeleccionada.id_ot}?page=${paginaEquipos}&limit=${limite}`)
+						api.get(`equipo/ot/paged/${otSeleccionada.id_ot}?page=${paginaEquipos}&limit=${limite}`)
 							.then(res => {
 								setEquiposPaginados(res.data.data);
 								setTotalPaginasEquipos(res.data.totalPages);
@@ -223,7 +223,7 @@ const Equipo = () => {
 
 	return (
 		<div className='container'>
-			<div className='card text-center'>
+			<div className='card text-center mt-1'>
 				<div className="card-header">
 					<h5 className='card-title'>Gestión de equipos</h5>
 				</div>

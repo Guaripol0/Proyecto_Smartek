@@ -1,0 +1,24 @@
+{
+  "name": "proyecto_smartek",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Guaripol0/Proyecto_Smartek.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Guaripol0/Proyecto_Smartek/issues"
+  },
+  "homepage": "https://github.com/Guaripol0/Proyecto_Smartek#readme",
+  "dependencies": {
+    "zod": "^4.0.17"
+  }
+}

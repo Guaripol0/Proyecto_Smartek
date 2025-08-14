@@ -1,33 +1,39 @@
-const express = require('express');
-const cors = require('cors');
-const path = require('path');
-const app = express();
+import express from 'express';
+import cors from 'cors';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Rutas backend
-const otRoutes = require('./routes/ot.routes.js');
-const equipoRoutes = require('./routes/equipo.routes.js');
-const listadoRoutes = require('./routes/listado.routes.js');
-const authRoutes = require('./routes/auth.routes.js');
+import otRoutes from './routes/ot.routes.js';
+import equipoRoutes from './routes/equipo.routes.js';
+import listadoRoutes from './routes/listado.routes.js';
+import authRoutes from './routes/auth.routes.js';
+import cuentasRoutes from './routes/cuentas.routes.js';
+
+const app = express();
 
 // Middleware
 app.use(cors());
 app.use(express.json());
 
-// Rutas API
+// Configuración de rutas
+
 app.use('/ot', otRoutes);
 app.use('/equipo', equipoRoutes);
 app.use('/listado', listadoRoutes);
 app.use('/auth', authRoutes);
+app.use('/cuentas', cuentasRoutes);
 
-// Servir frontend solo en producción
-if (process.env.NODE_ENV === 'production') {
-  const distPath = path.join(__dirname, '../client-vite/dist');
+const ___filename = fileURLToPath(import.meta.url);
+const ___dirname = path.dirname(___filename);
+
+
+if(process.env.NODE_ENV === 'production') {
+  const distPath = path.join(___dirname, '../client-vite/dist');
   app.use(express.static(distPath));
-
-  // Para rutas que no son API, devolver index.html
-  app.get('*', (req, res) => {
-    res.sendFile(path.join(distPath, 'index.html'));
-  });
+  app.get('*', (_req, res)=>
+    res.sendFile(path.join(distPath, 'index.html') 
+  ));
 }
 
 // Puerto

@@ -1,15 +1,15 @@
-const pool = require("../../db");
-//componentes
-exports.create_componente = async (req, res) => {
+import pool from "../../db.js";
+
+// crear
+export const create_componente = async (req, res) => {
   const { registros, id_equipo } = req.body;
-  const usuario = 1; // temporalmente por defecto
-  const tipo = 'componente';
+  const usuario = 1; // TODO: usar req.usuario.id cuando tengas auth
+  const tipo = "componente";
 
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query("BEGIN");
 
-    // 1. Buscar listado existente
     const result = await client.query(
       `SELECT id_listado FROM listado WHERE id_equipo = $1 AND tipo = $2 LIMIT 1`,
       [id_equipo, tipo]
@@ -19,28 +19,25 @@ exports.create_componente = async (req, res) => {
     if (result.rows.length > 0) {
       id_listado = result.rows[0].id_listado;
     } else {
-      // 2. Si no existe, crear listado
       const nuevoListado = await client.query(
-        `INSERT INTO listado (id_equipo, tipo)
-         VALUES ($1, $2) RETURNING id_listado`,
+        `INSERT INTO listado (id_equipo, tipo) VALUES ($1, $2) RETURNING id_listado`,
         [id_equipo, tipo]
       );
       id_listado = nuevoListado.rows[0].id_listado;
     }
 
-    // 3. Insertar componentes
     for (const r of registros) {
       await client.query(
         `INSERT INTO componente (pieza, categoria, uso, cantidad, unidad, material, conjunto, id_listado, ingresa)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [r.pieza, r.categoria, r.uso, r.cantidad, r.unidad, r.material, r.conjunto,id_listado, usuario]
+        [r.pieza, r.categoria, r.uso, r.cantidad, r.unidad, r.material, r.conjunto, id_listado, usuario]
       );
     }
 
-    await client.query('COMMIT');
+    await client.query("COMMIT");
     res.status(200).send("Componentes registrados correctamente");
   } catch (err) {
-    await client.query('ROLLBACK');
+    await client.query("ROLLBACK");
     console.error(err);
     res.status(500).send("Error al registrar componentes");
   } finally {
@@ -48,25 +45,22 @@ exports.create_componente = async (req, res) => {
   }
 };
 
-exports.get_componentesByEquipoIdPaged = async (req, res) => {
+export const get_componentesByEquipoIdPaged = async (req, res) => {
   const { id_equipo } = req.params;
-  const { page = 1, limit = 10, conjunto="" } = req.query;
-  const tipo = 'componente';
+  const { page = 1, limit = 10, conjunto = "" } = req.query;
+  const tipo = "componente";
   const offset = (page - 1) * limit;
 
   try {
-    const filtros=[];
-    const valores=[id_equipo, tipo];
+    const filtros = [];
+    const valores = [id_equipo, tipo];
 
     let queryFiltro = "";
-    if(conjunto){
+    if (conjunto) {
       filtros.push(`LOWER(c.conjunto) LIKE LOWER($${valores.length + 1})`);
       valores.push(`%${conjunto}%`);
     }
-
-    if (filtros.length > 0) {
-      queryFiltro = `AND ${filtros.join(" AND ")}`; // Unir filtros con AND
-    }
+    if (filtros.length > 0) queryFiltro = `AND ${filtros.join(" AND ")}`;
 
     const total = await pool.query(
       `SELECT COUNT(*) FROM componente c
@@ -83,8 +77,8 @@ exports.get_componentesByEquipoIdPaged = async (req, res) => {
        JOIN listado l ON c.id_listado = l.id_listado
        WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}
        ORDER BY c.id_componente ASC
-       LIMIT $${valores.length+1} OFFSET $${valores.length+2}`,
-      [...valores,limit, offset]
+       LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
+      [...valores, limit, offset]
     );
 
     res.status(200).json({ data: result.rows, totalPages });
@@ -94,26 +88,26 @@ exports.get_componentesByEquipoIdPaged = async (req, res) => {
   }
 };
 
-exports.delete_componente = async (req, res) => {
-  const {id_componente} = req.params;
+export const delete_componente = async (req, res) => {
+  const { id_componente } = req.params;
 
-  try{
-    const result = await pool.query('DELETE FROM componente WHERE id_componente = $1', [id_componente]);
-    if (result.rowCount === 0)return res.status(404).send("Componente no encontrado");
+  try {
+    const result = await pool.query("DELETE FROM componente WHERE id_componente = $1", [id_componente]);
+    if (result.rowCount === 0) return res.status(404).send("Componente no encontrado");
     res.status(200).send("Componente eliminado correctamente");
-  }catch (err) {
+  } catch (err) {
     console.error(err);
     res.status(500).send("Error al eliminar componente");
   }
 };
 
-exports.update_componente = async (req, res) => {
+export const update_componente = async (req, res) => {
   const { id_componente } = req.params;
   const { pieza, categoria, uso, cantidad, unidad, material, conjunto } = req.body;
 
   try {
     await pool.query(
-      "UPDATE componente SET pieza = $1, categoria = $2, uso = $3, cantidad = $4, unidad = $5, material = $6, conjunto = $7 WHERE id_componente = $8",
+      `UPDATE componente SET pieza = $1, categoria = $2, uso = $3, cantidad = $4, unidad = $5, material = $6, conjunto = $7 WHERE id_componente = $8`,
       [pieza, categoria, uso, cantidad, unidad, material, conjunto, id_componente]
     );
     res.status(200).send("Componente actualizado correctamente");
@@ -121,12 +115,11 @@ exports.update_componente = async (req, res) => {
     console.error(err);
     res.status(500).send("Error al actualizar componente");
   }
-
 };
 
-exports.get_conjuntosUnicosByEquipo = async (req, res) => {
+export const get_conjuntosUnicosByEquipo = async (req, res) => {
   const { id_equipo } = req.params;
-  const tipo = 'componente';
+  const tipo = "componente";
 
   try {
     const result = await pool.query(
@@ -138,11 +131,10 @@ exports.get_conjuntosUnicosByEquipo = async (req, res) => {
       [id_equipo, tipo]
     );
 
-    const conjuntos = result.rows.map(r => r.conjunto);
+    const conjuntos = result.rows.map((r) => r.conjunto);
     res.status(200).json(conjuntos);
   } catch (err) {
     console.error(err);
     res.status(500).send("Error al obtener conjuntos únicos");
   }
 };
-

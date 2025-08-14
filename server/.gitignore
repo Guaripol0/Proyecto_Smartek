@@ -1,0 +1,13 @@
+# .env y variantes
+.env
+.env.*
+!.env.example
+
+# comunes
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+dist/
+build/
+.DS_Store

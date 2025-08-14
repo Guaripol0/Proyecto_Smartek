@@ -1,11 +1,11 @@
-const pool = require("../db");
-const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
-require("dotenv").config();
+import pool from "../db.js";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import "dotenv/config";
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
-exports.register = async (req, res) => {
+export const register = async (req, res) => {
   const { nombre_usuario, email, contrasena, rol } = req.body;
   try {
     const hashedPassword = await bcrypt.hash(contrasena, 10);
@@ -20,7 +20,7 @@ exports.register = async (req, res) => {
   }
 };
 
-exports.login = async (req, res) => {
+export const login = async (req, res) => {
   const { email, contrasena } = req.body;
   try {
     const result = await pool.query("SELECT * FROM usuario WHERE email = $1", [email]);

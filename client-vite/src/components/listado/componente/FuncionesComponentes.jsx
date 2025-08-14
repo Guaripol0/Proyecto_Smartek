@@ -1,4 +1,4 @@
-import axios from "axios";
+import { api } from "../../../context/api";
 import Swal from "sweetalert2";
 
 export const registroVacio = {
@@ -21,7 +21,7 @@ export const editarDatos = (componente, setMasivo, setRegistroEditando, setRegis
 
 export const actualizarDatos = (registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso) => {
 	const r = registros[0];
-	axios.put(`http://localhost:3001/listado/componente/update/${registroEditando}`, {
+	api.put(`/listado/componente/update/${registroEditando}`, {
 		...r,
 	}).then(() => {
 		Swal.fire({ icon: 'success', title: 'Componente actualizado correctamente' });
@@ -80,7 +80,7 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, r
 export const registrar = async ({ registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso}) => {
 
   try {
-    const res = await axios.post('http://localhost:3001/listado/create/componente', {
+    const res = await api.post('/listado/create/componente', {
       registros,
       id_equipo: equipoSeleccionado.id_equipo
     });
@@ -107,7 +107,7 @@ export const eliminarComponente = (id_componente, onDeleteSuccess) => {
   }).then(async (result) => {
     if (result.isConfirmed) {
       try {
-        await axios.delete(`http://localhost:3001/listado/componente/delete/${id_componente}`);
+        await api.delete(`/listado/componente/delete/${id_componente}`);
         Swal.fire('Eliminado', 'Componente eliminado correctamente.', 'success');
         if (onDeleteSuccess) onDeleteSuccess();
       } catch (error) {

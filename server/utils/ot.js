@@ -1,6 +1,6 @@
-const pool = require('../db');
+import pool from "../db.js";
 
-async function actualizarPresupuestoOt(id_ot) {
+export async function actualizarPresupuestoOt(id_ot) {
   try {
     const result = await pool.query(
       "SELECT COALESCE(SUM(presupuesto), 0) AS total FROM equipo WHERE id_ot = $1",
@@ -17,8 +17,3 @@ async function actualizarPresupuestoOt(id_ot) {
     throw err;
   }
 }
-
-module.exports = {
-  actualizarPresupuestoOt,
-};
-

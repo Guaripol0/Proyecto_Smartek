@@ -1,4 +1,4 @@
-import axios from "axios";
+import { api } from "../../../context/api";
 import Swal from "sweetalert2";
 
 export const registroVacio = {
@@ -19,7 +19,7 @@ export const editarDatos = (plano, setMasivo, setRegistroEditando, setRegistros)
 
 export const actualizarDatos = (registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso)=>{
 	const r = registros[0];
-	axios.put(`http://localhost:3001/listado/planos/update/${registroEditando}`,{
+	api.put(`/listado/planos/update/${registroEditando}`,{
 		...r,
 	}).then(()=>{
 		Swal.fire({icon: 'success', title: 'Plano actualizado correctamente'});
@@ -68,7 +68,7 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, r
 
 export const registrar = async ({registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso})=>{
 	try{
-		const res = await axios.post('http://localhost:3001/listado/create/planos',{
+		const res = await api.post('/listado/create/planos',{
 			registros,
 			id_equipo: equipoSeleccionado.id_equipo
 		});
@@ -94,7 +94,7 @@ export const eliminarPlano = (id_plano, onDeletesuccess)=>{
 	}).then(async(result)=>{
 		if(result.isConfirmed){
 			try{
-				await axios.delete(`http://localhost:3001/listado/planos/delete/${id_plano}`);
+				await api.delete(`/listado/planos/delete/${id_plano}`);
 				Swal.fire('Eliminado', 'El resgitro ha sido eliminado.', 'success');
 				if(onDeletesuccess) onDeletesuccess(); // refrescar tabla
 			}catch(err){

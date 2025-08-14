@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Swal from "sweetalert2";
-import axios from "axios";
+import { api } from "../../context/api";
 import { useNavigate } from "react-router-dom";
 import TablaEquipoModal from "../ot/TablaEquipoModal";
 import PaginacionEquipo from "../equipo/PaginacionEquipo";
@@ -16,8 +16,8 @@ function InformacionOtModal({ ot }) {
 
 
   const cargarEquipos = useCallback(() => {
-    axios
-      .get(`http://localhost:3001/equipo/ot/paged/${ot.id_ot}?page=${paginaEquipos}&limit=${limiteEquipos}`)
+    api
+      .get(`/equipo/ot/paged/${ot.id_ot}?page=${paginaEquipos}&limit=${limiteEquipos}`)
       .then((res) => {
         setEquipos(res.data.data);
         setTotalPaginasEquipos(res.data.totalPages);
@@ -59,8 +59,8 @@ function InformacionOtModal({ ot }) {
       cancelButtonText: "No",
     }).then((result) => {
       if (result.isConfirmed) {
-        axios
-          .put(`http://localhost:3001/ot/update/${ot.id_ot}`, {
+        api
+          .put(`/ot/update/${ot.id_ot}`, {
             ...ot,
             estado_ot: false,
           })

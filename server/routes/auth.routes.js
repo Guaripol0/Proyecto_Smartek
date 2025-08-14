@@ -1,10 +1,12 @@
-const express = require("express");
-const router = express.Router();
-const { register, login } = require("../controllers/auth.controller");
-const { verificarToken, requireAdmin } = require("../utils/auth.middleware");
+import { Router } from "express";
+import * as authMiddleware from "../utils/auth.middleware.js";
+import { register, login} from "../controllers/auth.controller.js";
+
+const { verificarToken, requireAdmin } = authMiddleware;
+const router = Router();
 
 router.post("/register", verificarToken, requireAdmin, register);
 router.post("/login", login);
 
 
-module.exports = router;
+export default router;

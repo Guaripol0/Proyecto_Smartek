@@ -1,7 +1,7 @@
-const pool = require('../db');
+import pool from "../db.js";
 
 // Crear un solo registro
-exports.createOne = async (req, res) => {
+export const createOne = async (req, res) => {
   const {
     ot,
     nombre,
@@ -30,7 +30,7 @@ exports.createOne = async (req, res) => {
 };
 
 // Crear múltiples registros en una transacción
-exports.createMultiple = async (req, res) => {
+export const createMultiple = async (req, res) => {
   const registros = req.body;
   const client = await pool.connect();
   const insertados = [];
@@ -77,7 +77,7 @@ exports.createMultiple = async (req, res) => {
 };
 
 // Obtener con paginación
-exports.getPaged = async (req, res) => {
+export const getPaged = async (req, res) => {
   const page = parseInt(req.query.page) || 1;
   const limit = parseInt(req.query.limit) || 10;
   const offset = (page - 1) * limit;
@@ -99,7 +99,7 @@ exports.getPaged = async (req, res) => {
 };
 
 // Buscar OTs
-exports.search = async (req, res) => {
+export const search = async (req, res) => {
   const { q = "",estado="", page = 1, limit = 10 } = req.query;
   const offset = (page - 1) * limit;
   const queryParam = `%${q.toLowerCase()}%`;
@@ -134,7 +134,7 @@ exports.search = async (req, res) => {
 };
 
 // Actualizar
-exports.update = async (req, res) => {
+export const update = async (req, res) => {
   const { id_ot } = req.params;
   const { ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto, coste_ot, estado_ot } = req.body;
 
@@ -156,7 +156,7 @@ exports.update = async (req, res) => {
 };
 
 // Nueva versión para eliminar OT solo si no tiene equipos
-exports.remove = async (req, res) => {
+export const remove = async (req, res) => {
   const { id_ot } = req.params;
 
   try {
@@ -175,7 +175,7 @@ exports.remove = async (req, res) => {
 };
 
 
-exports.findActive = async (req, res) => {
+export const findActive = async (req, res) => {
   try {
     const result = await pool.query(
       'SELECT id_ot, ot FROM ot WHERE estado_ot = true ORDER BY id_ot ASC'
