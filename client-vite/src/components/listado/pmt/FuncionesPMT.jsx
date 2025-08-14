@@ -1,4 +1,4 @@
-import { api } from "../../context/api";
+import { api } from "../../../context/api";
 import Swal from "sweetalert2";
 
 export const registroVacio = {

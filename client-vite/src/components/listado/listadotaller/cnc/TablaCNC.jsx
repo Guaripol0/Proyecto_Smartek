@@ -1,5 +1,5 @@
 import React, {useState} from "react";
-import { api } from "../../../context/api";
+import { api } from "../../../../context/api";
 
 const TablaCNC = ({pmtData, actualizarLista, setRefreshVersion}) => {
 

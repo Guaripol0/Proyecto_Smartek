@@ -1,5 +1,5 @@
 import React, {useEffect, useState, useCallback} from "react";
-import { api } from "../../../context/api";
+import { api } from "../../../../context/api";
 import TablaCNC from "./TablaCNC";
 import SelectCNC from "./SelectCNC";
 

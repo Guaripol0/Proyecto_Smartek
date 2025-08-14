@@ -1,6 +1,6 @@
 import { useState } from "react";
 import React from "react";
-import { api } from "../../../context/api";
+import { api } from "../../../../context/api";
 
 const TablaSierra = ({ pmtData, actualizarLista, setRefreshVersion }) => {
 

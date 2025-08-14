@@ -12,6 +12,13 @@ const CuentaCreateSchema = z.object({
 	 rol: z.enum(['admin', 'taller', 'supervisor', 'compras', 'ingenieria'])
 });
 
+const CuentaUpdateSchema = z.object({
+  nombre_usuario: z.string().trim().min(1).optional(),
+  email: z.string().trim().email().optional(),
+  contrasena: PasswordSchema.optional(),
+  rol: z.enum(['admin', 'taller', 'supervisor', 'compras', 'ingenieria']).optional(),
+});
+
 const validate = (schema) => (req, res, next) => {
 	const r = schema.safeParse(req.body);
 	if(!r.success){
@@ -24,5 +31,9 @@ const validate = (schema) => (req, res, next) => {
 };
 
 router.post('/create', validate(CuentaCreateSchema), cuentaController.create);
+router.get('/paged', cuentaController.get_usuariosPaged);
+router.put('/update/:id_usuario', validate(CuentaUpdateSchema), cuentaController.update_usuario);
+router.delete('/delete/:id_usuario', cuentaController.delete_usuario);
+
 
 export default router;

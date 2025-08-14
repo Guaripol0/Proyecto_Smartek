@@ -109,14 +109,16 @@ const Login = () => {
           </form>
         </div>
       </div>
-      <div className="d-none d-lg-block flex-fill">
-        <img
-          src="/imagen.jpg"
-          alt="Imagen"
-          className="w-100 h-100 object-fit-cover"
-          style={{ objectFit: "cover", height: "100vh" }}
-        />
-      </div>
+      <div
+        className="d-none d-lg-block"
+        style={{
+          width: "50vw",               // o "480px"
+          height: "100vh",
+          backgroundImage: "url('/imagen.jpg')",
+          backgroundSize: "cover",
+          backgroundPosition: "center" // "right", "left 20%", etc.
+        }}
+      />
     </div>
   );
 };
