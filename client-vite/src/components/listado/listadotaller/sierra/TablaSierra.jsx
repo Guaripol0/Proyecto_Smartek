@@ -17,6 +17,11 @@ const TablaSierra = ({ pmtData = [], onLocalUpdate, esTaller }) => {
 
     try {
       await api.put(`/listado/pmt/update/${pmt.id_pmt}`, { ...pmt, cortado, listo });
+      api.post('/trabajo-taller/sync-por-pmt', {
+        ot_id: pmt.ot_id,
+        equipo_id: pmt.equipo_id,
+        conjunto: pmt.conjunto
+      }).catch(()=>{});
     } catch (e) {
       onLocalUpdate?.(pmt.id_pmt, prevC, prevL);
       console.error(e);

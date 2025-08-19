@@ -116,6 +116,7 @@ export const upsertTrabajo = async (req, res) => {
 			usuario_taller_id, area, creado_por});
 
 		await upsertItems(client, {trabajo_id, items, mode});
+		await client.query(`UPDATE trabajo_taller SET updated_at = now() WHERE id_trabajo = $1`, [trabajo_id]);
 
 		const result = await client.query(
 			`SELECT t.id_trabajo, t.usuario_taller_id, t.area, t.estado, t.created_at, t.updated_at
@@ -156,13 +157,20 @@ export const cambiarEstadoTrabajo = async (req, res) => {
 	try{
 		const r = await pool.query(
 			`UPDATE trabajo_taller
-			SET estado = $2, updated_at = now()
+			SET estado = $2
 			WHERE id_trabajo = $1
-			RETURNING id_trabajo, usuario_taller_id, area, estado, updated_at`,
+      RETURNING id_trabajo_item, trabajo_id, estado`,
 			[id, estado]
 		);
 
 		if(!r.rowCount) return res.status(404).send('Trabajo no encontrado');
+
+		await pool.query(
+			`UPDATE trabajo_taller
+			SET updated_at = now()
+			WHERE id_trabajo = (SELECT trabajo_id FROM trabajo_taller_item WHERE id_trabajo_item = $1)`,
+			[id]
+		);
 
 		res.json(r.rows[0]);
 	} catch (err){
@@ -213,6 +221,7 @@ export const agregarItems = async (req, res) => {
 		}
 
 		await upsertItems(client, {trabajo_id: id, items, mode: 'merge'});
+		await client.query(`UPDATE trabajo_taller SET updated_at = now() WHERE id_trabajo = $1`, [id]);
 
 		const itemsRows = await client.query(
 			`SELECT id_trabajo_item, ot_id, equipo_id, conjunto, todos_conjuntos, estado
@@ -254,6 +263,7 @@ export const eliminarItems = async (req, res) => {
 			params.push(conjunto);
 		}		
 		const r = await pool.query(sql, params);
+		await pool.query(`UPDATE trabajo_taller SET updated_at = now() WHERE id_trabajo = $1`, [id]);
 		res.json({ borrados: r.rowCount});
 	} catch (err){
 		console.error(err);
@@ -315,3 +325,97 @@ export const obtenerActivas = async (req, res) => {
     res.status(500).send('Error al obtener asignaciones activas');
   }
 };
+
+// controllers/trabajoTaller.controller.js
+export async function recalcularEstadosPorCambioPMT({ ot_id, equipo_id, conjunto = null }) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    // 1) Buscar trabajos afectados por ese equipo/OT y conjunto
+    const qTrabajos = await client.query(
+      `SELECT DISTINCT tti.trabajo_id
+         FROM trabajo_taller_item tti
+         JOIN trabajo_taller tt ON tt.id_trabajo = tti.trabajo_id
+        WHERE tti.equipo_id = $1
+          AND tti.ot_id = $2
+          AND (tti.todos_conjuntos = TRUE OR tti.conjunto = $3)
+          AND tt.estado <> 'cancelado'`,
+      [equipo_id, ot_id, conjunto]
+    );
+
+    // 2) Para cada trabajo, recalcular todos sus items
+    for (const row of qTrabajos.rows) {
+      const trabajoId = row.trabajo_id;
+
+      const items = await client.query(
+        `SELECT id_trabajo_item, ot_id, equipo_id, conjunto, todos_conjuntos
+           FROM trabajo_taller_item
+          WHERE trabajo_id = $1`,
+        [trabajoId]
+      );
+
+      for (const it of items.rows) {
+        // Totales REQUERIDO/CORTADO del alcance del item
+        const agg = await client.query(
+          `SELECT
+              COALESCE(SUM(p.requerido),0) AS req,
+              COALESCE(SUM(p.cortado),0)  AS cort
+             FROM pmt p
+             JOIN listado l  ON l.id_listado = p.id_listado
+             JOIN equipo  e  ON e.id_equipo  = l.id_equipo
+            WHERE e.id_equipo = $1          -- equipo del item
+              AND e.id_ot     = $2          -- OT del item
+              AND p.material IN ('M','F')
+              AND ($3::boolean OR p.conjunto = $4)`,
+          [it.equipo_id, it.ot_id, it.todos_conjuntos, it.conjunto]
+        );
+
+        const req  = Number(agg.rows[0].req);
+        const cort = Number(agg.rows[0].cort);
+
+        let nuevo = 'pendiente';
+        if (req > 0 && cort >= req) nuevo = 'completado';
+        else if (cort > 0)          nuevo = 'en_progreso';
+
+        await client.query(
+          `UPDATE trabajo_taller_item
+              SET estado = $2
+            WHERE id_trabajo_item = $1
+              AND estado <> 'cancelado'`,
+          [it.id_trabajo_item, nuevo]
+        );
+      }
+
+      // 3) Subir estado a cabecera y tocar updated_at
+      const cab = await client.query(
+        `SELECT
+           COUNT(*)                                    AS total,
+           COUNT(*) FILTER (WHERE estado='completado') AS comp,
+           COUNT(*) FILTER (WHERE estado='pendiente')  AS pend
+         FROM trabajo_taller_item
+        WHERE trabajo_id = $1`,
+        [trabajoId]
+      );
+      const { total, comp, pend } = cab.rows[0];
+      let estadoCab = 'en_progreso';
+      if (Number(comp) === Number(total) && Number(total) > 0) estadoCab = 'completado';
+      else if (Number(pend) === Number(total))                 estadoCab = 'pendiente';
+
+      await client.query(
+        `UPDATE trabajo_taller
+            SET estado = CASE WHEN estado IN ('pausado','cancelado') THEN estado ELSE $2 END,
+                updated_at = now()
+          WHERE id_trabajo = $1`,
+        [trabajoId, estadoCab]
+      );
+    }
+
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK');
+    console.error('[recalcularEstadosPorCambioPMT] error:', e);
+  } finally {
+    client.release();
+  }
+}

@@ -25,11 +25,7 @@ const Sierra = ({
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [conjuntosPorEquipo, setConjuntosPorEquipo] = useState({});
   const [opcionesConjuntoPorFila, setOpcionesConjuntoPorFila] = useState({});
-  const [cargandoPMT, setCargandoPMT] = useState(false);
 
-  // 🔸 refs para controlar spinner y evitar solapamientos
-  const loadingTimerRef = useRef(null);
-  const inFlightRef = useRef(0);
 
   const { hasRole } = useAuth();
   const esTaller = hasRole && hasRole("taller");
@@ -117,6 +113,11 @@ const Sierra = ({
     raw: ot
   }));
 
+  const getOtLabel = (otId) => {
+    const rec = otsDisponibles.find(o => o.id_ot === otId);
+    return rec ? `OT ${rec.ot}` : `OT ${otId}`;
+  }
+
   const obtenerOpcionesEquipoFiltradas = (index, otId) => {
     if (!otId) return [];
     return (equiposPorOt[otId] || [])
@@ -164,30 +165,38 @@ const Sierra = ({
   const obtenerPMTData = useCallback(async () => {
     const combosValid = combinaciones.filter(c => c.ot && c.equipo);
     if (!combosValid.length) return;
-
+  
+    // Trae datos y guarda explícitamente otId y eqId
     const resps = await Promise.all(
       combosValid.map(c =>
         api.get(`/listado/pmt/${c.equipo.value}/paged?page=1&limit=100`)
-          .then(r => ({ datos: r.data.data, otNombre: c.ot.label }))
+          .then(r => ({ datos: r.data.data, otId: c.ot.value, eqId: c.equipo.value }))
       )
     );
-
-    const datos = resps.flatMap(({ datos, otNombre }, idx) =>
+  
+    // Usa otId/eqId y construye otNombre con getOtLabel(otId)
+    const datos = resps.flatMap(({ datos, otId, eqId }, idx) =>
       datos
         .filter(p => p.material === 'F' || p.material === 'M')
         .filter(p => {
           const combo = combosValid[idx];
           return !combo.conjuntos || p.conjunto === combo.conjuntos.value;
         })
-        .map(p => ({ ...p, otNombre }))
+        .map(p => ({
+          ...p,
+          ot_id: otId,
+          equipo_id: eqId,
+          otNombre: getOtLabel(otId), // siempre "OT {nro_ot}"
+        }))
     );
-
+  
     if (esTaller) {
-      setLocalRows(datos);
+      setLocalRows(datos);   // sólo estado local en taller
     } else {
-      setPmtData(datos);
+      setPmtData(datos);     // compartido para supervisor/admin
     }
-  }, [combinaciones, esTaller, setPmtData]);
+  }, [combinaciones, esTaller, setPmtData, getOtLabel]);
+  
 
   useEffect(() => {
     if (trabajoDefinido) obtenerPMTData({ showSpinner: "auto" });
@@ -329,14 +338,6 @@ const Sierra = ({
                   setReverseSecundario={setReverseSecundario}
                 />
 
-                {cargandoPMT && (
-                  <div
-                    className="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
-                    style={{ background: "rgba(255,255,255,.45)" }}
-                  >
-                    <div className="spinner-border" role="status" />
-                  </div>
-                )}
               </>
             ) : (
               <div className="text-muted">Aún no hay trabajo asignado para esta sección.</div>

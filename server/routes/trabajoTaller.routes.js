@@ -14,4 +14,10 @@ router.patch('/items/:id', verificarToken, requireRole(['taller', 'supervisor', 
 
 router.get('/activas', verificarToken, ctl.obtenerActivas);
 
+router.post('/sync-por-pmt', verificarToken, requireRole(['taller', 'supervisor', 'administrador']), async (req, res) => {
+	const {ot_id, equipo_id, conjunto} = req.body;
+	await ctl.recalcularEstadosPorCambioPMT({ ot_id, equipo_id, conjunto });
+	res.json({ok: true});
+})
+
 export default router;
