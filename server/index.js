@@ -9,6 +9,8 @@ import equipoRoutes from './routes/equipo.routes.js';
 import listadoRoutes from './routes/listado.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import cuentasRoutes from './routes/cuentas.routes.js';
+import trabajoTallerRoutes from './routes/trabajoTaller.routes.js';
+import usuariosRoutes from './routes/usuario.routes.js';
 
 const app = express();
 
@@ -23,6 +25,8 @@ app.use('/equipo', equipoRoutes);
 app.use('/listado', listadoRoutes);
 app.use('/auth', authRoutes);
 app.use('/cuentas', cuentasRoutes);
+app.use('/trabajo-taller', trabajoTallerRoutes);
+app.use('/usuarios', usuariosRoutes);
 
 const ___filename = fileURLToPath(import.meta.url);
 const ___dirname = path.dirname(___filename);

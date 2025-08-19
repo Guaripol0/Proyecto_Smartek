@@ -12,8 +12,19 @@ export const PERMISSIONS = {
   "sierra:ver":     ["taller", "supervisor", "admin"],
 };
 
-function extractRole(decoded) {
-  return decoded.rol || decoded.role || decoded.Rol || null;
+const normalizeRole = (r) => {
+  const x = String(r || '').toLowerCase().trim();
+  if (x === 'administrador') return 'admin';
+  return x;
+}
+
+function extractRoles(decoded) {
+  if(Array.isArray(decoded.roles)) return decoded.roles.map(normalizeRole);
+
+  const single = decoded.rol || decoded.role || decoded.Rol || null;
+  if(single) return [normalizeRole(single)];
+
+  return[];
 }
 
 export const AuthProvider = ({ children }) => {
@@ -26,12 +37,13 @@ export const AuthProvider = ({ children }) => {
       try {
         const decoded = jwtDecode(token);
         if (!decoded.exp || decoded.exp * 1000 > Date.now()) {
-          setUsuario({...decoded, rol: extractRole(decoded)});
+          const roles = extractRoles(decoded);
+          setUsuario({ ...decoded, roles, rol: roles[0] ?? null });
         } else {
-          limpiarToken(); // Si el token ha expirado, limpiar el estado del usuario
+          limpiarToken();
         }
-      } catch (err) {
-        limpiarToken(); // Si hay un error al decodificar, limpiar el estado del usuario
+      } catch {
+        limpiarToken();
       }
     }
     setLoading(false);
@@ -43,7 +55,9 @@ export const AuthProvider = ({ children }) => {
     limpiarToken();
     (remember ? localStorage : sessionStorage).setItem("token", token);
     const decoded = jwtDecode(token);
-    setUsuario({ ...decoded, rol: extractRole(decoded) });
+    const roles = extractRoles(decoded);
+    setUsuario({ ...decoded, roles, rol: roles[0] ?? null });
+    return { roles, rol: roles[0] ?? null };
   };
   
 
@@ -57,11 +71,18 @@ export const AuthProvider = ({ children }) => {
     sessionStorage.removeItem("token");
   };
   
-  const hasRole = (...roles) => !!usuario && roles.includes(usuario.rol);
-  const can = (capability) => !!usuario && PERMISSIONS[capability]?.includes(usuario.rol);
+  const hasRole = (...roles) =>
+    !!usuario &&
+    Array.isArray(usuario.roles) &&
+    usuario.roles.some((r) => roles.map(normalizeRole).includes(r));
+
+  const can = (capability) =>
+    !!usuario &&
+    Array.isArray(usuario.roles) &&
+    PERMISSIONS[capability]?.some((r) => usuario.roles.includes(r));
 
   return (
-    <AuthContext.Provider value={{ usuario, login, logout, loading, hasRole, can}}>
+    <AuthContext.Provider value={{ usuario, login, logout, loading, hasRole, can }}>
       {children}
     </AuthContext.Provider>
   );

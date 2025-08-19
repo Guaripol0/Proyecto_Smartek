@@ -15,27 +15,28 @@ const Login = () => {
   const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
-
+  
     if (!email || !contrasena) {
       setError("Todos los campos son obligatorios");
       return;
     }
-
+  
     try {
       setLoading(true);
-
-      const res = await api.post("/auth/login", {
-        email,
-        contrasena,
-      });
-      auth.login(res.data.token, recordarSesion);
-      navigate("/dashboard");
+      const res = await api.post("/auth/login", { email, contrasena });
+  
+      // 🔹 login devuelve { rol, roles } normalizados
+      const { rol } = auth.login(res.data.token, recordarSesion);
+  
+      // 🔹 Redirección según rol
+      navigate(rol === "taller" ? "/listado" : "/dashboard");
     } catch (err) {
       setError(err.response?.data?.error || "Error al iniciar sesión");
     } finally {
       setLoading(false);
     }
   };
+  
 
   return (
     <div className="container-fluid min-vh-100 d-flex flex-column flex-lg-row p-0">
