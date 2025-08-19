@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import React, { useEffect, useState, useCallback} from "react";
 import { api } from "../../../../context/api";
 import SelectSierra from "./SelectSierra";
 import TablaSierra from "./TablaSierra";
@@ -45,7 +45,9 @@ const Sierra = ({
   }, [esTaller, pmtData]);
 
   useEffect(() => {
-    api.get("/ot/activas").then(res => setOtsDisponibles(res.data)).catch(() => { });
+    api.get("/ot/activas")
+      .then(res => setOtsDisponibles(res.data))
+      .catch(() => { });
   }, []);
 
   const handleOtChange = async (index, selectedOt) => {
@@ -62,8 +64,12 @@ const Sierra = ({
     if (!Array.isArray(equiposPorOt[selectedOt.value]) || equiposPorOt[selectedOt.value].length === 0) {
       try {
         const res = await api.get(`/equipo/ot/${selectedOt.value}`);
-        setEquiposPorOt(prev => ({ ...prev, [selectedOt.value]: res.data }));
-      } catch { }
+        setEquiposPorOt(prev => ({ 
+          ...prev, 
+          [selectedOt.value]: res.data }));
+      } catch (err){
+        console.error("Error al cargar equipos", err);
+       }
     }
   };
 
@@ -89,7 +95,8 @@ const Sierra = ({
   };
 
   const agregarFila = () => {
-    setCombinaciones([...combinaciones, { ot: null, equipo: null, conjuntos: null }]);
+    const nuevas = [...combinaciones, { ot: null, equipo: null, conjuntos: null }];
+    setCombinaciones(nuevas);
     if (!esTaller) {
       setTrabajoDefinido(false);
       setPmtData([]);
@@ -105,8 +112,6 @@ const Sierra = ({
     }
   };
 
-  
-
   const opcionesOt = otsDisponibles.map(ot => ({
     value: ot.id_ot,
     label: `OT ${ot.ot}`,
@@ -120,6 +125,7 @@ const Sierra = ({
 
   const obtenerOpcionesEquipoFiltradas = (index, otId) => {
     if (!otId) return [];
+
     return (equiposPorOt[otId] || [])
       .filter(eq => {
         const equipoId = eq.id_equipo;
@@ -134,7 +140,11 @@ const Sierra = ({
           .map(combo => combo.conjuntos.value);
         return conjuntosReales.some(cj => !usados.includes(cj));
       })
-      .map(eq => ({ value: eq.id_equipo, label: `${eq.nro_equipo} - ${eq.nombre_equipo}`, raw: eq }));
+      .map(eq => ({ 
+        value: eq.id_equipo,
+        label: `${eq.nro_equipo} - ${eq.nombre_equipo}`, 
+        raw: eq 
+      }));
   };
 
   useEffect(() => {
@@ -165,16 +175,12 @@ const Sierra = ({
   const obtenerPMTData = useCallback(async () => {
     const combosValid = combinaciones.filter(c => c.ot && c.equipo);
     if (!combosValid.length) return;
-  
-    // Trae datos y guarda explícitamente otId y eqId
-    const resps = await Promise.all(
+      const resps = await Promise.all(
       combosValid.map(c =>
         api.get(`/listado/pmt/${c.equipo.value}/paged?page=1&limit=100`)
           .then(r => ({ datos: r.data.data, otId: c.ot.value, eqId: c.equipo.value }))
       )
     );
-  
-    // Usa otId/eqId y construye otNombre con getOtLabel(otId)
     const datos = resps.flatMap(({ datos, otId, eqId }, idx) =>
       datos
         .filter(p => p.material === 'F' || p.material === 'M')
@@ -221,7 +227,8 @@ const Sierra = ({
           try {
             const res = await api.get(`/listado/pmt/${equipoId}/conjuntos`);
             nuevosConjuntos[equipoId] = res.data || [];
-          } catch {
+          } catch (err){
+            console.error(`Error al obtener conjuntos para equipo ${equipoId}:`, err);
             nuevosConjuntos[equipoId] = [];
           }
         }
@@ -242,8 +249,13 @@ const Sierra = ({
         if (otId && !equiposPorOt[otId]) {
           try {
             const res = await api.get(`/equipo/ot/${otId}`);
-            setEquiposPorOt(prev => ({ ...prev, [otId]: res.data }));
-          } catch { }
+            setEquiposPorOt(prev => ({ 
+              ...prev, 
+              [otId]: res.data 
+            }));
+          } catch (error){
+            console.error(`Error al cargar equipos para OT ${otId}:`, error); 
+          }
         }
       }
     };
@@ -266,7 +278,9 @@ const Sierra = ({
                 ot={combo.ot}
                 equipo={combo.equipo}
                 opcionesOt={opcionesOt}
-                opcionesEquipo={combo.ot ? obtenerOpcionesEquipoFiltradas(index, combo.ot.value) : []}
+                opcionesEquipo={
+                  combo.ot ? obtenerOpcionesEquipoFiltradas(index, combo.ot.value) : []
+                }
                 onChangeOt={handleOtChange}
                 onChangeEquipo={handleEquipoChange}
                 onAgregar={index === 0 ? agregarFila : undefined}
