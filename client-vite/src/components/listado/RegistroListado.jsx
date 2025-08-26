@@ -159,36 +159,28 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
     fetchData();
   }, [fetchData]);
 
-  useEffect(() => {
-    const fetchConjuntos = async () => {
-      if (!estadoRegistro.equipoSeleccionado || !permiteFiltrarConjunto) {
-        setConjuntosDisponibles([]);
-        return;
-      }
-
-      // Determinar el tipo de endpoint según la pestaña activa
-      const endpoint =
-        pestanaActiva === "componentes"
-          ? "componentes"
-          : pestanaActiva === "pmt"
-            ? "pmt"
-            : pestanaActiva === "planos"
-              ? "planos"
-              : null;
-
-      if (!endpoint) return;
-
-      try {
-        const res = await api.get(`/listado/${endpoint}/${estadoRegistro.equipoSeleccionado.id_equipo}/conjuntos`);
-        setConjuntosDisponibles(res.data || []);
-      } catch (err) {
-        console.error("Error al obtener conjuntos únicos:", err);
-        setConjuntosDisponibles([]);
-      }
-    };
-
-    fetchConjuntos();
+  const fetchConjuntos = useCallback(async () => {
+    if (!estadoRegistro.equipoSeleccionado || !permiteFiltrarConjunto) {
+      setConjuntosDisponibles([]);
+      return;
+    }
+    const endpoint =
+      pestanaActiva === "componentes" ? "componentes" :
+      pestanaActiva === "pmt"         ? "pmt"         :
+      pestanaActiva === "planos"      ? "planos"      : null;
+    if (!endpoint) return;
+  
+    try {
+      const res = await api.get(`/listado/${endpoint}/${estadoRegistro.equipoSeleccionado.id_equipo}/conjuntos`);
+      setConjuntosDisponibles(res.data || []);
+    } catch (err) {
+      console.error("Error al obtener conjuntos únicos:", err);
+      setConjuntosDisponibles([]);
+    }
   }, [estadoRegistro.equipoSeleccionado, pestanaActiva, permiteFiltrarConjunto]);
+  
+  useEffect(() => { fetchConjuntos(); }, [fetchConjuntos]);
+  
 
 
 
@@ -310,8 +302,16 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
           <AccionesListado
             masivo={masivo}
             registroEditando={registroEditando}
-            registrar={() => acciones.registrar({ registros, equipoSeleccionado: estadoRegistro.equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso: fetchData })}
-            actualizarDatos={() => acciones.actualizarDatos(registros, setRegistros, setRegistroEditando, registroEditando, fetchData)}
+            registrar={() => acciones.registrar({ registros, equipoSeleccionado: estadoRegistro.equipoSeleccionado, setRegistros, setMasivo,
+            onRegistroExitoso: async () => {
+              await fetchData();
+              await fetchConjuntos();
+            } })}
+            actualizarDatos={() => acciones.actualizarDatos(registros, setRegistros, setRegistroEditando, registroEditando,
+              async () => {
+                await fetchData();
+                await fetchConjuntos();   // ← aquí refrescas el dropdown
+              })}
             limpiarCampos={limpiarCampos}
             registros={registros}
             setMasivo={setMasivo}
@@ -330,8 +330,10 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                   acciones.editarDatos(componente, setMasivo, setRegistroEditando, setRegistros)
                 }
                 eliminarComponente={acciones.eliminarComponente}
-                onDeleteSuccess={fetchData}
-              />
+                onDeleteSuccess={async () => {
+                  await fetchData();
+                  await fetchConjuntos();
+                }}              />
             )}
             {pestanaActiva === "pmt" && (
               <TablaPMT
@@ -340,8 +342,10 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                   acciones.editarDatos(pmt, setMasivo, setRegistroEditando, setRegistros)
                 }
                 eliminarPMT={acciones.eliminarPMT}
-                onDeleteSuccess={fetchData}
-              />
+                onDeleteSuccess={async () => {
+                  await fetchData();
+                  await fetchConjuntos();
+                }}              />
             )}
             {pestanaActiva === "pernos" && (
               <TablaPernos
@@ -360,8 +364,10 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                   acciones.editarDatos(planos, setMasivo, setRegistroEditando, setRegistros)
                 }
                 eliminarPlano={acciones.eliminarPlano}
-                onDeleteSuccess={fetchData}
-              />
+                onDeleteSuccess={async () => {
+                  await fetchData();
+                  await fetchConjuntos();
+                }}              />
             )}
             <PaginacionListado
               paginaActual={paginaActual}

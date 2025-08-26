@@ -301,7 +301,7 @@ const Sierra = ({
                   obtenerPMTData({ showSpinner: "force" });
                 }}
               >
-                Definir Trabajo
+                Previsualizar Trabajo
               </button>
             </div>
 

@@ -19,7 +19,7 @@ export const editarDatos = (perno, setMasivo, setRegistroEditando, setRegistros)
 
 export const actualizarDatos = (registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso)=>{
 	const r = registros[0];
-	api.put(`/listado/perno/update/${registroEditando}`,{
+	api.put(`/listado/pernos/update/${registroEditando}`,{
 		...r,
 	}).then(()=>{
 		Swal.fire({icon: 'success', title: 'Perno actualizado correctamente'});

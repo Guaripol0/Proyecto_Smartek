@@ -18,17 +18,17 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
   const [asignando, setAsignando] = useState(false);
 
   const lastSigRef = useRef("");
-  
+
   const signTrabajos = (trabajos = []) => {
     return trabajos
       .map(t => {
         const head = `${t.trabajo.id_trabajo}|${t.trabajo.area}|${t.trabajo.estado}|${t.trabajo.updated_at}`;
         const items = (t.items || [])
-          .map(i => `${i.ot_id}:${i.equipo_id}:${i.todos_conjuntos?1:0}:${i.conjunto??''}:${i.estado}`)
+          .map(i => `${i.ot_id}:${i.equipo_id}:${i.todos_conjuntos ? 1 : 0}:${i.conjunto ?? ''}:${i.estado}`)
           .join(',');
         return `${head}#${items}`;
       })
-      .sort()            
+      .sort()
       .join(';');
   };
 
@@ -97,16 +97,16 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
   useEffect(() => {
     if (loading || !esTaller) return;
-  
+
     const userId = authUser?.sub || authUser?.id || authUser?.id_usuario;
     if (!userId) return;
-  
+
     let stopped = false;
-  
-    const tick = async (first=false) => {
+
+    const tick = async (first = false) => {
       try {
         const { data } = await obtenerActivas({ usuario: userId });
-  
+
         // 1) si la firma no cambió, no tocar el estado (ni re-render)
         const sig = signTrabajos(data.trabajos);
         if (sig === lastSigRef.current) {
@@ -114,13 +114,13 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
           return;
         }
         lastSigRef.current = sig;
-  
+
         // 2) mapear y actualizar SOLO si cambió algo
         const next = mapTrabajosToEstado(data.trabajos);
         setEstadoTallerPMT(prev => {
           let changed = false;
           const out = { ...prev };
-  
+
           for (const key of Object.keys(next)) {
             const prevComb = prev[key]?.combinaciones ?? [];
             const nextComb = next[key]?.combinaciones ?? [];
@@ -135,7 +135,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
         if (!stopped && !asignLoaded) setAsignLoaded(true);
       }
     };
-  
+
     tick(true);
     const id = setInterval(() => tick(false), 5000);
     return () => { stopped = true; clearInterval(id); };
@@ -223,8 +223,10 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
           {/* Panel de asignación (solo supervisor/admin) */}
           {subSeccionTaller === 'pmt' && esSupervisor && (
             <div className="d-flex align-items-center gap-2">
-              <label className="me-1 mb-0">Asignar a ID operario:</label>
+              <label htmlFor="operarioId" className="me-1 mb-0">Asignar a ID operario:</label>
               <select
+                id="operarioId"
+                name="operarioId"
                 className="form-select form-select-sm"
                 style={{ width: 260 }}
                 value={operarioId}

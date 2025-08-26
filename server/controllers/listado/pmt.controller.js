@@ -121,7 +121,9 @@ export const update_pmt = async (req, res) => {
     await pool.query(
       `UPDATE pmt 
        SET marca = $1, plano = $2, material = $3, proceso = $4, caracteristicas = $5,
-           largo = $6, requerido = $7, conjunto = $8, cortado = $9, listo = $10
+           largo = $6, requerido = $7, conjunto = $8,
+           cortado = COALESCE($9, cortado),
+           listo   = COALESCE($10, listo)
        WHERE id_pmt = $11`,
       [
         marca,
