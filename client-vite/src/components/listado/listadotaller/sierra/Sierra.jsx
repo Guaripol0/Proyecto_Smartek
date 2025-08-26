@@ -325,6 +325,7 @@ const Sierra = ({
                   setCampoOrdenSecundario={setCampoOrdenSecundario}
                   reverseSecundario={reverseSecundario}
                   setReverseSecundario={setReverseSecundario}
+                  getOtLabel={getOtLabel}
                 />
 
               ) : (

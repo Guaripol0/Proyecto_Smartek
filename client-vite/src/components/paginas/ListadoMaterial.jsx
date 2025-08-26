@@ -33,13 +33,11 @@ const ListadoMaterial = () => {
 
   const breadcrumbMap =
   esTaller ? {
-    listado_taller_pmt: 'Listado Taller - PMT',
-    listado_taller_mh: 'Listado Taller - M&H'
-  }:
+    listado_taller_pmt: 'Listado Taller - PMT'}:
    {
     registro: 'Registro de Material',
     listado_taller_pmt: 'Listado Taller - PMT',
-    listado_taller_mh: 'Listado Taller - M&H'
+    listado_taller_mh: 'Control Avance PMT - M&H'
   };
 
   const [estadoRegistro, setEstadoRegistro] = useState({
@@ -47,11 +45,11 @@ const ListadoMaterial = () => {
     equipoSeleccionado: null
   });
 
-  const [estadoTallerPMT, setEstadoTallerPMT] = useState({
-    sierra1: crearSierraBase(),
-    sierra2: crearSierraBase(),
-    CNC: crearSierraBase(), // Asumiendo que CNC usa la misma estructura base
-  });
+  const [estadoTallerPMT, setEstadoTallerPMT] = useState(
+    esTaller
+    ? {sierra1: crearSierraBase(), sierra2: crearSierraBase()}
+    : {sierra1: crearSierraBase(), sierra2: crearSierraBase(), CNC: crearSierraBase()}
+  );
 
 
   const cambiarSeccion = (clave) => {

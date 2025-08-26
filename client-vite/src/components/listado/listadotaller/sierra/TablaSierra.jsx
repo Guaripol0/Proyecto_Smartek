@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { api } from "../../../../context/api";
 
-const TablaSierra = ({ pmtData = [], onLocalUpdate, esTaller }) => {
+const TablaSierra = ({ pmtData = [], onLocalUpdate, esTaller, getOtLabel}) => {
   const rows = Array.isArray(pmtData) ? pmtData : [];
   const [ordenDescendentePrincipal, setOrdenDescendentePrincipal] = useState(false);
   const [columnaSecundaria, setColumnaSecundaria] = useState(null);
@@ -79,14 +79,13 @@ const TablaSierra = ({ pmtData = [], onLocalUpdate, esTaller }) => {
           {rows.length > 0 ? (
             pmtDataOrdenado.map((pmt) => (
               <tr key={pmt.id_pmt}>
-                <td>{pmt.otNombre}</td>
+                <td>{getOtLabel ? getOtLabel(pmt.ot_id) : (pmt.otNombre ?? `OT ${pmt.ot_id}`)}</td>
                 <td>{pmt.marca}</td>
                 <td>{pmt.caracteristicas}</td>
                 <td>{pmt.largo}</td>
                 <td>{pmt.requerido}</td>
                 <td>{pmt.conjunto}</td>
                 <td>
-                  {esTaller ? (
                     <div className="d-flex align-items-center gap-1 justify-content-center">
                       <button
                         className="btn btn-outline-secondary btn-sm bi bi-arrow-down"
@@ -98,9 +97,6 @@ const TablaSierra = ({ pmtData = [], onLocalUpdate, esTaller }) => {
                         onClick={() => actualizarCortado(pmt, pmt.cortado + 1)}
                       />
                     </div>
-                  ) : (
-                    <span>{pmt.cortado}</span>
-                  )}
                 </td>
                 <td>{pmt.material}</td>
                 <td className={pmt.listo ? "text-success fw-bold" : "text-danger"}>

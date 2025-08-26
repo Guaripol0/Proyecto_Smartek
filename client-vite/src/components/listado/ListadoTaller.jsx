@@ -230,9 +230,9 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
           <h5 className="card-title mb-0">Listado de Taller</h5>
 
           {/* Panel de asignación (solo supervisor/admin) */}
-          {subSeccionTaller === 'pmt' && esSupervisor && (
+          {subSeccionTaller === 'pmt' && pestanaActiva !== 'CNC' && esSupervisor && (
             <div className="d-flex align-items-center gap-2">
-              <label htmlFor="operarioId" className="me-1 mb-0">Asignar a ID operario:</label>
+              <label htmlFor="operarioId" className="me-1 mb-0">Asignar a:</label>
               <select
                 id="operarioId"
                 name="operarioId"
@@ -244,7 +244,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
                 <option value="">Selecciona operario…</option>
                 {operarios.map(u => (
                   <option key={u.id_usuario} value={u.id_usuario}>
-                    {u.nombre_usuario} (#{u.id_usuario})
+                    {u.nombre_usuario}
                   </option>
                 ))}
               </select>
@@ -273,6 +273,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
                     </button>
                   </li>
                 ))}
+                {!esTaller &&(
                 <li className="nav-item">
                   <button
                     className={`nav-link ${pestanaActiva === 'CNC' ? 'active' : ""}`}
@@ -280,7 +281,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
                   >
                     CNC
                   </button>
-                </li>
+                </li>)}
               </ul>
 
               {pestanaActiva !== "CNC" && (
@@ -320,7 +321,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
                 />
               )}
 
-              {pestanaActiva === 'CNC' && (
+              {!esTaller && pestanaActiva === 'CNC' && (
                 <CNC
                   combinaciones={sierraState.CNC.combinaciones}
                   setCombinaciones={val => updateCampoCNC("combinaciones", val)}
