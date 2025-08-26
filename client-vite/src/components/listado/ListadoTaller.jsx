@@ -12,9 +12,9 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
   const esSupervisor = hasRole && (hasRole('supervisor') || hasRole('admin'));
 
   const [pestanaActiva, setPestanaActiva] = useState('sierra1');
-  const [asignLoaded, setAsignLoaded] = useState(!esTaller); // si no es taller, no esperamos
+  const [asignLoaded, setAsignLoaded] = useState(!esTaller); 
   const [operarioId, setOperarioId] = useState("");
-  const [operarios, setOperarios] = useState([]); // Lista de operarios para asignar
+  const [operarios, setOperarios] = useState([]); 
   const [asignando, setAsignando] = useState(false);
 
   const lastSigRef = useRef("");
@@ -52,7 +52,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       const ao=a.ot?.value??0, bo=b.ot?.value??0;
       if(ao!==bo) return ao-bo;
       const ae= a.equipo?.value??0, be=b.equipo?.value??0;
-      if(ar!==be) return ae-be;
+      if(ae!==be) return ae-be;
       const ac= a.conjuntos?.value??'', bc=b.conjuntos?.value??'';
       return ac.localeCompare(bc);
     })
