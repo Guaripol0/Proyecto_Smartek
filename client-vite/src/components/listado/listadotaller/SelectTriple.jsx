@@ -1,6 +1,6 @@
 import Select from "react-select";
 
-const SelectSierra = ({
+const SelectTriple = ({
   index,
   ot,
   equipo,
@@ -107,4 +107,4 @@ const SelectSierra = ({
 };
 
 
-export default SelectSierra;
+export default SelectTriple;

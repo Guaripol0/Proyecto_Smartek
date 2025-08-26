@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import Sierra from "./listadotaller/sierra/Sierra";
 import CNC from './listadotaller/cnc/CNC';
+import Pmt_MH from './listadotaller/pmt-mh/Pmt_MH';
 import '../../css/Tables.css';
 import { useAuth } from '../../context/AuthContext';
 import { upsertTrabajo, obtenerActivas } from '../../context/trabajoTallerApi';
@@ -12,9 +13,9 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
   const esSupervisor = hasRole && (hasRole('supervisor') || hasRole('admin'));
 
   const [pestanaActiva, setPestanaActiva] = useState('sierra1');
-  const [asignLoaded, setAsignLoaded] = useState(!esTaller); 
+  const [asignLoaded, setAsignLoaded] = useState(!esTaller);
   const [operarioId, setOperarioId] = useState("");
-  const [operarios, setOperarios] = useState([]); 
+  const [operarios, setOperarios] = useState([]);
   const [asignando, setAsignando] = useState(false);
 
   const lastSigRef = useRef("");
@@ -47,13 +48,13 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     conjuntosDisponibles: []
   });
 
-  const normalizeCombos = (combos=[]) => 
-    combos.slice().sort((a,b) => {
-      const ao=a.ot?.value??0, bo=b.ot?.value??0;
-      if(ao!==bo) return ao-bo;
-      const ae= a.equipo?.value??0, be=b.equipo?.value??0;
-      if(ae!==be) return ae-be;
-      const ac= a.conjuntos?.value??'', bc=b.conjuntos?.value??'';
+  const normalizeCombos = (combos = []) =>
+    combos.slice().sort((a, b) => {
+      const ao = a.ot?.value ?? 0, bo = b.ot?.value ?? 0;
+      if (ao !== bo) return ao - bo;
+      const ae = a.equipo?.value ?? 0, be = b.equipo?.value ?? 0;
+      if (ae !== be) return ae - be;
+      const ac = a.conjuntos?.value ?? '', bc = b.conjuntos?.value ?? '';
       return ac.localeCompare(bc);
     })
 
@@ -227,9 +228,12 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     <div className="container">
       <div className="card text-center">
         <div className="card-header d-flex align-items-center justify-content-between">
-          <h5 className="card-title mb-0">Listado de Taller</h5>
-
-          {/* Panel de asignación (solo supervisor/admin) */}
+          <h5
+            className={`card-title mb-1 mt-1 ${subSeccionTaller === 'pmt-mh' ? 'mx-auto' : ''
+              }`}
+          >
+            Listado de Taller
+          </h5>
           {subSeccionTaller === 'pmt' && pestanaActiva !== 'CNC' && esSupervisor && (
             <div className="d-flex align-items-center gap-2">
               <label htmlFor="operarioId" className="me-1 mb-0">Asignar a:</label>
@@ -273,15 +277,15 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
                     </button>
                   </li>
                 ))}
-                {!esTaller &&(
-                <li className="nav-item">
-                  <button
-                    className={`nav-link ${pestanaActiva === 'CNC' ? 'active' : ""}`}
-                    onClick={() => setPestanaActiva('CNC')}
-                  >
-                    CNC
-                  </button>
-                </li>)}
+                {!esTaller && (
+                  <li className="nav-item">
+                    <button
+                      className={`nav-link ${pestanaActiva === 'CNC' ? 'active' : ""}`}
+                      onClick={() => setPestanaActiva('CNC')}
+                    >
+                      CNC
+                    </button>
+                  </li>)}
               </ul>
 
               {pestanaActiva !== "CNC" && (
@@ -347,11 +351,8 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
             </>
           )}
 
-          {subSeccionTaller === 'mh' && (
-            <div>
-              <h6 className="mb-3">Listado M&H</h6>
-              <p>Contenido M&H...</p>
-            </div>
+          {subSeccionTaller === 'mh' && esSupervisor && (
+            <Pmt_MH />
           )}
         </div>
       </div>

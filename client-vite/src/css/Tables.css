@@ -1,5 +1,7 @@
 /* Contenedor con scroll horizontal */
-.table-wrap {
+.table-wrap,
+.table-responsive-lg {
+  overflow-anchor: none;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }

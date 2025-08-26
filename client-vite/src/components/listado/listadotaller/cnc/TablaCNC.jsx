@@ -68,7 +68,6 @@ const TablaCNC = ({ pmtData = [], onLocalUpdate, esTaller }) => {
                 <td>{pmt.requerido}</td>
                 <td>{pmt.conjunto}</td>
                 <td>
-                  {esTaller ? (
                     <div className="d-flex align-items-center gap-1 justify-content-center">
                       <button
                         className="btn btn-outline-secondary btn-sm bi bi-arrow-down"
@@ -80,9 +79,6 @@ const TablaCNC = ({ pmtData = [], onLocalUpdate, esTaller }) => {
                         onClick={() => actualizarCortado(pmt, pmt.cortado + 1)}
                       />
                     </div>
-                  ) : (
-                    <span>{pmt.cortado}</span>
-                  )}
                 </td>
                 <td className={pmt.listo ? "text-success fw-bold" : "text-danger"}>
                   {pmt.listo ? "Listo" : "Pendiente"}

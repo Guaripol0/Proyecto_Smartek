@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef} from "react";
 import { api } from "../../../../context/api";
-import SelectSierra from "./SelectSierra";
+import SelectTriple from "../SelectTriple";
 import TablaSierra from "./TablaSierra";
 import { useAuth } from "../../../../context/AuthContext";
 
@@ -44,8 +44,8 @@ const Sierra = ({
   });
 
   useEffect(() => {
-    if (esTaller) setLocalRows(Array.isArray(pmtData) ? pmtData : []);
-  }, [esTaller, pmtData]);
+    setLocalRows(Array.isArray(pmtData) ? pmtData : []);
+  }, [pmtData]);
 
   useEffect(() => {
     api.get("/ot/activas")
@@ -276,7 +276,7 @@ const Sierra = ({
         {!esTaller && (
           <div>
             {combinaciones.map((combo, index) => (
-              <SelectSierra
+              <SelectTriple
                 key={index}
                 index={index}
                 ot={combo.ot}
@@ -312,9 +312,9 @@ const Sierra = ({
             <div className="p-3 bg-light border rounded">
               {trabajoDefinido ? (
                 <TablaSierra
-                  pmtData={pmtData}
+                  pmtData={localRows}
                   onLocalUpdate={(id, cortado, listo) =>
-                    setPmtData(prev => prev.map(r => r.id_pmt === id ? { ...r, cortado, listo } : r))
+                    setLocalRows(prev => prev.map(r => r.id_pmt === id ? { ...r, cortado, listo } : r))
                   }
                   esTaller={esTaller}
                   actualizarLista={actualizarLista}

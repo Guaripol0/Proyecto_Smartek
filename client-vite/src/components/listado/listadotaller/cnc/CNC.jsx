@@ -14,9 +14,7 @@ const CNC = ({
 	trabajoDefinido,
 	setTrabajoDefinido,
 	pmtData,
-	setPmtData,
-	reverseCaracteristicas,
-	setReverseCaracteristicas,
+	setPmtData
 }) => {
 
 	const [otsDisponibles, setOtsDisponibles] = useState([]);
@@ -38,7 +36,7 @@ const CNC = ({
 	})
 
 	useEffect(() => {
-		if(esTaller) setLocalRows(Array.isArray(pmtData) ? pmtData: []);
+		setLocalRows(Array.isArray(pmtData) ? pmtData: []);
 	}, [esTaller, pmtData]);
 
 	useEffect(()=>{
@@ -268,7 +266,6 @@ const CNC = ({
       </div>
 
       <div className="rounded-bottom mt-3">
-        {/* Vista TALLER: solo tabla con estado local */}
         {esTaller ? (
           <div className="p-3 bg-light border rounded">
             {trabajoDefinido ? (
@@ -322,10 +319,10 @@ const CNC = ({
             <div className="p-3 bg-light border rounder">
               {trabajoDefinido ? (
                 <TablaCNC
-                  pmtData={pmtData}
-                  onLocalUpdate={(id, cortado, listo) =>
-                    setPmtData(prev => prev.map(r => (r.id_pmt === id ? { ...r, cortado, listo } : r)))
-                  }
+									pmtData={localRows}
+									onLocalUpdate={(id, cortado, listo) =>
+										setLocalRows(prev => prev.map(r => r.id_pmt === id ? { ...r, cortado, listo } : r))
+									}
                   esTaller={false}
                 />
               ) : (
