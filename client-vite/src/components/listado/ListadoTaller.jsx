@@ -47,7 +47,16 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     conjuntosDisponibles: []
   });
 
-  // Mapea { trabajos: [{trabajo, items}...] } → estado por área
+  const normalizeCombos = (combos=[]) => 
+    combos.slice().sort((a,b) => {
+      const ao=a.ot?.value??0, bo=b.ot?.value??0;
+      if(ao!==bo) return ao-bo;
+      const ae= a.equipo?.value??0, be=b.equipo?.value??0;
+      if(ar!==be) return ae-be;
+      const ac= a.conjuntos?.value??'', bc=b.conjuntos?.value??'';
+      return ac.localeCompare(bc);
+    })
+
   const mapTrabajosToEstado = (trabajos) => {
     const base = { sierra1: crearBase(), sierra2: crearBase(), CNC: crearBase() };
     for (const pack of trabajos || []) {
@@ -60,8 +69,10 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
         equipo: { value: it.equipo_id, label: `Equipo ${it.equipo_id}` },
         conjuntos: it.todos_conjuntos ? null : { value: it.conjunto, label: it.conjunto }
       }));
-      if (combos.length) {
-        destino.combinaciones = combos;
+      const ordenados = normalizeCombos(combos);
+
+      if (ordenados.length) {
+        destino.combinaciones = ordenados;
         destino.trabajoDefinido = true;
       }
     }
@@ -83,11 +94,11 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     return () => { cancelado = true; };
   }, [esSupervisor]);
 
-  // Comparación ligera de combinaciones para evitar re-renders
   const sameCombos = (a = [], b = []) => {
-    if (a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) {
-      const x = a[i], y = b[i];
+    const na = normalizeCombos(a), nb = normalizeCombos(b);
+    if (na.length !== nb.length) return false;
+    for (let i = 0; i < na.length; i++) {
+      const x = na[i], y = nb[i];
       const cx = x.conjuntos?.value ?? null;
       const cy = y.conjuntos?.value ?? null;
       if (x.ot?.value !== y.ot?.value || x.equipo?.value !== y.equipo?.value || cx !== cy) return false;
@@ -107,7 +118,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       try {
         const { data } = await obtenerActivas({ usuario: userId });
 
-        // 1) si la firma no cambió, no tocar el estado (ni re-render)
         const sig = signTrabajos(data.trabajos);
         if (sig === lastSigRef.current) {
           if (!stopped && !asignLoaded) setAsignLoaded(true);
@@ -115,7 +125,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
         }
         lastSigRef.current = sig;
 
-        // 2) mapear y actualizar SOLO si cambió algo
         const next = mapTrabajosToEstado(data.trabajos);
         setEstadoTallerPMT(prev => {
           let changed = false;
@@ -276,6 +285,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
               {pestanaActiva !== "CNC" && (
                 <Sierra
+                  areaKey={pestanaActiva}
                   combinaciones={sierraState[pestanaActiva].combinaciones}
                   setCombinaciones={val => updateCampoSierra(pestanaActiva, "combinaciones", val)}
                   equiposPorOt={sierraState[pestanaActiva].equiposPorOt}
@@ -291,7 +301,12 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
                   trabajoDefinido={sierraState[pestanaActiva].trabajoDefinido}
                   setTrabajoDefinido={val => updateCampoSierra(pestanaActiva, "trabajoDefinido", val)}
                   pmtData={sierraState[pestanaActiva].pmtData}
-                  setPmtData={val => updateCampoSierra(pestanaActiva, "pmtData", val)}
+                  setPmtData={(val) =>
+                    setEstadoTallerPMT(prev => ({
+                      ...prev,
+                      [pestanaActiva]: { ...prev[pestanaActiva], pmtData: val }
+                    }))
+                  }
                   reverseCaracteristicas={sierraState[pestanaActiva].reverseCaracteristicas}
                   setReverseCaracteristicas={val => updateCampoSierra(pestanaActiva, "reverseCaracteristicas", val)}
                   campoOrdenSecundario={sierraState[pestanaActiva].campoOrdenSecundario}

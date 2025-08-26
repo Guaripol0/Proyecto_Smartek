@@ -36,57 +36,67 @@ const SelectSierra = ({
       margin: 0,
       padding: 0,
     }),
+    container: (base) => ({
+      ...base,
+      width: '100%',
+    }),
+    menuPortal: (base) => ({
+      ...base,
+      zIndex: 9999,
+    })
   };
 
   return (
-    <div
-      className="d-flex gap-2 align-items-center mb-2 flex-nowrap"
-      style={{ width: '100%' }}
-    >
-      <div style={{ flex: '0 0 25%', marginLeft: '8px' }}>
+    <div className="row g-2 align-items-center mb-2 ms-1 me-1">
+      <div className="col-12 col-sm-6 col-md-4 col-lg-3">
         <Select
           placeholder="Seleccionar OT"
           options={opcionesOt}
           value={ot}
-          onChange={(selected) => onChangeOt(index, selected)}
+          onChange={(sel) => onChangeOt(index, sel)}
           styles={customStyles}
+          menuPortalTarget={document.body}
         />
       </div>
 
-      <div style={{ flex: '0 0 33%' }}>
+      <div className="col-12 col-sm-6 col-md-4 col-lg-4">
         <Select
           placeholder="Seleccionar Equipo"
           isDisabled={!ot}
           options={opcionesEquipo}
           value={equipo}
-          onChange={(selected) => onChangeEquipo(index, selected)}
+          onChange={(sel) => onChangeEquipo(index, sel)}
           styles={customStyles}
+          menuPortalTarget={document.body}
         />
       </div>
 
-      <div style={{ flex: '0 0 30%' }}>
+      <div className="col-12 col-sm-6 col-md-4 col-lg-3">
         <Select
           placeholder="Seleccionar Conjunto"
           isDisabled={!equipo}
-          options={opcionesConjunto} 
+          options={opcionesConjunto}
           value={conjuntos}
-          onChange={(selected) => onChangeConjunto(index, selected)}
+          onChange={(sel) => onChangeConjunto(index, sel)}
           styles={customStyles}
+          menuPortalTarget={document.body}
         />
       </div>
 
-      <div style={{ marginRight: '8px' }}>
+      <div className="col-12 col-sm-6 col-md-auto d-flex justify-content-sm-end">
         {mostrarAgregar ? (
           <button
-            className="btn btn-outline-primary btn-sm"
+            className="btn btn-outline-primary btn-sm w-100 w-md-auto"
             onClick={onAgregar}
+            style={{ height: 32, whiteSpace: 'nowrap' }}   // ⬅️ misma altura que los selects
           >
             + Agregar
           </button>
         ) : (
           <button
-            className="btn btn-outline-danger btn-sm"
+            className="btn btn-outline-danger btn-sm w-100 w-md-auto"
             onClick={() => onEliminar(index)}
+            style={{ height: 32, whiteSpace: 'nowrap' }}
           >
             ×
           </button>
@@ -95,5 +105,6 @@ const SelectSierra = ({
     </div>
   );
 };
+
 
 export default SelectSierra;

@@ -1,10 +1,11 @@
-import React, { useEffect, useState, useCallback} from "react";
+import React, { useEffect, useState, useCallback, useRef} from "react";
 import { api } from "../../../../context/api";
 import SelectSierra from "./SelectSierra";
 import TablaSierra from "./TablaSierra";
 import { useAuth } from "../../../../context/AuthContext";
 
 const Sierra = ({
+  areaKey,
   combinaciones,
   setCombinaciones,
   equiposPorOt,
@@ -26,10 +27,12 @@ const Sierra = ({
   const [conjuntosPorEquipo, setConjuntosPorEquipo] = useState({});
   const [opcionesConjuntoPorFila, setOpcionesConjuntoPorFila] = useState({});
 
-
   const { hasRole } = useAuth();
   const esTaller = hasRole && hasRole("taller");
   const [localRows, setLocalRows] = useState(Array.isArray(pmtData) ? pmtData : []);
+
+  const aliveRef = useRef(true);
+  const areaRef = useRef(areaKey);
 
   const haySeleccionValida = combinaciones.every((combo, _, arr) => {
     if (!combo.ot || !combo.equipo) return false;
@@ -172,34 +175,35 @@ const Sierra = ({
     fetchOpciones();
   }, [combinaciones, conjuntosPorEquipo]);
 
+  useEffect(() => {areaRef.current = areaKey;}, [areaKey]);
+  useEffect(() => () => {aliveRef.current = false;}, []);
+
   const obtenerPMTData = useCallback(async () => {
-    const combosValid = combinaciones.filter(c => c.ot && c.equipo);
-    if (!combosValid.length) return;
+    const myArea = areaRef.current;           // “capturo” el área de este fetch
+    try {
+      const combosValid = combinaciones.filter(c => c.ot && c.equipo);
+      if (!combosValid.length) return;
+
       const resps = await Promise.all(
-      combosValid.map(c =>
-        api.get(`/listado/pmt/${c.equipo.value}/paged?page=1&limit=100`)
-          .then(r => ({ datos: r.data.data, otId: c.ot.value, eqId: c.equipo.value }))
-      )
-    );
-    const datos = resps.flatMap(({ datos, otId, eqId }, idx) =>
-      datos
-        .filter(p => p.material === 'F' || p.material === 'M')
-        .filter(p => {
-          const combo = combosValid[idx];
-          return !combo.conjuntos || p.conjunto === combo.conjuntos.value;
-        })
-        .map(p => ({
-          ...p,
-          ot_id: otId,
-          equipo_id: eqId,
-          otNombre: getOtLabel(otId), // siempre "OT {nro_ot}"
-        }))
-    );
-  
-    if (esTaller) {
-      setLocalRows(datos);   // sólo estado local en taller
-    } else {
-      setPmtData(datos);     // compartido para supervisor/admin
+        combosValid.map(c =>
+          api.get(`/listado/pmt/${c.equipo.value}/paged?page=1&limit=100`)
+            .then(r => ({ datos: r.data.data, otId: c.ot.value, eqId: c.equipo.value }))
+        )
+      );
+
+      if (!aliveRef.current || areaRef.current !== myArea) return;
+
+      const datos = resps.flatMap(({ datos, otId, eqId }, idx) => {
+        const combo = combosValid[idx];
+        return datos
+          .filter(p => p.material === 'F' || p.material === 'M')
+          .filter(p => !combo.conjuntos || p.conjunto === combo.conjuntos.value)
+          .map(p => ({ ...p, ot_id: otId, equipo_id: eqId, otNombre: getOtLabel(otId) }));
+      });
+
+      esTaller ? setLocalRows(datos) : setPmtData(datos);
+    } catch (e) {
+      console.error(e);
     }
   }, [combinaciones, esTaller, setPmtData, getOtLabel]);
   
