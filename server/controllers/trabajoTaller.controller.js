@@ -331,6 +331,7 @@ export async function recalcularEstadosPorCambioPMT({ ot_id, equipo_id, conjunto
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const areasAfectadas = new Set();
 
     // 1) Buscar trabajos afectados por ese equipo/OT y conjunto
     const qTrabajos = await client.query(
@@ -347,6 +348,12 @@ export async function recalcularEstadosPorCambioPMT({ ot_id, equipo_id, conjunto
     // 2) Para cada trabajo, recalcular todos sus items
     for (const row of qTrabajos.rows) {
       const trabajoId = row.trabajo_id;
+
+      const cabArea = await client.query(
+        `SELECT area FROM trabajo_taller WHERE id_trabajo = $1`,
+        [trabajoId]
+      );
+      if(cabArea.rowCount) areasAfectadas.add(cabArea.rows[0].area);
 
       const items = await client.query(
         `SELECT id_trabajo_item, ot_id, equipo_id, conjunto, todos_conjuntos
@@ -412,10 +419,48 @@ export async function recalcularEstadosPorCambioPMT({ ot_id, equipo_id, conjunto
     }
 
     await client.query('COMMIT');
+    return Array.from(areasAfectadas);
   } catch (e) {
     await client.query('ROLLBACK');
     console.error('[recalcularEstadosPorCambioPMT] error:', e);
+    return null;
   } finally {
     client.release();
   }
 }
+
+export const syncPorPMT = async (req, res) => {
+  try {
+    const { ot_id, equipo_id, conjunto } = req.body;
+
+    // 1) Recalcula estados y obtén las áreas afectadas (sierra1/sierra2/CNC)
+    const areas = await recalcularEstadosPorCambioPMT({
+      ot_id: Number(ot_id),
+      equipo_id: Number(equipo_id),
+      conjunto: conjunto ?? null
+    });
+
+    // 2) Si no vino nada, avisa a ambas sierras como fallback
+    const areasToNotify = Array.isArray(areas) && areas.length ? areas : ['sierra1','sierra2'];
+
+    // 3) Emitir a sockets: primero estado de trabajo, luego la actualización fina de tabla PMT
+    if (req.io) {
+      for (const a of areasToNotify) {
+        req.io.to(`area:${a}`).emit('trabajo.update', { area: a });
+        req.io.emit('pmt.update', {
+          area: a,
+          ot_id: Number(ot_id),
+          equipo_id: Number(equipo_id),
+          conjunto: conjunto ?? null
+        });
+      }
+    }
+
+    return res.json({ ok: true });
+  } catch (e) {
+    console.error('[syncPorPMT] error:', e);
+    return res.status(500).send('No se pudo sincronizar PMT');
+  }
+};
+
+

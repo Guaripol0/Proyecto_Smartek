@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import * as ctl from '../controllers/trabajoTaller.controller.js';
 import { verificarToken, requireRole } from '../utils/auth.middleware.js';
+import { io } from '../index.js';
 
 const router = Router();
 
@@ -14,10 +15,12 @@ router.patch('/items/:id', verificarToken, requireRole(['taller', 'supervisor', 
 
 router.get('/activas', verificarToken, ctl.obtenerActivas);
 
-router.post('/sync-por-pmt', verificarToken, requireRole(['taller', 'supervisor', 'administrador']), async (req, res) => {
-	const {ot_id, equipo_id, conjunto} = req.body;
-	await ctl.recalcularEstadosPorCambioPMT({ ot_id, equipo_id, conjunto });
-	res.json({ok: true});
-})
+router.post(
+  '/sync-por-pmt',
+  verificarToken,
+  requireRole(['taller', 'supervisor', 'administrador']),
+  (req, res) => { req.io = io; return ctl.syncPorPMT(req, res); }
+);
+
 
 export default router;

@@ -312,7 +312,7 @@ const CNC = ({
                   obtenerPMTData();
                 }}
               >
-                Previsualizar Trabajo
+                Definir Trabajo
               </button>
             </div>
 

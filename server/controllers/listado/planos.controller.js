@@ -62,7 +62,8 @@ export const get_planoByEquipoIdPaged = async (req, res) => {
     if (filtros.length > 0) queryFiltro = " AND " + filtros.join(" AND ");
 
     const total = await pool.query(
-      `SELECT COUNT(*) FROM planos p
+      `SELECT COUNT(*)
+       FROM planos p
        JOIN listado l ON p.id_listado = l.id_listado
        WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}`,
       valores
@@ -71,9 +72,17 @@ export const get_planoByEquipoIdPaged = async (req, res) => {
     const totalPages = Math.ceil(total.rows[0].count / limit);
 
     const result = await pool.query(
-      `SELECT p.*, l.id_listado
+      `SELECT
+          p.*,
+          l.id_listado,
+          e.id_equipo,
+          e.nro_equipo,
+          o.id_ot,
+          o.ot AS nro_ot
        FROM planos p
        JOIN listado l ON p.id_listado = l.id_listado
+       JOIN equipo  e ON l.id_equipo = e.id_equipo
+       JOIN ot      o ON e.id_ot = o.id_ot
        WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}
        ORDER BY p.id_plano ASC
        LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
@@ -135,5 +144,20 @@ export const get_conjuntosUnicosByEquipo = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).send("Error al obtener conjuntos únicos");
+  }
+};
+
+export const update_estado_plano = async (req, res) => {
+  const { id_plano } = req.params;
+  const { estado } = req.body;
+  try {
+    await pool.query(
+      `UPDATE planos SET estado = $1 WHERE id_plano = $2`,
+      [!!estado, id_plano]
+    );
+    res.status(200).send("Estado de plano actualizado");
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error al actualizar estado de plano");
   }
 };

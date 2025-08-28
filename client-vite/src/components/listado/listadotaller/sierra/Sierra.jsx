@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef} from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { api } from "../../../../context/api";
 import SelectTriple from "../SelectTriple";
 import TablaSierra from "./TablaSierra";
@@ -6,6 +6,7 @@ import { useAuth } from "../../../../context/AuthContext";
 
 const Sierra = ({
   areaKey,
+  refreshToken = 0,
   combinaciones,
   setCombinaciones,
   equiposPorOt,
@@ -20,7 +21,8 @@ const Sierra = ({
   campoOrdenSecundario,
   setCampoOrdenSecundario,
   reverseSecundario,
-  setReverseSecundario
+  setReverseSecundario,
+  puedeVer = false,
 }) => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -33,6 +35,9 @@ const Sierra = ({
 
   const aliveRef = useRef(true);
   const areaRef = useRef(areaKey);
+
+  const setPmtDataRef = useRef(setPmtData);
+  useEffect(() => { setPmtDataRef.current = setPmtData; }, [setPmtData]);
 
   const haySeleccionValida = combinaciones.every((combo, _, arr) => {
     if (!combo.ot || !combo.equipo) return false;
@@ -67,12 +72,13 @@ const Sierra = ({
     if (!Array.isArray(equiposPorOt[selectedOt.value]) || equiposPorOt[selectedOt.value].length === 0) {
       try {
         const res = await api.get(`/equipo/ot/${selectedOt.value}`);
-        setEquiposPorOt(prev => ({ 
-          ...prev, 
-          [selectedOt.value]: res.data }));
-      } catch (err){
+        setEquiposPorOt(prev => ({
+          ...prev,
+          [selectedOt.value]: res.data
+        }));
+      } catch (err) {
         console.error("Error al cargar equipos", err);
-       }
+      }
     }
   };
 
@@ -121,10 +127,10 @@ const Sierra = ({
     raw: ot
   }));
 
-  const getOtLabel = (otId) => {
+  const getOtLabel = useCallback((otId) => {
     const rec = otsDisponibles.find(o => o.id_ot === otId);
     return rec ? `OT ${rec.ot}` : `OT ${otId}`;
-  }
+  }, [otsDisponibles]);
 
   const obtenerOpcionesEquipoFiltradas = (index, otId) => {
     if (!otId) return [];
@@ -143,10 +149,10 @@ const Sierra = ({
           .map(combo => combo.conjuntos.value);
         return conjuntosReales.some(cj => !usados.includes(cj));
       })
-      .map(eq => ({ 
+      .map(eq => ({
         value: eq.id_equipo,
-        label: `${eq.nro_equipo} - ${eq.nombre_equipo}`, 
-        raw: eq 
+        label: `${eq.nro_equipo} - ${eq.nombre_equipo}`,
+        raw: eq
       }));
   };
 
@@ -175,11 +181,11 @@ const Sierra = ({
     fetchOpciones();
   }, [combinaciones, conjuntosPorEquipo]);
 
-  useEffect(() => {areaRef.current = areaKey;}, [areaKey]);
-  useEffect(() => () => {aliveRef.current = false;}, []);
+  useEffect(() => { areaRef.current = areaKey; }, [areaKey]);
+  useEffect(() => () => { aliveRef.current = false; }, []);
 
   const obtenerPMTData = useCallback(async () => {
-    const myArea = areaRef.current;           // “capturo” el área de este fetch
+    const myArea = areaRef.current;
     try {
       const combosValid = combinaciones.filter(c => c.ot && c.equipo);
       if (!combosValid.length) return;
@@ -201,22 +207,23 @@ const Sierra = ({
           .map(p => ({ ...p, ot_id: otId, equipo_id: eqId, otNombre: getOtLabel(otId) }));
       });
 
-      esTaller ? setLocalRows(datos) : setPmtData(datos);
+      setLocalRows(datos);
+      setPmtDataRef.current(datos);
     } catch (e) {
       console.error(e);
     }
-  }, [combinaciones, esTaller, setPmtData, getOtLabel]);
-  
+  }, [combinaciones, esTaller, getOtLabel]);
+
+  const getEquipoLabel = React.useCallback((otId, equipoId) => {
+    const lista = equiposPorOt?.[otId] || [];
+    const rec = lista.find(e => e.id_equipo === equipoId);
+    return rec ? `${rec.nro_equipo} - ${rec.nombre_equipo}` : `Equipo ${equipoId}`;
+  }, [equiposPorOt]);
 
   useEffect(() => {
-    if (trabajoDefinido) obtenerPMTData({ showSpinner: "auto" });
-  }, [refreshVersion, trabajoDefinido]);
-
-  useEffect(() => {
-    if (esTaller && trabajoDefinido) {
-      obtenerPMTData({ showSpinner: "auto" });
-    }
-  }, [esTaller, trabajoDefinido, obtenerPMTData]);
+    if (!trabajoDefinido) return;
+    obtenerPMTData();
+  }, [trabajoDefinido, obtenerPMTData, refreshToken]);
 
   const actualizarLista = async () => {
     await obtenerPMTData({ showSpinner: "none" });
@@ -231,7 +238,7 @@ const Sierra = ({
           try {
             const res = await api.get(`/listado/pmt/${equipoId}/conjuntos`);
             nuevosConjuntos[equipoId] = res.data || [];
-          } catch (err){
+          } catch (err) {
             console.error(`Error al obtener conjuntos para equipo ${equipoId}:`, err);
             nuevosConjuntos[equipoId] = [];
           }
@@ -242,9 +249,6 @@ const Sierra = ({
     fetchConjuntosPorEquipo();
   }, [combinaciones]);
 
-  useEffect(() => {
-    if (trabajoDefinido) obtenerPMTData();
-  }, [trabajoDefinido, obtenerPMTData]);
 
   useEffect(() => {
     const cargarEquiposFaltantes = async () => {
@@ -253,12 +257,12 @@ const Sierra = ({
         if (otId && !equiposPorOt[otId]) {
           try {
             const res = await api.get(`/equipo/ot/${otId}`);
-            setEquiposPorOt(prev => ({ 
-              ...prev, 
-              [otId]: res.data 
+            setEquiposPorOt(prev => ({
+              ...prev,
+              [otId]: res.data
             }));
-          } catch (error){
-            console.error(`Error al cargar equipos para OT ${otId}:`, error); 
+          } catch (error) {
+            console.error(`Error al cargar equipos para OT ${otId}:`, error);
           }
         }
       }
@@ -275,31 +279,44 @@ const Sierra = ({
       <div className="rounded-bottom mt-3">
         {!esTaller && (
           <div>
-            {combinaciones.map((combo, index) => (
-              <SelectTriple
-                key={index}
-                index={index}
-                ot={combo.ot}
-                equipo={combo.equipo}
-                opcionesOt={opcionesOt}
-                opcionesEquipo={
-                  combo.ot ? obtenerOpcionesEquipoFiltradas(index, combo.ot.value) : []
-                }
-                onChangeOt={handleOtChange}
-                onChangeEquipo={handleEquipoChange}
-                onAgregar={index === 0 ? agregarFila : undefined}
-                onEliminar={index !== 0 ? eliminarFila : undefined}
-                mostrarAgregar={index === 0}
-                conjuntos={combo.conjuntos}
-                opcionesConjunto={opcionesConjuntoPorFila[index] || []}
-                onChangeConjunto={handleConjuntoChange}
-              />
-            ))}
+            {!puedeVer && (
+              <div className="p-3 bg-light border rounded mb-3 text-muted">
+                Seleccione un operario para previsualizar y seguir su trabajo.
+              </div>
+            )}
+            {puedeVer && combinaciones.map((combo, index) => {
+              const otNormalizado = combo.ot
+                ? { ...combo.ot, label: getOtLabel(combo.ot.value) }
+                : null;
+              const equipoNormalizado = combo.equipo
+                ? { ...combo.equipo, label: getEquipoLabel(combo.ot.value, combo.equipo.value) }
+                : null;
+              return (
+                <SelectTriple
+                  key={index}
+                  index={index}
+                  ot={otNormalizado}
+                  equipo={equipoNormalizado}
+                  opcionesOt={opcionesOt}
+                  opcionesEquipo={
+                    combo.ot ? obtenerOpcionesEquipoFiltradas(index, combo.ot.value) : []
+                  }
+                  onChangeOt={handleOtChange}
+                  onChangeEquipo={handleEquipoChange}
+                  onAgregar={index === 0 ? agregarFila : undefined}
+                  onEliminar={index !== 0 ? eliminarFila : undefined}
+                  mostrarAgregar={index === 0}
+                  conjuntos={combo.conjuntos}
+                  opcionesConjunto={opcionesConjuntoPorFila[index] || []}
+                  onChangeConjunto={handleConjuntoChange}
+                />
+              )
+            })}
 
             <div className="align-items-center mb-2">
               <button
                 className="btn btn-success btn-sm"
-                disabled={!haySeleccionValida}
+                disabled={!haySeleccionValida || !puedeVer}
                 onClick={() => {
                   setTrabajoDefinido(true);
                   obtenerPMTData({ showSpinner: "force" });
@@ -313,9 +330,12 @@ const Sierra = ({
               {trabajoDefinido ? (
                 <TablaSierra
                   pmtData={localRows}
-                  onLocalUpdate={(id, cortado, listo) =>
-                    setLocalRows(prev => prev.map(r => r.id_pmt === id ? { ...r, cortado, listo } : r))
-                  }
+                  onLocalUpdate={(id, cortado, listo) => {
+                    setLocalRows(prev => prev.map(r => r.id_pmt === id ? { ...r, cortado, listo } : r));
+                    setPmtData(prev => (Array.isArray(prev)
+                      ? prev.map(r => r.id_pmt === id ? { ...r, cortado, listo } : r)
+                      : prev));
+                  }}
                   esTaller={esTaller}
                   actualizarLista={actualizarLista}
                   setRefreshVersion={setRefreshVersion}
@@ -329,7 +349,9 @@ const Sierra = ({
                 />
 
               ) : (
-                <span className="text-muted">Defina OTs y equipos para el trabajo</span>
+                <span className="text-muted">
+                  {puedeVer ? "Defina OTs y equipos para el trabajo" : "Seleccione un operario para continuar"}
+                </span>
               )}
             </div>
           </div>
@@ -341,11 +363,12 @@ const Sierra = ({
               <>
                 <TablaSierra
                   pmtData={localRows}
-                  onLocalUpdate={(id, cortado, listo) =>
-                    setLocalRows(prev =>
-                      prev.map(r => (r.id_pmt === id ? { ...r, cortado, listo } : r))
-                    )
-                  }
+                  onLocalUpdate={(id, cortado, listo) => {
+                    setLocalRows(prev => prev.map(r => r.id_pmt === id ? { ...r, cortado, listo } : r));
+                    setPmtData(prev => (Array.isArray(prev)
+                      ? prev.map(r => r.id_pmt === id ? { ...r, cortado, listo } : r)
+                      : prev));
+                  }}
                   esTaller={esTaller}
                   actualizarLista={actualizarLista}
                   setRefreshVersion={setRefreshVersion}

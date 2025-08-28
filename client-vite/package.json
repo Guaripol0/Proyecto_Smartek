@@ -19,6 +19,7 @@
     "react-dom": "^19.1.1",
     "react-router-dom": "^7.7.1",
     "react-select": "^5.10.2",
+    "socket.io-client": "^4.8.1",
     "sweetalert2": "^11.22.2",
     "sweetalert2-react-content": "^5.1.0",
     "zod": "^4.0.17"

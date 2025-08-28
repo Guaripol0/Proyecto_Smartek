@@ -32,5 +32,6 @@ router.get("/planos/:id_equipo/paged", planosController.get_planoByEquipoIdPaged
 router.delete("/planos/delete/:id_plano", planosController.delete_plano);
 router.put("/planos/update/:id_plano", planosController.update_plano);
 router.get("/planos/:id_equipo/conjuntos", planosController.get_conjuntosUnicosByEquipo);
+router.put("/planos/update-estado/:id_plano", planosController.update_estado_plano);
 
 export default router;
