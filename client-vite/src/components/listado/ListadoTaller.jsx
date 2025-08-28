@@ -223,7 +223,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       setReloadPMT(prev => ({ ...prev, [area]: (prev[area] || 0) + 1 }));
       tick(false);
     });
-    socket.on('pmt.update',({area})=>{
+    socket.on('pmt.update', ({ area }) => {
       setReloadPMT(prev => ({ ...prev, [area]: (prev[area] || 0) + 1 }));
     })
 
@@ -355,7 +355,13 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     <div className="container">
       <div className="card text-center">
         <div className="card-header d-flex align-items-center justify-content-between">
-          <h5 className={`card-title mb-1 mt-1 ${subSeccionTaller === 'pmt-mh' ? 'mx-auto' : ''}`}>
+          <h5
+            className={`card-title mb-1 mt-1
+            ${(esSupervisor && subSeccionTaller === 'pmt' && pestanaActiva !== 'CNC')
+                ? ''        
+                : 'mx-auto' 
+              }`}
+          >
             Listado de Taller
           </h5>
 
