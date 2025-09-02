@@ -20,15 +20,12 @@ const httpServer = createServer(app);
 export const io = new Server(httpServer, { cors: { origin: '*' } });
 
 io.on('connection', (socket) => {
-  console.log('Cliente conectado', socket.id);
-
   socket.on('join', ({ userId, areas }) => {
     socket.join(`user:${userId}`);
     areas.forEach(a => socket.join(`area:${a}`));
   });
 
   socket.on('disconnect', () => {
-    console.log('Cliente desconectado', socket.id);
   });
 });
 

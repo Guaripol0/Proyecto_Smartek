@@ -160,7 +160,6 @@ const Ot = () => {
       ? { ...registros[0]}
       : registros.map(r => ({ ...r}));
     
-    console.log('POST /ot payload', payload);
 
     api.post(`/ot${url}`, payload)
       .then( res => {

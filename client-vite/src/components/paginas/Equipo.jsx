@@ -111,8 +111,7 @@ const Equipo = () => {
 		const payload = registros.length === 1
 			? { ...registros[0], costo: 0, id_ot: otSeleccionada?.id_ot }
 			: registros.map(r => ({ ...r, costo: 0, id_ot: otSeleccionada?.id_ot }));
-			console.log(registros)
-			console.log("Payload enviado:", payload);
+
 			api.post(`equipo${url}`, payload)
 			.then(res => {
 				if (registros.length === 1) {
