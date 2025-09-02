@@ -92,6 +92,8 @@ const FormularioEquipo = ({
               {["nro_equipo", "nombre_equipo", "presupuesto"].map((campo) => (
                 <div key={campo} className="col-12 col-sm-6 col-md-4 col-lg-3">
                   <input
+                    id={`input-${campo}-${index}`}
+                    name={`input-${campo}-${index}`}
                     className="form-control form-control-sm"
                     placeholder={placeholders[campo]}
                     type={campo === 'presupuesto' ? 'number' : 'text'}
@@ -134,6 +136,8 @@ const FormularioEquipo = ({
           {campos.map((campo, i) => (
             <div key={campo} className="col-12 col-sm-6 col-md-4 col-lg-3">
               <input
+                id={`input-${campo}-0`}
+                name={`input-${campo}-0`}
                 ref={(el) => {
                   if (el) {
                     inputRefs.current[campo] = el;

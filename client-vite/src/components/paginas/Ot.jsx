@@ -256,6 +256,8 @@ const Ot = () => {
           <div className="col-md-8 offset-md-2">
             <div className="input-group">
               <select
+                id="filtroEstado"
+                name="filtroEstado"
                 className="form-select"
                 style={{ maxWidth: "200px" }}
                 value={filtroEstado}
@@ -270,6 +272,8 @@ const Ot = () => {
               </select>
               <input
                 type="text"
+                id="search"
+                name="search"
                 className="form-control"
                 autoComplete="off"
                 placeholder="Buscar por número OT, proyecto o cliente..."

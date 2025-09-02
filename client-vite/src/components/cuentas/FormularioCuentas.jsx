@@ -103,7 +103,9 @@ const FormularioCuentas = ({ roles }) => {
           <div className="col-12 col-md-4">
             <input
               type="email"
+              id="email"
               name="email"
+              autoComplete="email"
               className={`form-control ${errors.email ? "is-invalid" : ""} form-control-sm`}
               placeholder="Correo"
               value={form.email}
