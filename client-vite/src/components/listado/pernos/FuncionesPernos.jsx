@@ -25,7 +25,7 @@ export const actualizarDatos = (registros, setRegistros, setRegistroEditando, re
 		Swal.fire({icon: 'success', title: 'Perno actualizado correctamente'});
 		setRegistroEditando(null);
 		setRegistros([registroVacio]);
-		if (onRegistroExitoso) onRegistroExitoso(); // refrescar tabla
+		if (onRegistroExitoso) onRegistroExitoso(); 
 	}).catch((error)=>{
 		Swal.fire({
 			icon: 'error',

@@ -24,11 +24,7 @@ const Login = () => {
     try {
       setLoading(true);
       const res = await api.post("/auth/login", { email, contrasena });
-  
-      // 🔹 login devuelve { rol, roles } normalizados
       const { rol } = auth.login(res.data.token, recordarSesion);
-  
-      // 🔹 Redirección según rol
       navigate(rol === "taller" ? "/listado" : "/dashboard");
     } catch (err) {
       setError(err.response?.data?.error || "Error al iniciar sesión");
@@ -113,11 +109,11 @@ const Login = () => {
       <div
         className="d-none d-lg-block"
         style={{
-          width: "50vw",               // o "480px"
+          width: "50vw",              
           height: "100vh",
           backgroundImage: "url('/imagen.jpg')",
           backgroundSize: "cover",
-          backgroundPosition: "center" // "right", "left 20%", etc.
+          backgroundPosition: "center" 
         }}
       />
     </div>

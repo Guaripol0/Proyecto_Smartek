@@ -5,7 +5,7 @@ const getToken = () =>
 
 export const upsertTrabajo = ({ usuario_taller_id, area, items, mode = "replace" }) =>
   api.post("/trabajo-taller/upsert", { usuario_taller_id, area, items, mode }, {
-    params: { token: getToken() } // <- extra, por si el header fallara
+    params: { token: getToken() } 
   });
 
 export const agregarItems = (trabajoId, { items }) =>

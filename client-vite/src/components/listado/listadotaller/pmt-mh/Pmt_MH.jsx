@@ -1,4 +1,3 @@
-// src/components/.../listadotaller/pmt-mh/Pmt_MH.jsx
 import React, { useEffect, useState } from "react";
 import { api } from "../../../../context/api";
 import SelectTriple from "../SelectTriple";
@@ -13,7 +12,7 @@ const Pmt_MH = () => {
   const [combinaciones, setCombinaciones] = useState([{ ot: null, equipo: null, conjuntos: null }]);
   const [equiposPorOt, setEquiposPorOt] = useState({});
   const [conjPorEq, setConjPorEq] = useState({});
-  const [opcConjuntoFila, setOpcConjuntoFila] = useState({}); // { filaIndex: [opciones] }
+  const [opcConjuntoFila, setOpcConjuntoFila] = useState({});
   const [planos, setPlanos] = useState([]);
 
   useEffect(() => {
@@ -49,7 +48,7 @@ const Pmt_MH = () => {
   }));
 
   useEffect(() => {
-    if (defTrabajo) return;              // si ya definiste, lo maneja el efecto de 'planos'
+    if (defTrabajo) return; 
     let stop = false;
     (async () => {
       const set = new Set();
@@ -68,7 +67,6 @@ const Pmt_MH = () => {
       if (stop) return;
       const opts = [{ value: "_ALL_", label: "Todas" }, ...Array.from(set).map(a => ({ value: a, label: a }))];
       setOpcionesArea(opts);
-      // si el área seleccionada ya no existe, vuelve a "Todas"
       if (!areaSeleccionada || !opts.some(o => o.value === areaSeleccionada.value)) {
         setAreaSeleccionada(opts[0] || null);
       }
@@ -76,10 +74,6 @@ const Pmt_MH = () => {
     return () => { stop = true; };
   }, [combinaciones, defTrabajo]);
 
-
-  const agregarFila = () => {
-    setCombinaciones(prev => [...prev, { ot: null, equipo: null, conjuntos: null }]);
-  };
   const eliminarFila = (index) => {
     setCombinaciones(prev => prev.filter((_, i) => i !== index));
   };

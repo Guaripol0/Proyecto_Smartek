@@ -23,13 +23,11 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
   const lastSigRef = useRef("");
   const [reloadPMT, setReloadPMT] = useState({ sierra1: 0, sierra2: 0 });
 
-  // URL robusta para Socket.IO
   const SOCKET_URL = (import.meta.env.VITE_API_BASE
     ?? api?.defaults?.baseURL
     ?? 'http://localhost:3001'
   ).replace(/\/+$/, '');
 
-  // ===== Helpers =====
   const signTrabajos = (trabajos = []) => {
     return trabajos
       .map(t => {
@@ -82,11 +80,10 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
   const mapTrabajosToEstado = (trabajos) => {
     const base = { sierra1: crearBase(), sierra2: crearBase(), CNC: crearBase() };
     for (const pack of trabajos || []) {
-      const area = pack.trabajo.area; // 'sierra1'|'sierra2'|'CNC'
+      const area = pack.trabajo.area; 
       const destino = base[area];
       if (!destino) continue;
 
-      // si el backend no manda "ot", puedes dejar `OT ${it.ot_id}` (esto solo afecta el label del select)
       const combos = pack.items.map(it => ({
         ot: { value: it.ot_id, label: `OT ${it.ot ?? it.ot_id}` },
         equipo: { value: it.equipo_id, label: `Equipo ${it.equipo_id}` },
@@ -102,7 +99,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     return base;
   };
 
-  // Al cambiar/eliminar el operario (supervisor), limpiar UI y esperar nueva carga
   useEffect(() => {
     if (!esSupervisor) return;
     setEstadoTallerPMT(prev => ({
@@ -120,10 +116,9 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
         trabajoDefinido: false
       },
     }));
-    lastSigRef.current = ""; // fuerza que el próximo fetch del nuevo operario se aplique
+    lastSigRef.current = ""; 
   }, [esSupervisor, operarioId, setEstadoTallerPMT]);
 
-  // Cargar lista de operarios (supervisor)
   useEffect(() => {
     let cancelado = false;
     const fetchOperarios = async () => {
@@ -139,7 +134,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     return () => { cancelado = true; };
   }, [esSupervisor]);
 
-  // Polling de asignaciones del operario seleccionado (supervisor)
   useEffect(() => {
     if (!esSupervisor || !operarioId) return;
     let stopped = false;
@@ -175,7 +169,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     return () => { stopped = true; clearInterval(id); };
   }, [esSupervisor, operarioId, setEstadoTallerPMT]);
 
-  // Polling + sockets para TALLER (estado y refresh puntual)
   useEffect(() => {
     if (loading || !esTaller) return;
 
@@ -184,7 +177,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
     let stopped = false;
 
-    const tick = async (first = false) => {
+    const tick = async () => {
       try {
         const { data } = await obtenerActivas({ usuario: userId });
         const sig = signTrabajos(data.trabajos);
@@ -233,7 +226,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     return () => { stopped = true; clearInterval(id); socket.disconnect(); };
   }, [loading, esTaller, authUser, asignLoaded, setEstadoTallerPMT]);
 
-  // ===== Supervisor: socket estable (montado una sola vez) para pmt.update =====
   const estadoRef = useRef(estadoTallerPMT);
   useEffect(() => { estadoRef.current = estadoTallerPMT; }, [estadoTallerPMT]);
 
@@ -246,7 +238,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     });
 
     const handlePmtUpdate = ({ area, ot_id, equipo_id, conjunto }) => {
-      // ¿corresponde a lo que estoy viendo?
       const combos = estadoRef.current?.[area]?.combinaciones || [];
       const match = combos.some(c => {
         const sameOT = c.ot?.value === Number(ot_id);
@@ -256,7 +247,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       });
       if (!match) return;
 
-      // disparar refresco puntual en esa sierra (Sierra escucha "refreshToken")
       setReloadPMT(prev => ({ ...prev, [area]: (prev[area] || 0) + 1 }));
     };
 
@@ -264,7 +254,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     return () => { socket.off("pmt.update", handlePmtUpdate); socket.disconnect(); };
   }, [esSupervisor]);
 
-  // ===== utils UI =====
   const combosActuales = useMemo(() => {
     const key = pestanaActiva === 'CNC' ? 'CNC' : pestanaActiva;
     return sierraState[key]?.combinaciones || [];
@@ -295,7 +284,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     try {
       setAsignando(true);
       const items = combosToItems(combosActuales);
-      const area = pestanaActiva; // 'sierra1'|'sierra2'|'CNC'
+      const area = pestanaActiva; 
       await upsertTrabajo({ usuario_taller_id: Number(operarioId), area, items, mode: "replace" });
       alert(`Trabajo asignado al operario ${operarioId}`);
     } catch {
@@ -326,7 +315,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     sierra1: (updater) => setEstadoTallerPMT(prev => {
       const prevVal = prev.sierra1.pmtData;
       const nextVal = typeof updater === 'function' ? updater(prevVal) : updater;
-      if (nextVal === prevVal) return prev; // evita re-render inútil
+      if (nextVal === prevVal) return prev; 
       return { ...prev, sierra1: { ...prev.sierra1, pmtData: nextVal } };
     }),
     sierra2: (updater) => setEstadoTallerPMT(prev => {
@@ -422,7 +411,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
               {pestanaActiva !== "CNC" && (
                 <Sierra
-                  key={`${pestanaActiva}-${operarioId || 'none'}`} // remount al cambiar pestaña/operario
+                  key={`${pestanaActiva}-${operarioId || 'none'}`} 
                   areaKey={pestanaActiva}
                   refreshToken={reloadPMT[pestanaActiva] || 0}
                   combinaciones={sierraState[pestanaActiva].combinaciones}

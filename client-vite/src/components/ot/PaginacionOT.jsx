@@ -1,4 +1,3 @@
-// src/components/ot/PaginacionOT.js
 import React from "react";
 
 const PaginacionOT = ({ paginaActual, totalPaginas, setPaginaActual }) => {

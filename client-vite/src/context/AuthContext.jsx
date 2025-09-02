@@ -2,10 +2,8 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { jwtDecode } from 'jwt-decode';
 
 const AuthContext = createContext();
-// Hook para acceder al contexto
 export const useAuth = () => useContext(AuthContext);
 
-// Mapa de permisos por capability => roles permitidos
 export const PERMISSIONS = {
   "sierra:definir": ["supervisor", "admin"],
   "sierra:editar":  ["taller", "admin"],

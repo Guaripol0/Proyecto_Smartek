@@ -14,7 +14,6 @@ const Compras = () => {
 
   return (
     <div className="container mt-3">
-      {/* Breadcrumbs navegables */}
       <nav aria-label="breadcrumb">
         <ol className="breadcrumb ms-3">
           <li className="breadcrumb-item fw-semibold">

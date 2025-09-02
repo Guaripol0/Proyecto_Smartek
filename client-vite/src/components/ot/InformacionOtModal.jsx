@@ -158,7 +158,7 @@ function InformacionOtModal({ ot }) {
                   Cerrar OT
                 </button> 
               ) : (
-                <div />  // espacio reservado para mantener alineación
+                <div />  
               )}
               <button type="button" className="btn btn-outline-secondary" data-bs-dismiss="modal">
                 Salir

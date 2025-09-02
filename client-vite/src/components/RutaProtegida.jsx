@@ -5,7 +5,7 @@ const RutaProtegida = () => {
   const { usuario, loading, hasRole } = useAuth();
   const {pathname} = useLocation();
 
-  if (loading) return null; // o puedes retornar un spinner
+  if (loading) return null; 
   
   if (!usuario) return <Navigate to="/" replace />;
 

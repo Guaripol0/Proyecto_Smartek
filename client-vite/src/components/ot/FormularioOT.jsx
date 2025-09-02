@@ -115,7 +115,7 @@ const FormularioOT = ({
                         el.dataset.index = index;
                         el.dataset.campo = campo;
                       }
-                      inputRefs.current = inputRefs.current.filter((r) => r !== null); // limpia anteriores
+                      inputRefs.current = inputRefs.current.filter((r) => r !== null);
                       inputRefs.current.push(el);
                     }}
                   />

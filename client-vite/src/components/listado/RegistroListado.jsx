@@ -78,7 +78,6 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
         .then(res => {
           setEquiposDisponibles(res.data);
 
-          // Prioridad: equipo en URL → equipo ya seleccionado → ninguno
           const equipoDesdeURL = res.data.find(e => e.id_equipo === parseInt(id_equipo));
           let equipoSeleccionadoFinal = null;
           if (equipoDesdeURL) {
@@ -93,7 +92,6 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
             !estadoRegistro.equipoSeleccionado ||
             equipoSeleccionadoFinal?.id_equipo !== estadoRegistro.equipoSeleccionado.id_equipo
           ) {
-            // Solo si cambia realmente el equipo
             actualizarEquipo(equipoSeleccionadoFinal);
             setFiltroConjunto("");
           }
@@ -310,7 +308,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
             actualizarDatos={() => acciones.actualizarDatos(registros, setRegistros, setRegistroEditando, registroEditando,
               async () => {
                 await fetchData();
-                await fetchConjuntos();   // ← aquí refrescas el dropdown
+                await fetchConjuntos();   
               })}
             limpiarCampos={limpiarCampos}
             registros={registros}

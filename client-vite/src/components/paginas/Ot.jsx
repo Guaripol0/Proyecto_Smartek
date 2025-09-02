@@ -253,7 +253,6 @@ const Ot = () => {
             registroVacio={registroVacio}
           />
         </div>
-        {/* Buscador */}
         <div className="row my-3">
           <div className="col-md-8 offset-md-2">
             <div className="input-group">
@@ -291,7 +290,6 @@ const Ot = () => {
           </div>
         </div>
 
-        {/* Tabla y Paginación */}
         <TablaOT
           OTList={OTList}
           editarDatos={editarDatos}

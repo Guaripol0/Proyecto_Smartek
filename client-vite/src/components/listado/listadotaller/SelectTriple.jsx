@@ -107,7 +107,7 @@ const SelectTriple = ({
             <button
               className="btn btn-outline-primary btn-sm w-100 w-md-auto"
               onClick={onAgregar}
-              style={{ height: 32, whiteSpace: 'nowrap' }}   // ⬅️ misma altura que los selects
+              style={{ height: 32, whiteSpace: 'nowrap' }}  
             >
               + Agregar
             </button>

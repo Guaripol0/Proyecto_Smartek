@@ -120,7 +120,7 @@ export const registrar = async ({ registros, equipoSeleccionado, setRegistros, s
       title: 'Error en Material',
       html: `Se encontraron valores no válidos en material:<br/>${detalleErrores}`,
     });
-    return; // corta la ejecución, no se limpia el formulario
+    return; 
   }
 
   try {

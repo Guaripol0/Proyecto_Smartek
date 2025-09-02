@@ -2,7 +2,6 @@ import axios from "axios";
 
 export const api = axios.create({
   baseURL: "http://localhost:3001",
-  // withCredentials: false  // déjalo en false si usas Bearer, true sólo si vas con cookies httpOnly
 });
 
 const getToken = () =>

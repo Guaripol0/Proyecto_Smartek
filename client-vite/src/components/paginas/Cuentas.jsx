@@ -8,7 +8,6 @@ import Swal from "sweetalert2";
 export default function Cuentas() {
   const DEFAULT_ROLES = ["admin", "taller", "supervisor", "compras", "ingenieria"];
 
-  // estado tabla
   const [cuentaList, setCuentaList] = useState([]);
   const [paginaActual, setPaginaActual] = useState(1);
   const [totalPaginas, setTotalPaginas] = useState(1);
@@ -64,7 +63,7 @@ export default function Cuentas() {
 					showConfirmButton: false,
 				});
 	
-				cargarUsuarios(); // refresca la grilla
+				cargarUsuarios(); 
 			} catch (error) {
 				const { response } = error || {};
 				if (response?.status === 404) {

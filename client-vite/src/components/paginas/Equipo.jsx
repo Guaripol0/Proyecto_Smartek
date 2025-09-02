@@ -191,7 +191,6 @@ const Equipo = () => {
 				api.delete(`equipo/delete/${equipo.id_equipo}`)
 					.then(() => {
 						Swal.fire({ icon: 'success', title: 'Equipo eliminado correctamente' });
-						// Refrescar la tabla después de eliminar
 						api.get(`equipo/ot/paged/${otSeleccionada.id_ot}?page=${paginaEquipos}&limit=${limite}`)
 							.then(res => {
 								setEquiposPaginados(res.data.data);

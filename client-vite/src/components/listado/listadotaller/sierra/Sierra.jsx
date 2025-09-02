@@ -25,7 +25,6 @@ const Sierra = ({
   puedeVer = false,
 }) => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
-  const [refreshVersion, setRefreshVersion] = useState(0);
   const [conjuntosPorEquipo, setConjuntosPorEquipo] = useState({});
   const [opcionesConjuntoPorFila, setOpcionesConjuntoPorFila] = useState({});
 
@@ -342,7 +341,6 @@ const Sierra = ({
                   }}
                   esTaller={esTaller}
                   actualizarLista={actualizarLista}
-                  setRefreshVersion={setRefreshVersion}
                   reverseCaracteristicas={reverseCaracteristicas}
                   setReverseCaracteristicas={setReverseCaracteristicas}
                   campoOrdenSecundario={campoOrdenSecundario}
@@ -376,7 +374,6 @@ const Sierra = ({
                   }}
                   esTaller={esTaller}
                   actualizarLista={actualizarLista}
-                  setRefreshVersion={setRefreshVersion}
                   reverseCaracteristicas={reverseCaracteristicas}
                   setReverseCaracteristicas={setReverseCaracteristicas}
                   campoOrdenSecundario={campoOrdenSecundario}

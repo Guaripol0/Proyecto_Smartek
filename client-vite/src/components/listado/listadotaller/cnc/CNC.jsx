@@ -18,7 +18,6 @@ const CNC = ({
 }) => {
 
 	const [otsDisponibles, setOtsDisponibles] = useState([]);
-	const [refreshVersion, setRefreshVersion] = useState(0);
 	const [conjuntosPorEquipo, setConjuntosPorEquipo] = useState({});
 	const [opcionesConjuntoPorFila, setOpcionesConjuntoPorFila] = useState({});
 
@@ -202,7 +201,7 @@ const CNC = ({
 
 	useEffect(() => {
 		if (trabajoDefinido) obtenerPMTData();
-	}, [refreshVersion, trabajoDefinido, obtenerPMTData]);
+	}, [ trabajoDefinido, obtenerPMTData]);
 
 
 	useEffect(() => {
