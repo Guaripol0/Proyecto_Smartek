@@ -62,6 +62,7 @@ const Login = () => {
                 Email <span className="text-danger">*</span>
               </label>
               <input
+                autoComplete="email"
                 type="email"
                 className="form-control"
                 id="email"
