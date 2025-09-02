@@ -1,7 +1,7 @@
 import React, {useEffect, useState, useCallback} from "react";
 import { api } from "../../../../context/api";
 import TablaCNC from "./TablaCNC";
-import SelectCNC from "./SelectCNC";
+import SelectTriple from "../SelectTriple";
 import { useAuth } from "../../../../context/AuthContext";
 
 
@@ -114,10 +114,10 @@ const CNC = ({
 		raw: ot
 	}));
 
-	const getOtLabel = (otId) => {
+	const getOtLabel = useCallback((otId) => {
 		const rec = otsDisponibles.find(ot => ot.id_ot === otId);
 		return rec ? `OT ${rec.ot}`: `OT ${otId}`;
-	}
+	}, [otsDisponibles]);
 
 	const obtenerOpcionesEquipoFiltradas = (index, otId) => {
 		if (!otId) return [];
@@ -198,21 +198,12 @@ const CNC = ({
     } else {
       setPmtData(datos);     // compartido para supervisor/admin
     }
-  }, [combinaciones, esTaller, setPmtData, getOtLabel]);
+  }, [combinaciones, esTaller, getOtLabel]);
 
 	useEffect(() => {
-		if (trabajoDefinido) obtenerPMTData({ showSpinner: "auto"});
-	}, [refreshVersion, trabajoDefinido]);
+		if (trabajoDefinido) obtenerPMTData();
+	}, [refreshVersion, trabajoDefinido, obtenerPMTData]);
 
-	useEffect(() => {
-		if(esTaller && trabajoDefinido) {
-			obtenerPMTData({ showSpinner: "auto" });
-		}
-	}, [esTaller, trabajoDefinido, obtenerPMTData]);
-
-	const actualizarLista = async()=>{
-		await obtenerPMTData({ showSpinner: "none"});
-	};
 
 	useEffect(() => {
 		const fetchConjuntosPorEquipo = async () => {
@@ -285,7 +276,7 @@ const CNC = ({
         ) : (
           <>
             {combinaciones.map((combo, index) => (
-              <SelectCNC
+              <SelectTriple
                 key={index}
                 index={index}
                 ot={combo.ot}

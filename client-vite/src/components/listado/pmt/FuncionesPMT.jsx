@@ -2,7 +2,25 @@ import { api } from "../../../context/api";
 import Swal from "sweetalert2";
 
 export const registroVacio = {
-  marca: "", plano: "", material: "", proceso: "", caracteristicas: "", largo: "", requerido: "", conjunto: "",
+  marca: "", conjunto: "", plano: "",
+  material: "", proceso: "", caracteristicas: "",
+  largo: "", requerido: "",
+  comentario: "",
+  peso: "",
+};
+
+const toNullIfEmpty = (v) => {
+  if (v === undefined || v === null) return null;
+  const s = String(v).trim();
+  return s === "" ? null : s;
+};
+
+const normalizarRegistro = (r) => {
+  const material = r.material?.trim().toUpperCase();
+  const comentario = toNullIfEmpty(r.comentario);
+  const pesoStr = toNullIfEmpty(r.peso);
+  const peso = pesoStr === null ? null : Number(String(pesoStr).replace(",", "."));
+  return { ...r, material, comentario, peso };
 };
 
 export const actualizarDatos = (
@@ -12,30 +30,22 @@ export const actualizarDatos = (
   registroEditando,
   onRegistroExitoso
 ) => {
-  const r = registros[0];
-  const material = r.material?.trim().toUpperCase();
-  if (material !== "F" && material !== "M" && material !== "L") {
-    Swal.fire({
-      icon: 'error',
-      title: 'Material inválido',
-      html: `El material "${r.material}" no es válido. Solo se permiten F, M o L.`,
-    });
-    return; // evita limpiar campos
+  const r = normalizarRegistro(registros[0] || {});
+  if (r.material !== "F" && r.material !== "M" && r.material !== "L") {
+    Swal.fire({ icon: 'error', title: 'Material inválido',
+      html: `El material "${registros[0]?.material}" no es válido. Solo se permiten F, M o L.` });
+    return;
   }
-  api.put(`/listado/pmt/update/${registroEditando}`, {
-    ...r,
-    material,
-  })
+  api.put(`/listado/pmt/update/${registroEditando}`, r)
     .then(() => {
       Swal.fire({ icon: 'success', title: 'PMT actualizado correctamente' });
       setRegistroEditando(null);
       setRegistros([registroVacio]);
-      if (onRegistroExitoso) onRegistroExitoso();
+      onRegistroExitoso?.();
     })
     .catch((error) => {
       Swal.fire({
-        icon: 'error',
-        title: 'Oops....',
+        icon: 'error', title: 'Oops....',
         text: JSON.parse(JSON.stringify(error)).message === "Network Error"
           ? "Error de conexión, intente más tarde"
           : JSON.parse(JSON.stringify(error)).message,
@@ -44,20 +54,22 @@ export const actualizarDatos = (
 };
 
 
-export const editarDatos =(pmt, setMasivo, setRegistroEditando, setRegistros)=>{
-	setMasivo(false);
-	setRegistroEditando(pmt.id_pmt);
-	setRegistros([{
-		marca: pmt.marca,
-		plano: pmt.plano,
-		material: pmt.material,
-		proceso: pmt.proceso,
-		caracteristicas: pmt.caracteristicas,
-		largo: pmt.largo,
-		requerido: pmt.requerido,
-		conjunto: pmt.conjunto,
-	}]);
-}
+export const editarDatos = (pmt, setMasivo, setRegistroEditando, setRegistros) => {
+  setMasivo(false);
+  setRegistroEditando(pmt.id_pmt);
+  setRegistros([{
+    marca: pmt.marca,
+    conjunto: pmt.conjunto,
+    plano: pmt.plano,
+    material: pmt.material,
+    proceso: pmt.proceso,
+    caracteristicas: pmt.caracteristicas,
+    largo: pmt.largo,
+    requerido: pmt.requerido,
+    comentario: pmt.comentario ?? "", 
+    peso: pmt.peso ?? ""
+  }]);
+};
 
 export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros) => {
 	e.preventDefault();
@@ -67,14 +79,16 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros) =
 	const nuevos = filas.map((fila) => {
 		const cols = fila.split("\t");
 		return {
-			marca: cols[0]?.trim() || "",
-			plano: cols[1]?.trim() || "",
-			material: cols[2]?.trim() || "",
-			proceso: cols[3]?.trim() || "",
-			caracteristicas: cols[4]?.trim() || "",
-			largo: cols[5]?.trim() || "",
-			requerido: cols[6]?.trim() || "",
-			conjunto: cols[7]?.trim() || ""
+      marca:           cols[0]?.trim() || "",
+      conjunto:        cols[1]?.trim() || "",
+      plano:           cols[2]?.trim() || "",
+      material:        cols[3]?.trim() || "",
+      proceso:         cols[4]?.trim() || "",
+      caracteristicas: cols[5]?.trim() || "",
+      largo:           cols[6]?.trim() || "",
+      requerido:       cols[7]?.trim() || "",
+      comentario:      cols[8]?.trim() || "",
+      peso:            cols[9]?.trim() || ""
 		};
 	});
 	if (filas.length > 1) setMasivo(true);
@@ -92,7 +106,6 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros) =
 };
 
 export const registrar = async ({ registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso }) => {
-  // Normalizar y validar materiales antes de enviar
   const materialesInvalidos = registros
     .map((r, i) => ({ index: i + 1, valor: r.material?.trim().toUpperCase() }))
     .filter(({ valor }) => valor !== "F" && valor !== "M" && valor !== "L");
@@ -112,7 +125,7 @@ export const registrar = async ({ registros, equipoSeleccionado, setRegistros, s
 
   try {
     const res = await api.post('/listado/create/pmt', {
-      registros,
+      registros: registros.map(normalizarRegistro),
       id_equipo: equipoSeleccionado.id_equipo
     });
 

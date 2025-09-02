@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { api } from "../../../../context/api";
 
-const TablaSierra = ({ pmtData = [], onLocalUpdate, esTaller, getOtLabel}) => {
+const TablaSierra = ({ pmtData = [], onLocalUpdate, getOtLabel, getEquipoLabel }) => {
   const rows = Array.isArray(pmtData) ? pmtData : [];
   const [ordenDescendentePrincipal, setOrdenDescendentePrincipal] = useState(false);
   const [columnaSecundaria, setColumnaSecundaria] = useState(null);
@@ -21,7 +21,7 @@ const TablaSierra = ({ pmtData = [], onLocalUpdate, esTaller, getOtLabel}) => {
         ot_id: pmt.ot_id,
         equipo_id: pmt.equipo_id,
         conjunto: pmt.conjunto
-      }).catch(()=>{});
+      }).catch(() => { });
     } catch (e) {
       onLocalUpdate?.(pmt.id_pmt, prevC, prevL);
       console.error(e);
@@ -59,6 +59,8 @@ const TablaSierra = ({ pmtData = [], onLocalUpdate, esTaller, getOtLabel}) => {
         <thead>
           <tr>
             <th>OT</th>
+            <th>Equipo</th>
+            <th>Conjunto</th>
             <th>Marca</th>
             <th onClick={() => handleOrdenarColumna('caracteristicas')} style={{ cursor: 'pointer' }}>
               Característica {ordenDescendentePrincipal ? '↓' : '↑'}
@@ -69,7 +71,6 @@ const TablaSierra = ({ pmtData = [], onLocalUpdate, esTaller, getOtLabel}) => {
             <th onClick={() => handleOrdenarColumna('requerido')} style={{ cursor: 'pointer' }}>
               Requerido {columnaSecundaria === 'requerido' && (ordenDescendenteSecundario ? '↓' : '↑')}
             </th>
-            <th>Conjunto</th>
             <th>Cortado</th>
             <th>Material</th>
             <th>Estado</th>
@@ -80,23 +81,28 @@ const TablaSierra = ({ pmtData = [], onLocalUpdate, esTaller, getOtLabel}) => {
             pmtDataOrdenado.map((pmt) => (
               <tr key={pmt.id_pmt}>
                 <td>{getOtLabel ? getOtLabel(pmt.ot_id) : (pmt.otNombre ?? `OT ${pmt.ot_id}`)}</td>
+                <td>
+                  {getEquipoLabel
+                    ? getEquipoLabel(pmt.ot_id, pmt.equipo_id, true)
+                    : `EQ ${pmt.equipo_id}`}
+                </td>                
+                <td>{pmt.conjunto}</td>
                 <td>{pmt.marca}</td>
                 <td>{pmt.caracteristicas}</td>
                 <td>{pmt.largo}</td>
                 <td>{pmt.requerido}</td>
-                <td>{pmt.conjunto}</td>
                 <td>
-                    <div className="d-flex align-items-center gap-1 justify-content-center">
-                      <button
-                        className="btn btn-outline-secondary btn-sm bi bi-arrow-down"
-                        onClick={() => actualizarCortado(pmt, Math.max(0, pmt.cortado - 1))}
-                      />
-                      <span>{pmt.cortado}</span>
-                      <button
-                        className="btn btn-outline-secondary btn-sm bi bi-arrow-up"
-                        onClick={() => actualizarCortado(pmt, pmt.cortado + 1)}
-                      />
-                    </div>
+                  <div className="d-flex align-items-center gap-1 justify-content-center">
+                    <button
+                      className="btn btn-outline-secondary btn-sm bi bi-arrow-down"
+                      onClick={() => actualizarCortado(pmt, Math.max(0, pmt.cortado - 1))}
+                    />
+                    <span>{pmt.cortado}</span>
+                    <button
+                      className="btn btn-outline-secondary btn-sm bi bi-arrow-up"
+                      onClick={() => actualizarCortado(pmt, pmt.cortado + 1)}
+                    />
+                  </div>
                 </td>
                 <td>{pmt.material}</td>
                 <td className={pmt.listo ? "text-success fw-bold" : "text-danger"}>
@@ -105,7 +111,7 @@ const TablaSierra = ({ pmtData = [], onLocalUpdate, esTaller, getOtLabel}) => {
               </tr>
             ))
           ) : (
-            <tr><td colSpan="9" className="text-center">No hay datos</td></tr>
+            <tr><td colSpan="10" className="text-center">No hay datos</td></tr>
           )}
         </tbody>
       </table>

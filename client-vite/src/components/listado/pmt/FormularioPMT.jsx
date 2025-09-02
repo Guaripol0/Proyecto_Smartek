@@ -3,15 +3,16 @@ import { handlePasteEnCampo } from './FuncionesPMT';
 
 const placeholders = {
   marca: "Marca",
+  conjunto: "Conjunto",
   plano: "Plano",
   material: "Material",
   proceso: "Proceso",
   caracteristicas: "Características",
   largo: "Largo",
   requerido: "Requerido",
-  conjunto: "Conjunto",
+  comentario: "Comentario",   
+  peso: "Peso",       
 };
-
 const FormularioPMT = ({
   registros,
   masivo,

@@ -1,4 +1,3 @@
-// controllers/listado/pmt.controller.js
 import pool from "../../db.js";
 
 // crear
@@ -29,9 +28,13 @@ export const create_pmt = async (req, res) => {
 
     for (const r of registros) {
       await client.query(
-        `INSERT INTO pmt (marca, plano, material, proceso, caracteristicas, largo, requerido, conjunto, id_listado, ingresa)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-        [r.marca, r.plano, r.material, r.proceso, r.caracteristicas, r.largo, r.requerido, r.conjunto, id_listado, usuario]
+        `INSERT INTO pmt (marca, conjunto, plano, material, proceso, caracteristicas, largo, requerido, comentario, peso, id_listado, ingresa)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        [
+          r.marca, r.conjunto, r.plano, r.material, r.proceso, r.caracteristicas,
+          r.largo, r.requerido, r.comentario ?? null, r.peso ?? null,
+          id_listado, usuario
+        ]
       );
     }
 
@@ -105,38 +108,37 @@ export const delete_pmt = async (req, res) => {
 export const update_pmt = async (req, res) => {
   const { id_pmt } = req.params;
   const {
-    marca,
-    plano,
-    material,
-    proceso,
-    caracteristicas,
-    largo,
-    requerido,
-    conjunto,
-    cortado,
-    listo,
+    marca, conjunto, plano, material, proceso,
+    caracteristicas, largo, requerido, comentario, peso,
+    cortado, listo,
   } = req.body;
+
+  const comentarioNorm =
+    comentario === undefined || comentario === null || String(comentario).trim() === ""
+      ? null
+      : String(comentario).trim();
+
+  let pesoNorm = null;
+  if (!(peso === undefined || peso === null || String(peso).trim() === "")) {
+    const parsed = Number(String(peso).replace(",", "."));
+    pesoNorm = Number.isFinite(parsed) ? parsed : null;
+  }
 
   try {
     await pool.query(
       `UPDATE pmt 
-       SET marca = $1, plano = $2, material = $3, proceso = $4, caracteristicas = $5,
-           largo = $6, requerido = $7, conjunto = $8,
-           cortado = COALESCE($9, cortado),
-           listo   = COALESCE($10, listo)
-       WHERE id_pmt = $11`,
+         SET marca = $1, conjunto = $2, plano = $3, material = $4, proceso = $5,
+             caracteristicas = $6, largo = $7, requerido = $8,
+             comentario = $9, peso = $10,
+             cortado = COALESCE($11, cortado),
+             listo   = COALESCE($12,  listo)
+       WHERE id_pmt = $13`,
       [
-        marca,
-        plano,
-        material,
-        proceso,
-        caracteristicas,
-        largo,
-        requerido,
-        conjunto,
-        cortado,
-        listo,
-        id_pmt,
+        marca, conjunto, plano, material, proceso,
+        caracteristicas, largo, requerido,
+        comentarioNorm, pesoNorm,
+        cortado, listo,
+        id_pmt
       ]
     );
     res.status(200).send("PMT actualizado exitosamente");
@@ -145,6 +147,7 @@ export const update_pmt = async (req, res) => {
     res.status(500).send("Error al actualizar PMT");
   }
 };
+
 
 export const get_conjuntosUnicosByEquipo = async (req, res) => {
   const { id_equipo } = req.params;

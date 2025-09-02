@@ -7,7 +7,7 @@ const TablaControlPlanos = ({ rows = [], setRows }) => {
     // optimista
     setRows(prev => prev.map(r => r.id_plano === row.id_plano ? { ...r, estado: nuevo } : r));
     try {
-      await api.put(`/planos/update-estado/${row.id_plano}`, { estado: nuevo });
+      await api.put(`/listado/planos/update-estado/${row.id_plano}`, { estado: nuevo });
     } catch (e) {
       // revertir si falla
       setRows(prev => prev.map(r => r.id_plano === row.id_plano ? { ...r, estado: !nuevo } : r));

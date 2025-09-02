@@ -58,6 +58,21 @@ const Sierra = ({
       .catch(() => { });
   }, []);
 
+  const getOtLabel = useCallback((otId) => {
+    const rec = otsDisponibles.find(o => o.id_ot === otId);
+    return rec ? `OT ${rec.ot}` : `OT ${otId}`;
+  }, [otsDisponibles]);
+
+  const getEquipoLabel = React.useCallback((otId, equipoId, formatoTabla = false) => {
+    const lista = equiposPorOt?.[otId] || [];
+    const rec = lista.find(e => e.id_equipo === equipoId);
+    if (!rec) return `EQ ${equipoId}`; 
+  
+    return formatoTabla
+      ? `EQ ${rec.nro_equipo}` 
+      : `${rec.nro_equipo} - ${rec.nombre_equipo}`; 
+  }, [equiposPorOt]);
+
   const handleOtChange = async (index, selectedOt) => {
     const nuevas = [...combinaciones];
     nuevas[index].ot = selectedOt;
@@ -126,11 +141,6 @@ const Sierra = ({
     label: `OT ${ot.ot}`,
     raw: ot
   }));
-
-  const getOtLabel = useCallback((otId) => {
-    const rec = otsDisponibles.find(o => o.id_ot === otId);
-    return rec ? `OT ${rec.ot}` : `OT ${otId}`;
-  }, [otsDisponibles]);
 
   const obtenerOpcionesEquipoFiltradas = (index, otId) => {
     if (!otId) return [];
@@ -212,13 +222,7 @@ const Sierra = ({
     } catch (e) {
       console.error(e);
     }
-  }, [combinaciones, esTaller, getOtLabel]);
-
-  const getEquipoLabel = React.useCallback((otId, equipoId) => {
-    const lista = equiposPorOt?.[otId] || [];
-    const rec = lista.find(e => e.id_equipo === equipoId);
-    return rec ? `${rec.nro_equipo} - ${rec.nombre_equipo}` : `Equipo ${equipoId}`;
-  }, [equiposPorOt]);
+  }, [combinaciones, esTaller, getOtLabel]);  
 
   useEffect(() => {
     if (!trabajoDefinido) return;
@@ -346,6 +350,7 @@ const Sierra = ({
                   reverseSecundario={reverseSecundario}
                   setReverseSecundario={setReverseSecundario}
                   getOtLabel={getOtLabel}
+                  getEquipoLabel={getEquipoLabel}
                 />
 
               ) : (

@@ -13,7 +13,11 @@ const SelectTriple = ({
   onAgregar,
   conjuntos,
   opcionesConjunto,
-  onChangeConjunto
+  onChangeConjunto,
+  area,
+  opcionesArea,
+  onChangeArea,
+  ocultarEliminar = false
 }) => {
   const customStyles = {
     control: (base) => ({
@@ -83,25 +87,40 @@ const SelectTriple = ({
         />
       </div>
 
-      <div className="col-12 col-sm-6 col-md-auto d-flex justify-content-sm-end">
-        {mostrarAgregar ? (
-          <button
-            className="btn btn-outline-primary btn-sm w-100 w-md-auto"
-            onClick={onAgregar}
-            style={{ height: 32, whiteSpace: 'nowrap' }}   // ⬅️ misma altura que los selects
-          >
-            + Agregar
-          </button>
-        ) : (
-          <button
-            className="btn btn-outline-danger btn-sm w-100 w-md-auto"
-            onClick={() => onEliminar(index)}
-            style={{ height: 32, whiteSpace: 'nowrap' }}
-          >
-            ×
-          </button>
-        )}
-      </div>
+      {Array.isArray(opcionesArea) && opcionesArea.length > 0 && (
+        <div className="col-12 col-sm-6 col-md-4 col-lg-2">
+          <Select
+            placeholder="Seleccionar Área"
+            options={opcionesArea}
+            isDisabled={!equipo}
+            value={area}
+            onChange={(sel) => onChangeArea?.(index, sel)}
+            styles={customStyles}
+            menuPortalTarget={document.body}
+          />
+        </div>
+      )}
+
+      {!ocultarEliminar && (
+        <div className="col-12 col-sm-6 col-md-auto d-flex justify-content-sm-end">
+          {mostrarAgregar ? (
+            <button
+              className="btn btn-outline-primary btn-sm w-100 w-md-auto"
+              onClick={onAgregar}
+              style={{ height: 32, whiteSpace: 'nowrap' }}   // ⬅️ misma altura que los selects
+            >
+              + Agregar
+            </button>
+          ) : (
+            <button
+              className="btn btn-outline-danger btn-sm w-100 w-md-auto"
+              onClick={() => onEliminar(index)}
+              style={{ height: 32, whiteSpace: 'nowrap' }}
+            >
+              ×
+            </button>
+          )}
+        </div>)}
     </div>
   );
 };

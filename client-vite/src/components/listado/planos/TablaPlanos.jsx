@@ -3,7 +3,7 @@ import React from "react";
 const TablaPlanos = ({planosPaginados, editarDatos, eliminarPlano, onDeleteSuccess}) => {
 	return (
 		<div className="table-wrap">
-			<table className="table table-bordered table-sm table-wid">
+			<table className="table table-bordered table-sm table-wide">
 				<thead>
 					<tr>
 						<th>Plano</th>
