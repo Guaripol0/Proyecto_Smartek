@@ -254,11 +254,12 @@ const Ot = () => {
         </div>
         <div className="row my-3">
           <div className="col-md-8 offset-md-2">
-            <div className="input-group">
+            <div className="d-flex gap-2 align-items-center">
+              <label className='me-2 '>Busqueda: </label>
               <select
                 id="filtroEstado"
                 name="filtroEstado"
-                className="form-select"
+                className="form-select form-select-sm"
                 style={{ maxWidth: "200px" }}
                 value={filtroEstado}
                 onChange={(e) => {
@@ -274,21 +275,12 @@ const Ot = () => {
                 type="text"
                 id="search"
                 name="search"
-                className="form-control"
+                className="form-control form-control-sm"
                 autoComplete="off"
                 placeholder="Buscar por número OT, proyecto o cliente..."
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
               />
-              {busqueda && (
-                <button
-                  className="btn btn-outline-secondary btn-sm"
-                  onClick={() => setBusqueda("")}
-                  title="Limpiar búsqueda"
-                >
-                  <i className="bi bi-x-circle"></i>
-                </button>
-              )}
             </div>
           </div>
         </div>

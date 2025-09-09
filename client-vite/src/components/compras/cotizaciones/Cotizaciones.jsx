@@ -263,7 +263,6 @@ const Cotizaciones = () => {
   };
 
   return (
-    <div className="container">
       <div className="card text-center">
         <div className="card-header">
           <h5 className="card-title">Cotizaciones</h5>
@@ -325,12 +324,9 @@ const Cotizaciones = () => {
 
           {error && <div className="alert alert-danger mt-3">{error}</div>}
 
-          <hr className="my-3" />
-
           <TablaCotizaciones loading={loading} cubicacion={cubicacion} rows={rows} />
         </div>
       </div>
-    </div>
   );
 };
 
