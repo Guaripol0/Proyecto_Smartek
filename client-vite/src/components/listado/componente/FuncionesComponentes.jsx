@@ -47,7 +47,6 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, r
   const nuevos = filas.map((fila) => {
     let cols = fila.split("\t").map(c => c.trim());
 
-    // Si hay 5 columnas, probablemente la primera está vacía (pieza)
     if (cols.length === 5) cols.unshift("");
     while (cols.length < 6) cols.push("");
 
@@ -89,7 +88,7 @@ export const registrar = async ({ registros, equipoSeleccionado, setRegistros, s
 		setRegistros([registroVacio]);
 		setMasivo(false);
 
-		if (onRegistroExitoso) onRegistroExitoso(); // refrescar tabla
+		if (onRegistroExitoso) onRegistroExitoso(); 
   } catch (err) {
     Swal.fire({ icon: 'error', title: 'Error al registrar componentes', text: err.response?.data || 'Error interno' });
   }

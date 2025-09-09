@@ -107,3 +107,24 @@ export const update_perno = async (req, res) => {
     res.status(500).send("Error al actualizar perno");
   }
 };
+
+export const update_estado_perno = async (req, res) => {
+  const { id_pernos } = req.params;
+  const { estado_compra } = req.body;
+
+  const ALLOWED = ['Sin cotizar', 'Cotizado', 'Comprado', 'Recibido'];
+  if (!ALLOWED.includes(estado_compra)) {
+    return res.status(400).send("estado_compra inválido");
+  }
+
+  try {
+    await pool.query(
+      `UPDATE pernos SET estado_compra = $1 WHERE id_pernos = $2`,
+      [estado_compra, id_pernos]
+    );
+    res.status(200).send("Estado de compra de Perno actualizado");
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error al actualizar estado de Perno");
+  }
+};

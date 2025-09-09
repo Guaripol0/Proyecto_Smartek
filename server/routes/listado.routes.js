@@ -12,6 +12,9 @@ router.get("/componentes/:id_equipo/paged", componentesController.get_componente
 router.delete("/componente/delete/:id_componente", componentesController.delete_componente);
 router.put("/componente/update/:id_componente", componentesController.update_componente);
 router.get("/componentes/:id_equipo/conjuntos", componentesController.get_conjuntosUnicosByEquipo);
+router.put("/componente/update-estado/:id_componente", componentesController.update_estado_componente);
+
+
 
 // pmt
 router.post("/create/pmt", pmtController.create_pmt);
@@ -19,12 +22,16 @@ router.get("/pmt/:id_equipo/paged", pmtController.get_pmtByEquipoIdPaged);
 router.delete("/pmt/delete/:id_pmt", pmtController.delete_pmt);
 router.put("/pmt/update/:id_pmt", pmtController.update_pmt);
 router.get("/pmt/:id_equipo/conjuntos", pmtController.get_conjuntosUnicosByEquipo);
+router.put("/pmt/update-estado/:id_pmt", pmtController.update_estado_pmt);
+
 
 // pernos
 router.post("/create/pernos", pernosController.create_pernos);
 router.get("/pernos/:id_equipo/paged", pernosController.get_pernosByEquipoIdPaged);
 router.delete("/pernos/delete/:id_pernos", pernosController.delete_perno);
 router.put("/pernos/update/:id_pernos", pernosController.update_perno);
+router.put("/pernos/update-estado/:id_pernos", pernosController.update_estado_perno);
+
 
 // planos
 router.post("/create/planos", planosController.create_plano);

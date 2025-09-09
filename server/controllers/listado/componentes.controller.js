@@ -1,9 +1,9 @@
 import pool from "../../db.js";
 
-// crear
+
 export const create_componente = async (req, res) => {
   const { registros, id_equipo } = req.body;
-  const usuario = 1; // TODO: usar req.usuario.id cuando tengas auth
+  const usuario = 1; 
   const tipo = "componente";
 
   const client = await pool.connect();
@@ -136,5 +136,26 @@ export const get_conjuntosUnicosByEquipo = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).send("Error al obtener conjuntos únicos");
+  }
+};
+
+export const update_estado_componente = async (req, res) => {
+  const { id_componente } = req.params;
+  const { estado_compra } = req.body;
+
+  const ALLOWED = ['Sin cotizar', 'Cotizado', 'Comprado', 'Recibido'];
+  if (!ALLOWED.includes(estado_compra)) {
+    return res.status(400).send("estado_compra inválido");
+  }
+
+  try {
+    await pool.query(
+      `UPDATE componente SET estado_compra = $1 WHERE id_componente = $2`,
+      [estado_compra, id_componente]
+    );
+    res.status(200).send("Estado de compra de Componente actualizado");
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error al actualizar estado de Componente");
   }
 };

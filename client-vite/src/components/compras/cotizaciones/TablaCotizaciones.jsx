@@ -1,93 +1,178 @@
 import React, { useMemo, useState } from "react";
 
 
-const TablaCotizaciones = ({ loading = false, cubicacion = [], rows = [] }) => {
-	const [filtroTipo, setFiltroTipo] = useState("TODOS");
-	const [busqueda, setBusqueda] = useState("");
+const TablaCotizaciones = ({
+  loading = false,
+  rows = [],
+  selectedKeys = new Set(),
+  onAddKeys = () => {},
+  onRemoveKeys = () => {},
+  onClear = () => {},
+}) => {
+  const [filtroTipo, setFiltroTipo] = useState("TODOS");
+  const [filtroCategoria, setFiltroCategoria] = useState("TODAS");
+  const [filtroOt, setFiltroOt] = useState("TODAS");
+  const [filtroEquipo, setFiltroEquipo] = useState("TODOS");
+  const [busqueda, setBusqueda] = useState("");
 
-	const filtrados = useMemo(() => {
-		const q = busqueda.trim().toLowerCase();
-		return rows.filter((r) => {
-			const pasaTipo = filtroTipo === "TODOS" || r.tipo === filtroTipo;
-			const texto =
-				`${r.tipo} ${r.ot} ${r.equipo} ${r.conjunto} ${r.detalle} ${r.mat_o_caract} ${r.cat_o_tipo} ${r.cantidad} ${r.extra}`.toLowerCase();
-			const pasaTexto = !q || texto.includes(q);
-			return pasaTipo && pasaTexto;
-		});
-	}, [rows, filtroTipo, busqueda]);
+  const valoresTipo = useMemo(() => ["TODOS", ...Array.from(new Set(rows.map(r => r.tipo)))], [rows]);
+  const valoresCategoria = useMemo(
+    () => ["TODAS", ...Array.from(new Set(rows.map(r => r.categoria).filter(Boolean)))],
+    [rows]
+  );
+  const valoresOT = useMemo(() => ["TODAS", ...Array.from(new Set(rows.map(r => r.ot).filter(Boolean)))], [rows]);
+  const valoresEquipo = useMemo(
+    () => ["TODOS", ...Array.from(new Set(rows.map(r => r.equipo).filter(Boolean)))],
+    [rows]
+  );
 
-	return (
-		<div>
-			<div className="border rounded mt-3">
-				<div className="row my-3">
-				<div className="col-md-8 offset-md-2">
-				<div className="d-flex gap-2 align-items-center">
-					<label className="me-2">Filtrar por tipo:</label>
-					<select
-						className="form-select form-select-sm"
-						style={{ width: 180 }}
-						value={filtroTipo}
-						onChange={(e) => setFiltroTipo(e.target.value)}
-					>
-						<option value="TODOS">Todos</option>
-						<option value="PMT">PMT</option>
-						<option value="Componente">Componentes</option>
-						<option value="Perno">Pernos</option>
-					</select>
+  const filtrados = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return rows.filter((r) => {
+      const pasaTipo = filtroTipo === "TODOS" || r.tipo === filtroTipo;
+      const pasaCat = filtroCategoria === "TODAS" || r.categoria === filtroCategoria;
+      const pasaOt = filtroOt === "TODAS" || r.ot === filtroOt;
+      const pasaEquipo = filtroEquipo === "TODOS" || r.equipo === filtroEquipo;
 
-					<input
-						className="form-control form-control-sm"
-						style={{ maxWidth: 320 }}
-						placeholder="Buscar en la tabla…"
-						value={busqueda}
-						onChange={(e) => setBusqueda(e.target.value)}
-					/>
-				</div>
+			const texto = `${r.ot} ${r.equipo} ${r.tipo} ${r.categoria} ${r.mat_o_caract} ${r.cantidad} ${r.unidad} ${r.estado}`.toLowerCase();
+      const pasaTexto = !q || texto.includes(q);
 
-				</div>
-				</div>
-				<div className="table-wrap">
-					{loading ? (
-						<div className="text-center my-3">Cargando materiales…</div>
-					) : filtrados.length === 0 ? (
-						<div className="text-center my-3">Sin materiales para mostrar</div>
-					) : (
-						<table className="table table-sm table-bordered table-wide">
-							<thead>
-								<tr>
-									<th className="text-center">Tipo</th>
-									<th>OT</th>
-									<th>Equipo</th>
-									<th>Conjunto</th>
-									<th>Detalle</th>
-									<th>Material / Característica</th>
-									<th>Categoría / Tipo</th>
+      return pasaTipo && pasaCat && pasaOt && pasaEquipo && pasaTexto;
+    });
+  }, [rows, filtroTipo, filtroCategoria, filtroOt, filtroEquipo, busqueda]);
 
-									<th className="text-end">Cantidad</th>
-									<th>Extra</th>
-								</tr>
-							</thead>
-							<tbody>
-								{filtrados.map((r, i) => (
-									<tr key={i}>
-										<td className="text-center">{r.tipo}</td>
-										<td>{r.ot}</td>
-										<td>{r.equipo}</td>
-										<td>{r.conjunto}</td>
-										<td>{r.detalle}</td>
-										<td>{r.mat_o_caract}</td>
-										<td>{r.cat_o_tipo}</td>
-										<td className="text-end">{r.cantidad}</td>
-										<td>{r.extra}</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					)}
-				</div>
-			</div>
-		</div>
-	);
+	const visiblesKeys = useMemo(() => filtrados.map((r, i) => r.key ?? `ROW|${i}`), [filtrados]);
+  const allVisiblesSelected = useMemo(
+    () => visiblesKeys.length > 0 && visiblesKeys.every(k => selectedKeys.has(k)),
+    [visiblesKeys, selectedKeys]
+  );
+
+  const toggleFila = (key, checked) => {
+    if (!key) return;
+    if (checked) onAddKeys([key]); else onRemoveKeys([key]);
+  };
+
+  const seleccionarVisibles = () => onAddKeys(visiblesKeys);
+  const quitarVisibles = () => onRemoveKeys(visiblesKeys);
+
+  return (
+    <div>
+      <div className="d-flex flex-wrap gap-2 align-items-center mb-2">
+        <select
+          className="form-select form-select-sm"
+          style={{ width: 170 }}
+          value={filtroTipo}
+          onChange={(e) => setFiltroTipo(e.target.value)}
+        >
+          {valoresTipo.map(v => <option key={v} value={v}>{v}</option>)}
+        </select>
+
+        <select
+          className="form-select form-select-sm"
+          style={{ width: 170 }}
+          value={filtroCategoria}
+          onChange={(e) => setFiltroCategoria(e.target.value)}
+        >
+          {valoresCategoria.map(v => <option key={v} value={v}>{v}</option>)}
+        </select>
+
+        <select
+          className="form-select form-select-sm"
+          style={{ width: 170 }}
+          value={filtroOt}
+          onChange={(e) => setFiltroOt(e.target.value)}
+        >
+          {valoresOT.map(v => <option key={v} value={v}>{v}</option>)}
+        </select>
+
+        <select
+          className="form-select form-select-sm"
+          style={{ width: 170 }}
+          value={filtroEquipo}
+          onChange={(e) => setFiltroEquipo(e.target.value)}
+        >
+          {valoresEquipo.map(v => <option key={v} value={v}>{v}</option>)}
+        </select>
+
+        <input
+          className="form-control form-control-sm"
+          style={{ maxWidth: 280 }}
+          placeholder="Buscar Material/Caract…"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+        />
+
+        <button className="btn btn-outline-primary btn-sm" onClick={seleccionarVisibles} disabled={filtrados.length === 0}>
+          Seleccionar visibles ({filtrados.length})
+        </button>
+        <button className="btn btn-outline-secondary btn-sm" onClick={quitarVisibles} disabled={filtrados.length === 0}>
+          Quitar visibles
+        </button>
+        <button className="btn btn-outline-danger btn-sm" onClick={onClear} disabled={selectedKeys.size === 0}>
+          Limpiar selección ({selectedKeys.size})
+        </button>
+      </div>
+
+      <div className="table-wrap">
+        <table className="table table-sm table-bordered table-wide">
+          <thead>
+            <tr>
+              <th style={{ width: 36 }} className="text-center">
+                <input
+                  type="checkbox"
+                  checked={allVisiblesSelected}
+                  onChange={(e) => (e.target.checked ? seleccionarVisibles() : quitarVisibles())}
+                />
+              </th>
+              <th>OT</th>
+              <th>Equipo</th>
+              <th>Tipo</th>
+              <th>Categoría</th>
+              <th>Material / Característica</th>
+              <th className="text-end">Cantidad</th>
+              <th>Unidad</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={9} className="text-center">Cargando materiales…</td></tr>
+            ) : filtrados.length === 0 ? (
+              <tr><td colSpan={9} className="text-center">Sin materiales para mostrar</td></tr>
+            ) : (
+              filtrados.map((r, i) => {
+                const key = r.key ?? `idx-${i}`;
+                const checked = selectedKeys.has(key);
+                return (
+                  <tr key={key}>
+                    <td className="text-center">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => toggleFila(key, e.target.checked)}
+                      />
+                    </td>
+                    <td>{r.ot}</td>
+                    <td>{r.equipo}</td>
+                    <td>{r.tipo}</td>
+                    <td>{r.categoria}</td>
+                    <td>{r.mat_o_caract}</td>
+                    <td className="text-end">{r.cantidad}</td>
+                    <td>{r.unidad}</td>
+										<td>{r.estado}</td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mt-2 small text-muted">
+        Seleccionados: <b>{selectedKeys.size}</b>. Puedes usar los filtros para “capturar” por atributo y luego afinar desmarcando filas específicas.
+      </div>
+    </div>
+  );
 };
 
 export default TablaCotizaciones;

@@ -170,3 +170,24 @@ export const get_conjuntosUnicosByEquipo = async (req, res) => {
     res.status(500).send("Error al obtener conjuntos únicos");
   }
 };
+
+export const update_estado_pmt = async (req, res) => {
+  const { id_pmt } = req.params;
+  const { estado_compra } = req.body;
+
+  const ALLOWED = ['Sin cotizar', 'Cotizado', 'Comprado', 'Recibido'];
+  if (!ALLOWED.includes(estado_compra)) {
+    return res.status(400).send("estado_compra inválido");
+  }
+
+  try {
+    await pool.query(
+      `UPDATE pmt SET estado_compra = $1 WHERE id_pmt = $2`,
+      [estado_compra, id_pmt]
+    );
+    res.status(200).send("Estado de compra de PMT actualizado");
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error al actualizar estado de PMT");
+  }
+};
