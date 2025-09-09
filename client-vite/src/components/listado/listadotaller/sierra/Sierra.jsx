@@ -65,11 +65,11 @@ const Sierra = ({
   const getEquipoLabel = React.useCallback((otId, equipoId, formatoTabla = false) => {
     const lista = equiposPorOt?.[otId] || [];
     const rec = lista.find(e => e.id_equipo === equipoId);
-    if (!rec) return `EQ ${equipoId}`; 
-  
+    if (!rec) return `EQ ${equipoId}`;
+
     return formatoTabla
-      ? `EQ ${rec.nro_equipo}` 
-      : `${rec.nro_equipo} - ${rec.nombre_equipo}`; 
+      ? `EQ ${rec.nro_equipo}`
+      : `${rec.nro_equipo} - ${rec.nombre_equipo}`;
   }, [equiposPorOt]);
 
   const handleOtChange = async (index, selectedOt) => {
@@ -221,7 +221,7 @@ const Sierra = ({
     } catch (e) {
       console.error(e);
     }
-  }, [combinaciones, esTaller, getOtLabel]);  
+  }, [combinaciones, esTaller, getOtLabel]);
 
   useEffect(() => {
     if (!trabajoDefinido) return;
@@ -282,52 +282,51 @@ const Sierra = ({
       <div className="rounded-bottom mt-3">
         {!esTaller && (
           <div>
-            {!puedeVer && (
-              <div className="p-3 bg-light border rounded mb-3 text-muted">
-                Seleccione un operario para previsualizar y seguir su trabajo.
-              </div>
-            )}
-            {puedeVer && combinaciones.map((combo, index) => {
-              const otNormalizado = combo.ot
-                ? { ...combo.ot, label: getOtLabel(combo.ot.value) }
-                : null;
-              const equipoNormalizado = combo.equipo
-                ? { ...combo.equipo, label: getEquipoLabel(combo.ot.value, combo.equipo.value) }
-                : null;
-              return (
-                <SelectTriple
-                  key={index}
-                  index={index}
-                  ot={otNormalizado}
-                  equipo={equipoNormalizado}
-                  opcionesOt={opcionesOt}
-                  opcionesEquipo={
-                    combo.ot ? obtenerOpcionesEquipoFiltradas(index, combo.ot.value) : []
-                  }
-                  onChangeOt={handleOtChange}
-                  onChangeEquipo={handleEquipoChange}
-                  onAgregar={index === 0 ? agregarFila : undefined}
-                  onEliminar={index !== 0 ? eliminarFila : undefined}
-                  mostrarAgregar={index === 0}
-                  conjuntos={combo.conjuntos}
-                  opcionesConjunto={opcionesConjuntoPorFila[index] || []}
-                  onChangeConjunto={handleConjuntoChange}
-                />
-              )
-            })}
+            {puedeVer && (
+              <>
+                {combinaciones.map((combo, index) => {
+                  const otNormalizado = combo.ot
+                    ? { ...combo.ot, label: getOtLabel(combo.ot.value) }
+                    : null;
+                  const equipoNormalizado = combo.equipo
+                    ? { ...combo.equipo, label: getEquipoLabel(combo.ot.value, combo.equipo.value) }
+                    : null;
+                  return (
+                    <SelectTriple
+                      key={index}
+                      index={index}
+                      ot={otNormalizado}
+                      equipo={equipoNormalizado}
+                      opcionesOt={opcionesOt}
+                      opcionesEquipo={
+                        combo.ot ? obtenerOpcionesEquipoFiltradas(index, combo.ot.value) : []
+                      }
+                      onChangeOt={handleOtChange}
+                      onChangeEquipo={handleEquipoChange}
+                      onAgregar={index === 0 ? agregarFila : undefined}
+                      onEliminar={index !== 0 ? eliminarFila : undefined}
+                      mostrarAgregar={index === 0}
+                      conjuntos={combo.conjuntos}
+                      opcionesConjunto={opcionesConjuntoPorFila[index] || []}
+                      onChangeConjunto={handleConjuntoChange}
+                    />
+                  )
+                })}
 
-            <div className="align-items-center mb-2">
-              <button
-                className="btn btn-success btn-sm"
-                disabled={!haySeleccionValida || !puedeVer}
-                onClick={() => {
-                  setTrabajoDefinido(true);
-                  obtenerPMTData({ showSpinner: "force" });
-                }}
-              >
-                Previsualizar Trabajo
-              </button>
-            </div>
+                <div className="align-items-center mb-2">
+                  <button
+                    className="btn btn-success btn-sm"
+                    disabled={!haySeleccionValida}
+                    onClick={() => {
+                      setTrabajoDefinido(true);
+                      obtenerPMTData({ showSpinner: "force" });
+                    }}
+                  >
+                    Previsualizar Trabajo
+                  </button>
+                </div>
+              </>
+            )}
 
             <div className="p-3 bg-light border rounded">
               {trabajoDefinido ? (

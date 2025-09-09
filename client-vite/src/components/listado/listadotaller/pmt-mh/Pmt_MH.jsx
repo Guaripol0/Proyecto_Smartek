@@ -137,8 +137,8 @@ const Pmt_MH = () => {
   const obtenerOpcionesEquipoFiltradas = (_tab, index, otId) => {
     if (!otId) return [];
     const combos = combinaciones;
-    const porOt = equiposPorOt;       // unificado
-    const conjuntosPorEq = conjPorEq; // unificado
+    const porOt = equiposPorOt;       
+    const conjuntosPorEq = conjPorEq; 
 
     return (porOt[otId] || [])
       .filter(eq => {
@@ -207,7 +207,7 @@ const Pmt_MH = () => {
         <div className="p-3 bg-light border rounded">
           <h5 className="fw-bold mb-1">Control Avance PMT - M&H</h5>
         </div>
-
+        <div className="p-3 mt-1">
         {combinaciones.map((c, index) => {
           const opcionesEquipo = obtenerOpcionesEquipoFiltradas
             ? obtenerOpcionesEquipoFiltradas("pmt", index, c.ot?.value)
@@ -236,6 +236,7 @@ const Pmt_MH = () => {
             />
           );
         })}
+        </div>
         <div className="align-items-center mb-2">
           {!defTrabajo && (
             <button

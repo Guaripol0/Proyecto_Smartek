@@ -1,4 +1,3 @@
-// src/components/FilaCotizacion.jsx
 import Select from "react-select";
 
 const SelectCotizaciones = ({
