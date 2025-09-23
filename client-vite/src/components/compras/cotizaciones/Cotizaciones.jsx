@@ -46,11 +46,11 @@ const Cotizaciones = () => {
       const results = await Promise.allSettled(
         ops.map(({ table, id }) => {
           if (table === "pmt") {
-            return api.put(`/listado/pmt/update-estado/${id}`, { estado_compra: "Cotizado" });
+            return api.put(`/listado/pmt/update-estado/${id}`, { estado_compra: "En cotización" });
           } else if (table === "perno") {
-            return api.put(`/listado/pernos/update-estado/${id}`, { estado_compra: "Cotizado" });
+            return api.put(`/listado/pernos/update-estado/${id}`, { estado_compra: "En cotización" });
           } else if (table === "componente") {
-            return api.put(`/listado/componente/update-estado/${id}`, { estado_compra: "Cotizado" });
+            return api.put(`/listado/componente/update-estado/${id}`, { estado_compra: "En cotización" });
           }
           return Promise.resolve();
         })

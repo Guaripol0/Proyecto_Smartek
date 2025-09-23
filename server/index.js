@@ -13,6 +13,9 @@ import authRoutes from './routes/auth.routes.js';
 import cuentasRoutes from './routes/cuentas.routes.js';
 import trabajoTallerRoutes from './routes/trabajoTaller.routes.js';
 import usuariosRoutes from './routes/usuario.routes.js';
+import ocRoutes from './routes/oc.routes.js';
+import proveedorRoutes from './routes/proveedor.routes.js';
+
 
 const app = express();
 const httpServer = createServer(app);
@@ -41,6 +44,8 @@ app.use('/auth', authRoutes);
 app.use('/cuentas', cuentasRoutes);
 app.use('/trabajo-taller', trabajoTallerRoutes);
 app.use('/usuarios', usuariosRoutes);
+app.use('/oc', ocRoutes);
+app.use('/proveedor', proveedorRoutes);
 
 // Serve frontend en producción
 const ___filename = fileURLToPath(import.meta.url);
