@@ -1,5 +1,4 @@
-import React, { useMemo, useState } from "react";
-
+import React, { useEffect, useMemo, useState } from "react";
 
 const TablaCotizaciones = ({
   loading = false,
@@ -11,18 +10,17 @@ const TablaCotizaciones = ({
 }) => {
   const [filtroTipo, setFiltroTipo] = useState("TODOS");
   const [filtroCategoria, setFiltroCategoria] = useState("TODAS");
-  const [filtroOt, setFiltroOt] = useState("TODAS");
-  const [filtroEquipo, setFiltroEquipo] = useState("TODOS");
   const [busqueda, setBusqueda] = useState("");
+  const estadoLabel = (e) => (e === "Cotizado" ? "En cotización" : e || "");
+  const isDisabledRow = (r) => r.estado === "Cotizado";
 
-  const valoresTipo = useMemo(() => ["TODOS", ...Array.from(new Set(rows.map(r => r.tipo)))], [rows]);
-  const valoresCategoria = useMemo(
-    () => ["TODAS", ...Array.from(new Set(rows.map(r => r.categoria).filter(Boolean)))],
+
+  const valoresTipo = useMemo(
+    () => ["TODOS", ...Array.from(new Set(rows.map((r) => r.tipo).filter(Boolean)))],
     [rows]
   );
-  const valoresOT = useMemo(() => ["TODAS", ...Array.from(new Set(rows.map(r => r.ot).filter(Boolean)))], [rows]);
-  const valoresEquipo = useMemo(
-    () => ["TODOS", ...Array.from(new Set(rows.map(r => r.equipo).filter(Boolean)))],
+  const valoresCategoria = useMemo(
+    () => ["TODAS", ...Array.from(new Set(rows.map((r) => r.categoria).filter(Boolean)))],
     [rows]
   );
 
@@ -31,29 +29,60 @@ const TablaCotizaciones = ({
     return rows.filter((r) => {
       const pasaTipo = filtroTipo === "TODOS" || r.tipo === filtroTipo;
       const pasaCat = filtroCategoria === "TODAS" || r.categoria === filtroCategoria;
-      const pasaOt = filtroOt === "TODAS" || r.ot === filtroOt;
-      const pasaEquipo = filtroEquipo === "TODOS" || r.equipo === filtroEquipo;
 
-			const texto = `${r.ot} ${r.equipo} ${r.tipo} ${r.categoria} ${r.mat_o_caract} ${r.cantidad} ${r.unidad} ${r.estado}`.toLowerCase();
-      const pasaTexto = !q || texto.includes(q);
+      const texto = `${r.ot} ${r.equipo} ${r.tipo} ${r.categoria} ${r.mat_o_caract} ${r.cantidad} ${r.unidad} ${estadoLabel(r.estado)}`.toLowerCase();      const pasaTexto = !q || texto.includes(q);
 
-      return pasaTipo && pasaCat && pasaOt && pasaEquipo && pasaTexto;
+      return pasaTipo && pasaCat && pasaTexto;
     });
-  }, [rows, filtroTipo, filtroCategoria, filtroOt, filtroEquipo, busqueda]);
+  }, [rows, filtroTipo, filtroCategoria, busqueda]);
 
-	const visiblesKeys = useMemo(() => filtrados.map((r, i) => r.key ?? `ROW|${i}`), [filtrados]);
-  const allVisiblesSelected = useMemo(
-    () => visiblesKeys.length > 0 && visiblesKeys.every(k => selectedKeys.has(k)),
-    [visiblesKeys, selectedKeys]
+  const visiblesKeys = useMemo(
+    () => filtrados.map((r, i) => r.key ?? 
+    `ROW|${i}`), 
+    [filtrados]
+  );
+  
+  const elegibles = useMemo(
+    () => filtrados.filter((r) => !isDisabledRow(r)),
+    [filtrados]
+  );
+
+  const elegibleKeys = useMemo(
+    () => elegibles.map((r, i) => r.key ?? `ROW|${i}`),
+    [elegibles]
+  );
+
+  const allElegiblesSelected = useMemo(
+    () => elegibleKeys.length > 0 && elegibleKeys.every((k) => selectedKeys.has(k)),
+    [elegibleKeys, selectedKeys]
   );
 
   const toggleFila = (key, checked) => {
     if (!key) return;
-    if (checked) onAddKeys([key]); else onRemoveKeys([key]);
+    const row = filtrados.find((r) => (r.key ?? "") === key);
+    if  (row && isDisabledRow(row)) return;
+    if (checked) onAddKeys([key]);
+    else onRemoveKeys([key]);
   };
 
-  const seleccionarVisibles = () => onAddKeys(visiblesKeys);
+  const seleccionarVisibles = () => onAddKeys(elegibleKeys);
   const quitarVisibles = () => onRemoveKeys(visiblesKeys);
+
+  const onChangeTipo = (e) => {
+    setFiltroTipo(e.target.value);
+    setFiltroCategoria("TODAS"); 
+  };
+  const onChangeCategoria = (e) => {
+    setFiltroCategoria(e.target.value);
+    setFiltroTipo("TODOS"); 
+  };
+
+  useEffect(() => {
+    const toRemove = rows
+      .filter((r) => isDisabledRow(r) && selectedKeys.has(r.key))
+      .map((r) => r.key);
+    if (toRemove.length > 0) onRemoveKeys(toRemove);
+  }, [rows, selectedKeys, onRemoveKeys]);
 
   return (
     <div>
@@ -62,36 +91,26 @@ const TablaCotizaciones = ({
           className="form-select form-select-sm"
           style={{ width: 170 }}
           value={filtroTipo}
-          onChange={(e) => setFiltroTipo(e.target.value)}
+          onChange={onChangeTipo}
         >
-          {valoresTipo.map(v => <option key={v} value={v}>{v}</option>)}
+          {valoresTipo.map((v) => (
+            <option key={v} value={v}>
+              {v}
+            </option>
+          ))}
         </select>
 
         <select
           className="form-select form-select-sm"
           style={{ width: 170 }}
           value={filtroCategoria}
-          onChange={(e) => setFiltroCategoria(e.target.value)}
+          onChange={onChangeCategoria}
         >
-          {valoresCategoria.map(v => <option key={v} value={v}>{v}</option>)}
-        </select>
-
-        <select
-          className="form-select form-select-sm"
-          style={{ width: 170 }}
-          value={filtroOt}
-          onChange={(e) => setFiltroOt(e.target.value)}
-        >
-          {valoresOT.map(v => <option key={v} value={v}>{v}</option>)}
-        </select>
-
-        <select
-          className="form-select form-select-sm"
-          style={{ width: 170 }}
-          value={filtroEquipo}
-          onChange={(e) => setFiltroEquipo(e.target.value)}
-        >
-          {valoresEquipo.map(v => <option key={v} value={v}>{v}</option>)}
+          {valoresCategoria.map((v) => (
+            <option key={v} value={v}>
+              {v}
+            </option>
+          ))}
         </select>
 
         <input
@@ -102,13 +121,25 @@ const TablaCotizaciones = ({
           onChange={(e) => setBusqueda(e.target.value)}
         />
 
-        <button className="btn btn-outline-primary btn-sm" onClick={seleccionarVisibles} disabled={filtrados.length === 0}>
-          Seleccionar visibles ({filtrados.length})
+        <button
+          className="btn btn-outline-primary btn-sm"
+          onClick={seleccionarVisibles}
+          disabled={elegibles.length === 0}
+        >
+          Seleccionar visibles ({elegibles.length})
         </button>
-        <button className="btn btn-outline-secondary btn-sm" onClick={quitarVisibles} disabled={filtrados.length === 0}>
+        <button
+          className="btn btn-outline-secondary btn-sm"
+          onClick={quitarVisibles}
+          disabled={filtrados.length === 0}
+        >
           Quitar visibles
         </button>
-        <button className="btn btn-outline-danger btn-sm" onClick={onClear} disabled={selectedKeys.size === 0}>
+        <button
+          className="btn btn-outline-danger btn-sm"
+          onClick={onClear}
+          disabled={selectedKeys.size === 0}
+        >
           Limpiar selección ({selectedKeys.size})
         </button>
       </div>
@@ -120,7 +151,8 @@ const TablaCotizaciones = ({
               <th style={{ width: 36 }} className="text-center">
                 <input
                   type="checkbox"
-                  checked={allVisiblesSelected}
+                  checked={allElegiblesSelected}
+                  disabled={elegibleKeys.length === 0}
                   onChange={(e) => (e.target.checked ? seleccionarVisibles() : quitarVisibles())}
                 />
               </th>
@@ -136,19 +168,30 @@ const TablaCotizaciones = ({
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={9} className="text-center">Cargando materiales…</td></tr>
+              <tr>
+                <td colSpan={9} className="text-center">
+                  Cargando materiales…
+                </td>
+              </tr>
             ) : filtrados.length === 0 ? (
-              <tr><td colSpan={9} className="text-center">Sin materiales para mostrar</td></tr>
+              <tr>
+                <td colSpan={9} className="text-center">
+                  Sin materiales para mostrar
+                </td>
+              </tr>
             ) : (
               filtrados.map((r, i) => {
-                const key = r.key ?? `idx-${i}`;
+                const key = r.key ?? `ROW|${i}`;
                 const checked = selectedKeys.has(key);
+                const disabled = isDisabledRow(r);
                 return (
                   <tr key={key}>
                     <td className="text-center">
                       <input
                         type="checkbox"
                         checked={checked}
+                        disabled={disabled}
+                        title={disabled ? "No seleccionable: En cotización" : ""}
                         onChange={(e) => toggleFila(key, e.target.checked)}
                       />
                     </td>
@@ -159,7 +202,7 @@ const TablaCotizaciones = ({
                     <td>{r.mat_o_caract}</td>
                     <td className="text-end">{r.cantidad}</td>
                     <td>{r.unidad}</td>
-										<td>{r.estado}</td>
+                    <td>{estadoLabel(r.estado)}</td>
                   </tr>
                 );
               })
@@ -169,7 +212,7 @@ const TablaCotizaciones = ({
       </div>
 
       <div className="mt-2 small text-muted">
-        Seleccionados: <b>{selectedKeys.size}</b>. Puedes usar los filtros para “capturar” por atributo y luego afinar desmarcando filas específicas.
+        Seleccionados: <b>{selectedKeys.size}</b>.
       </div>
     </div>
   );

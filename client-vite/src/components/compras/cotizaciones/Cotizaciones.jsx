@@ -27,14 +27,49 @@ const Cotizaciones = () => {
 
   const [selectedKeys, setSelectedKeys] = useState(new Set());
   
-  const exportarPDFSeleccionados = () => {
+  const exportarPDFSeleccionados = async () => {
     const seleccionadas = rows.filter(r => selectedKeys.has(r.key));
     if (seleccionadas.length === 0) return;
+  
+    try {
+      const opsSet = new Set();
+      for (const r of seleccionadas) {
+        (r.ops || []).forEach(op => {
+          if (op?.table && op?.id) opsSet.add(`${op.table}|${op.id}`);
+        });
+      }
+      const ops = Array.from(opsSet).map(s => {
+        const [table, id] = s.split("|");
+        return { table, id };
+      });
+  
+      const results = await Promise.allSettled(
+        ops.map(({ table, id }) => {
+          if (table === "pmt") {
+            return api.put(`/listado/pmt/update-estado/${id}`, { estado_compra: "Cotizado" });
+          } else if (table === "perno") {
+            return api.put(`/listado/pernos/update-estado/${id}`, { estado_compra: "Cotizado" });
+          } else if (table === "componente") {
+            return api.put(`/listado/componente/update-estado/${id}`, { estado_compra: "Cotizado" });
+          }
+          return Promise.resolve();
+        })
+      );
+  
+      const fallas = results.filter(r => r.status === "rejected");
+      if (fallas.length) {
+        console.warn("Algunas actualizaciones fallaron:", fallas);
+      }
+  
+      setRows(prev => prev.map(r => (selectedKeys.has(r.key) ? { ...r, estado: "Cotizado" } : r)));
+  
+    } catch (e) {
+      console.error("No se pudo actualizar estado_compra:", e);
+    }
   
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     doc.setFontSize(12);
     doc.text("Cotización - Ítems seleccionados", 40, 40);
-  
     const head = [["Tipo","Categoría","Material / Característica","Cantidad","Unidad"]];
     const body = seleccionadas.map(r => [
       fmt(r.tipo),
@@ -43,19 +78,19 @@ const Cotizaciones = () => {
       fmt(r.cantidad),
       fmt(r.unidad),
     ]);
-  
     autoTable(doc, {
-      head,
-      body,
-      startY: 60,
+      head, body, startY: 60,
       styles: { fontSize: 10, cellPadding: 6, halign: "left", valign: "middle" },
-      headStyles: { fillColor: [33, 150, 243] }, 
-      columnStyles: { 3: { halign: "right" } }, 
+      headStyles: { fillColor: [33, 150, 243] },
+      columnStyles: { 3: { halign: "right" } },
     });
-  
-    const fecha = new Date().toISOString().slice(0,10); 
+    const fecha = new Date().toISOString().slice(0,10);
     doc.save(`cotizacion_seleccionados_${fecha}.pdf`);
+  
+    await generarCotizacion();
   };
+  
+  
 
 
   const ensureUniqueRowKeys = (arr) => {
@@ -198,6 +233,8 @@ const Cotizaciones = () => {
           const req = Number(p?.requerido ?? 1) || 1;
           const estadoCompra = p?.estado_compra ?? "Sin cotizar";
 
+          const pmtId = firstId(p, ["id", "id_pmt", "id_listado_pmt", "id_pmt_mh", "id_material", "id_listado"]);
+
           const key = `${r.id_equipo}||${mat}||${car}`;
           const prev =
             grupos.get(key) ??
@@ -210,10 +247,12 @@ const Cotizaciones = () => {
               caracteristicas: car,
               largo_total_mm: 0,
               estados: new Set(),
+              ids: new Set(),
             };
 
           prev.largo_total_mm += largo * req;
           prev.estados.add(estadoCompra);
+          if (pmtId) prev.ids.add(pmtId);
           grupos.set(key, prev);
         }
       }
@@ -235,6 +274,7 @@ const Cotizaciones = () => {
             barras_6m,
             sobrante_mm,
             estado,
+            ids: Array.from(g.ids ?? []),
           };
         })
         .sort(
@@ -257,6 +297,7 @@ const Cotizaciones = () => {
         cantidad: g.barras_6m,
         unidad: "barra 6m",
         estado: g.estado ?? "Sin cotizar",
+        ops: (g.ids || []).map((id) => ({table: "pmt", id }))
       }));
 
       const pmtsNoFMRows = [];
@@ -280,6 +321,7 @@ const Cotizaciones = () => {
             cantidad: p?.requerido ?? "",
             unidad: "",
             estado: p?.estado_compra ?? "Sin cotizar",
+            ops: [{ table: "pmt", id: anyId }]
           });
         });
       }
@@ -301,6 +343,7 @@ const Cotizaciones = () => {
             cantidad: c?.cantidad ?? "",
             unidad: c?.unidad ?? "",
             estado: c?.estado_compra ?? "Sin cotizar",
+            ops: [{ table: "componente", id: anyId }],
           });
         });
       }
@@ -322,6 +365,7 @@ const Cotizaciones = () => {
             cantidad: pe?.cantidad ?? "",
             unidad: "",
             estado: pe?.estado_compra ?? "Sin cotizar",
+            ops: [{ table: "perno", id: anyId }],
           });
         });
       }
@@ -427,7 +471,7 @@ const Cotizaciones = () => {
     disabled={selectedKeys.size === 0}
     title={selectedKeys.size === 0 ? "Selecciona filas en la tabla" : ""}
   >
-    Exportar PDF (seleccionados)
+    Exportar PDF para cotizar
   </button>
 </div>
 
