@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useState } from "react";
 import SelectCotizaciones from "../cotizaciones/SelectCotizaciones";
 import { api } from "../../../context/api";
+import TablaOrdenesCompra from "./TablaOrdenesCompra";
+import ModalProveedor from "./ModalProveedor";
+import Swal from "sweetalert2";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
-/** Helpers */
-const numberOrEmpty = (v) => (v === "" || v === null || v === undefined ? "" : Number(v));
+
 const toNumberSafe = (v) => {
   if (v === "" || v === null || v === undefined) return null;
   const n = Number(String(v).replace(/\./g, "").replace(",", "."));
   return Number.isFinite(n) ? n : null;
 };
-const fmtCL = (v) => (v == null || v === "" ? "" : Number(v).toLocaleString("es-CL"));
 const firstId = (o, candidates) => {
   for (const k of candidates) {
     const v = o?.[k];
@@ -27,95 +30,150 @@ const ensureUniqueRowKeys = (arr) => {
   });
 };
 
-/** Modal simple para crear proveedor */
-const ModalProveedor = ({ show, onClose, onCreated }) => {
-  const [nombre, setNombre] = useState("");
-  const [rut, setRut] = useState("");
-  const [contacto, setContacto] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-
-  const reset = () => {
-    setNombre(""); setRut(""); setContacto(""); setError("");
-  };
-
-  const crear = async () => {
-    setError("");
-    if (!nombre.trim()) {
-      setError("El nombre es obligatorio");
-      return;
-    }
-    try {
-      setSaving(true);
-      const { data } = await api.post("/proveedor/create", { nombre, rut, contacto });
-      onCreated?.(data);   // espera { id_proveedor, nombre, ... }
-      reset();
-      onClose?.();
-    } catch (e) {
-      console.error(e);
-      setError("No se pudo crear el proveedor");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (!show) return null;
-  return (
-    <div className="modal d-block" tabIndex="-1" style={{ background: "rgba(0,0,0,.5)" }}>
-      <div className="modal-dialog">
-        <div className="modal-content">
-          <div className="modal-header">
-            <h6 className="modal-title">Nuevo proveedor</h6>
-            <button type="button" className="btn-close" onClick={onClose} />
-          </div>
-          <div className="modal-body">
-            {error && <div className="alert alert-danger py-1">{error}</div>}
-            <div className="mb-2">
-              <label className="form-label">Nombre *</label>
-              <input className="form-control form-control-sm" value={nombre} onChange={(e)=>setNombre(e.target.value)} />
-            </div>
-            <div className="mb-2">
-              <label className="form-label">RUT</label>
-              <input className="form-control form-control-sm" value={rut} onChange={(e)=>setRut(e.target.value)} />
-            </div>
-            <div className="mb-2">
-              <label className="form-label">Contacto</label>
-              <input className="form-control form-control-sm" value={contacto} onChange={(e)=>setContacto(e.target.value)} />
-            </div>
-          </div>
-          <div className="modal-footer">
-            <button className="btn btn-outline-secondary btn-sm" onClick={onClose} disabled={saving}>Cancelar</button>
-            <button className="btn btn-primary btn-sm" onClick={crear} disabled={saving}>
-              {saving ? "Creando..." : "Crear proveedor"}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-/** Vista principal */
 const OrdenesCompra = () => {
-  // Selects de OT/Equipo (multi) – mismo patrón que en Cotizaciones
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [equiposPorOt, setEquiposPorOt] = useState({});
   const [combinaciones, setCombinaciones] = useState([{ ot: null, equipo: null }]);
 
-  // Proveedor / cabecera OC
   const [proveedores, setProveedores] = useState([]);
-  const [proveedorSel, setProveedorSel] = useState(null); // { id_proveedor, nombre }
+  const [proveedorSel, setProveedorSel] = useState(null);
   const [showModalProv, setShowModalProv] = useState(false);
   const [fechaCompra, setFechaCompra] = useState(() => new Date().toISOString().slice(0,10));
-  const [moneda, setMoneda] = useState("CLP");
-  const [numeroOC, setNumeroOC] = useState("");
-  const [observacion, setObservacion] = useState("");
 
-  // Tabla
   const [loading, setLoading] = useState(false);
-  const [rows, setRows] = useState([]);         // filas editables en la tabla
+  const [rows, setRows] = useState([]); 
   const [selectedKeys, setSelectedKeys] = useState(new Set());
-  const [error, setError] = useState("");
+  const [error, setError] = useState("");const IVA_RATE = 0.19;
+
+
+  const fmtCLP = (n) => (Number(n) || 0).toLocaleString("es-CL");
+  const fmtCLPRightDollar = (n) => `${fmtCLP(n)}$`; // moneda a la derecha como en tu Excel
+  const toDDMMYYYY = (iso) => {
+    if (!iso) return "-";
+    const [y, m, d] = iso.split("-");
+    return `${d}-${m}-${y}`;
+  };
+  
+  function exportarOCpdf({ numero_oc, neto, iva_monto, total }, proveedor, fechaCompra, items) {
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const W = doc.internal.pageSize.getWidth();
+    const M = 40; // margen izquierdo base
+  
+    // --- Tipografías ---
+    // Por defecto jsPDF usa Helvetica; si quieres Arial exacto,
+    // debes registrar la fuente TTF (doc.addFileToVFS + doc.addFont) y luego:
+    // doc.setFont("arial", "normal");
+    doc.setFont("helvetica", "normal");
+  
+    // --- Encabezado empresa ---
+    // "SMARTEK SPA" con T y K en rojo como tu Excel
+    doc.setFontSize(24);
+    doc.setFont("helvetica", "bold");
+    const baseY = 36;
+    const x0 = M;
+    doc.setTextColor(0, 0, 0);
+    doc.text("SMAR", x0, baseY);
+    const w1 = doc.getTextWidth("SMAR");
+    doc.setTextColor(220, 20, 60); // rojo
+    doc.text("T", x0 + w1 + 2, baseY);
+    const w2 = doc.getTextWidth("T");
+    doc.setTextColor(0, 0, 0);
+    doc.text("EK SPA", x0 + w1 + w2 + 4, baseY);
+  
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "normal");
+    let y = baseY + 18;
+    doc.text("Rut:   77.011.724-0", x0, y); y += 16;
+    doc.text("Direccion:  Avda. Carbonifera # 947 LT 3 MZ 4 Parque Ind. Coronel", x0, y); y += 16;
+    doc.text("Comuna: Coronel   Ciudad:  Concepcion - VIII Region - Chile", x0, y); y += 16;
+    doc.text("Giro:  Venta al por Mayor de Maquinaria, Equipo y Materiales Agropecuarios", x0, y);
+  
+    // --- Caja ORDEN DE COMPRA + Nº ---
+    const boxW = 260, boxH = 70;
+    const boxX = W/2 - boxW/2;
+    const boxY = baseY + 10;
+    doc.setDrawColor(0,0,0);
+    doc.setLineWidth(1.2);
+    doc.rect(boxX, boxY, boxW, boxH); // caja
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.text("ORDEN DE COMPRA", boxX + boxW/2, boxY + 22, { align: "center" });
+    doc.setFontSize(16);
+    doc.text(numero_oc || "-", boxX + boxW/2, boxY + 46, { align: "center" });
+  
+    // --- Bloque proveedor / fecha / contacto (mismo orden del Excel) ---
+    y = boxY + boxH + 30;
+    const prov = (proveedor?.nombre || "").toUpperCase();
+    doc.setFont("helvetica", "bold"); doc.text("Provedor:", x0, y);
+    doc.setFont("helvetica", "normal"); doc.text(` ${prov || "-"}`, x0 + 70, y);
+    doc.setFont("helvetica", "bold"); doc.text("Fecha:", W - 200, y);
+    doc.setFont("helvetica", "normal"); doc.text(` ${toDDMMYYYY(fechaCompra)}`, W - 140, y);
+    y += 16;
+    doc.setFont("helvetica", "bold"); doc.text("Rut:", x0, y);
+    doc.setFont("helvetica", "normal"); doc.text(` ${proveedor?.rut || "-"}`, x0 + 70, y);
+    doc.setFont("helvetica", "bold"); doc.text("Contacto:", W - 200, y);
+    doc.setFont("helvetica", "normal"); doc.text(` ${proveedor?.contacto || "-"}`, W - 120, y);
+  
+    const head = [["Item","Descripción","Cant.","Precio unit.($)","Precio Total unit.($)","OT"]];
+    const colStyles = {
+      0: { cellWidth: 50, halign: "center" },
+      1: { cellWidth: 280, halign: "left" , overflow: "linebreak" },
+      2: { cellWidth: 50, halign: "right" },
+      3: { cellWidth: 100, halign: "right" },
+      4: { cellWidth: 120, halign: "right" },
+      5: { cellWidth: 70, halign: "center" },
+    };
+  
+    const body = items.map((r, i) => {
+      const desc = `${r.categoria ? r.categoria + " " : ""}${r.mat_o_caract || ""}`.trim();
+      const qty  = Number(r.cantidad) || 0;
+      const pu   = Number(r.precio_unit ?? (Number(r.precio_total) / (qty || 1))) || 0;
+      const pt   = Number(r.precio_total ?? (pu * qty)) || 0;
+      const ot   = (r.ot || "").toString().replace(/^OT\s*/i,"");
+      return [
+        String(i+1),
+        desc,
+        fmtCLP(qty),
+        fmtCLPRightDollar(pu),
+        fmtCLPRightDollar(pt),
+        ot
+      ];
+    });
+  
+    autoTable(doc, {
+      head,
+      body,
+      startY: y + 22,
+      margin: { left: M, right: M },
+      styles: { fontSize: 10, cellPadding: 6, lineWidth: 0.4, valign: "middle" },
+      headStyles: { fillColor: [255,255,255], textColor: [0,0,0], lineWidth: 0.8 },
+      theme: "grid",
+      columnStyles: colStyles,
+    });
+  
+    const yBot = (doc.lastAutoTable?.finalY || y + 22) + 12;
+  
+    doc.setFont("helvetica","normal");
+    doc.text("Forma de Pago: Transferencia", M, yBot);
+    doc.text("Incluir N° de OC en Factura", M, yBot + 16);
+    doc.text("Según Cotizacion N°",          M, yBot + 32);
+  
+    const tx = W - (M + 220);
+    doc.setFont("helvetica","bold");
+    doc.text("Precio Neto", tx, yBot);
+    doc.text("19 % IVA",    tx, yBot + 16);
+    doc.text("Sub-Total",   tx, yBot + 32);
+  
+    doc.setFont("helvetica","normal");
+    const vx = tx + 130;
+    doc.text(fmtCLPRightDollar(neto),     vx, yBot,      { align: "right" });
+    doc.text(fmtCLPRightDollar(iva_monto),vx, yBot + 16, { align: "right" });
+    doc.text(fmtCLPRightDollar(total),    vx, yBot + 32, { align: "right" });
+  
+    const fileName = `${numero_oc} ${prov}`.trim();
+    doc.save(`${fileName}.pdf`);
+  }
+  
 
   useEffect(() => {
     api.get("/ot/activas").then(res => setOtsDisponibles(res.data || [])).catch(console.error);
@@ -204,7 +262,6 @@ const OrdenesCompra = () => {
         });
       }
 
-      /** 1) PMT F/M → AGRUPAR por (equipo, material, caracteristicas) y convertir a barras 6m */
       const grupos = new Map();
       for (const r of resultados) {
         for (const p of r.pmt) {
@@ -248,12 +305,11 @@ const OrdenesCompra = () => {
         };
       });
 
-      /** 2) PMT no F/M (ej. L) + Componentes + Pernos → una fila por ítem */
       const pmtsOtros = [];
       for (const r of resultados) {
         r.pmt.forEach((p, i) => {
           const mat = String(p?.material ?? "").trim().toUpperCase();
-          if (mat === "F" || mat === "M") return; // ya considerados
+          if (mat === "F" || mat === "M") return; 
           const anyId = firstId(p, ["id", "id_pmt", "id_listado_pmt", "id_pmt_mh", "id_material"]) ?? `${r.id_equipo}-L-${i}`;
           const listIdPmt = firstId(p, ["id_listado", "id_listado_pmt"]);
           pmtsOtros.push({
@@ -263,7 +319,7 @@ const OrdenesCompra = () => {
             categoria: mapCategoriaPMT(mat),
             mat_o_caract: p?.caracteristicas ?? "",
             cantidad: p?.requerido ?? "",
-            unidad: "", // si aplica
+            unidad: "", 
             precio_unit: "",
             precio_total: "",
             kg_total: "",
@@ -288,7 +344,7 @@ const OrdenesCompra = () => {
             unidad: c?.unidad ?? "",
             precio_unit: "",
             precio_total: "",
-            kg_total: "", // no aplica, pero lo dejamos vacío
+            kg_total: "", 
             precio_kg: "",
             ops: [{ table: "componente", id: anyId }],
           });
@@ -326,34 +382,28 @@ const OrdenesCompra = () => {
     }
   };
 
-  /** Edición de inputs por fila */
   const setRowField = (key, field, rawValue) => {
     setRows(prev => prev.map(r => {
       if (r.key !== key) return r;
       let next = { ...r, [field]: rawValue };
 
-      // Reglas de cálculo:
-      const isPMT = r.tipo === "Acero"; // tus PMT caen en tipo Acero
+      const isPMT = r.tipo === "Acero";
       const precioUnit = toNumberSafe(field === "precio_unit" ? rawValue : r.precio_unit);
       const precioTotal = toNumberSafe(field === "precio_total" ? rawValue : r.precio_total);
       const kgTotal    = toNumberSafe(field === "kg_total" ? rawValue : r.kg_total);
       const precioKg   = toNumberSafe(field === "precio_kg" ? rawValue : r.precio_kg);
       const cantidad   = toNumberSafe(r.cantidad) ?? 0;
 
-      // 1) Si cambia precio_unit y hay cantidad → recalcula precio_total
       if (field === "precio_unit" && precioUnit != null) {
         next.precio_total = precioUnit * cantidad;
       }
-      // 2) Si cambia precio_total y hay cantidad → recalcula precio_unit
       if (field === "precio_total" && precioTotal != null && cantidad > 0) {
         next.precio_unit = precioTotal / cantidad;
       }
-      // 3) PMT: si cambia kg_total y hay precio_total → recalcular precio_kg
       if (isPMT && field === "kg_total" && kgTotal != null && kgTotal > 0) {
         const total = toNumberSafe(next.precio_total);
         if (total != null) next.precio_kg = total / kgTotal;
       }
-      // 4) PMT: si cambia precio_kg y hay kg_total → recalcular precio_total + precio_unit
       if (isPMT && field === "precio_kg" && precioKg != null && kgTotal != null) {
         next.precio_total = precioKg * kgTotal;
         if (cantidad > 0) next.precio_unit = next.precio_total / cantidad;
@@ -363,7 +413,6 @@ const OrdenesCompra = () => {
     }));
   };
 
-  /** Selección por fila */
   const addKeys = (keys) => setSelectedKeys(prev => {
     const next = new Set(prev); for (const k of keys) if (k) next.add(k); return next;
   });
@@ -372,43 +421,36 @@ const OrdenesCompra = () => {
   });
   const clearSelection = () => setSelectedKeys(new Set());
 
-  /** Totales (solo filas seleccionadas) */
   const seleccionadas = useMemo(() => rows.filter(r => selectedKeys.has(r.key)), [rows, selectedKeys]);
   const totalSeleccion = useMemo(
     () => seleccionadas.reduce((acc, r) => acc + (Number(r.precio_total) || 0), 0),
     [seleccionadas]
   );
 
-  /** Crear OC (payload mínimo) */
+  const netoSel = totalSeleccion; 
+  const ivaSel  = Math.round(netoSel * IVA_RATE);
+  const totalSel = netoSel + ivaSel;
+
   const generarOC = async () => {
     setError("");
     if (!proveedorSel) { setError("Debes seleccionar un proveedor."); return; }
-    if (!numeroOC.trim()) { setError("Debes indicar Nº OC."); return; }
     if (seleccionadas.length === 0) { setError("Selecciona al menos un ítem."); return; }
 
-    // Validaciones simples
     for (const r of seleccionadas) {
       if (toNumberSafe(r.cantidad) == null) { setError("Hay filas sin cantidad válida."); return; }
       if (toNumberSafe(r.precio_total) == null && toNumberSafe(r.precio_unit) == null) {
         setError("Hay filas sin precio. Completa precio unitario o total."); return;
       }
       if (r.tipo === "Acero" && r._isPMTGroup) {
-        // sugerimos kg_total para calcular $/kg
         if (toNumberSafe(r.kg_total) == null) {
-          // no bloqueamos, pero puedes exigirlo si tu flujo lo requiere
-          // setError("Ingresa Kg totales para PMT.");
-          // return;
         }
       }
     }
 
-    // Normaliza números
     const norm = (v) => (toNumberSafe(v) ?? 0);
 
-    // Armado de líneas
     const items = seleccionadas.map(r => ({
       tipo: r.tipo === "Perno" ? "perno" : (r.tipo === "Componente" ? "componente" : "pmt"),
-      // id_item: si es una fila agrupada de PMT, opcionalmente puedes enviar null y acompañar ids_asociados
       id_item: r._isPMTGroup ? null : (r.ops?.[0]?.id ?? null),
       ids_asociados: r._isPMTGroup ? (r.ops || []).map(op => op.id) : undefined,
       ot: r.ot,
@@ -424,30 +466,61 @@ const OrdenesCompra = () => {
     }));
 
     const payload = {
-      numero_oc: numeroOC.trim(),
       id_proveedor: proveedorSel.id_proveedor,
       fecha_compra: fechaCompra,
-      moneda,
-      observacion,
       items,
     };
 
     try {
-      // POST /oc  (ajusta la URL según tu router)
-      await api.post("/oc/create", payload);
-      // Tras crear OC, ideal: refrescar la tabla para que esos ítems desaparezcan (de “En cotización” pasan a “Comprado”).
+      const { data } = await api.post("/oc/create", payload);
+
+      exportarOCpdf(
+        {
+          numero_oc: data?.numero_oc,
+          neto: data?.neto ?? 0,
+          iva_monto: data?.iva_monto ?? 0,
+          total: data?.total ?? 0,
+        },
+        proveedorSel,
+        fechaCompra,
+        items  
+      );
+      const num = data?.numero_oc ?? "(sin número)";
+      const neto = data?.neto ?? 0;
+const iva  = data?.iva_monto ?? 0;
+const tot  = data?.total ?? 0;
+    
+await Swal.fire({
+  icon: "success",
+  title: "OC creada",
+  html: `
+    <div style="font-size:1.05rem">Nº <b>${num}</b></div>
+    <div class="mt-2" style="text-align:left">
+      <div><b>Neto:</b> ${neto.toLocaleString("es-CL")}</div>
+      <div><b>IVA (19%):</b> ${iva.toLocaleString("es-CL")}</div>
+      <hr style="margin:6px 0" />
+      <div><b>Total:</b> ${tot.toLocaleString("es-CL")}</div>
+    </div>`,
+  timer: 4000,
+  timerProgressBar: true,
+  showConfirmButton: false,
+});
+    
       await generarTablaOC();
       clearSelection();
     } catch (e) {
       console.error(e);
-      setError("No se pudo crear la Orden de Compra.");
+      await Swal.fire({
+        icon: "error",
+        title: "No se pudo crear la OC",
+        text: e?.response?.data || "Inténtalo nuevamente.",
+      });
     }
+    
   };
 
-  /** Proveedor creado desde el modal */
   const onProveedorCreado = (prov) => {
     if (!prov) return;
-    // asegura forma { id_proveedor, nombre, ... }
     setProveedores(prev => [prov, ...prev]);
     setProveedorSel(prov);
   };
@@ -460,7 +533,6 @@ const OrdenesCompra = () => {
         </div>
 
         <div className="card-body">
-          {/* Selector de proveedor y cabecera OC */}
           <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
             <div>
               <label className="form-label mb-1">Proveedor</label>
@@ -486,31 +558,12 @@ const OrdenesCompra = () => {
             </div>
 
             <div>
-              <label className="form-label mb-1">Nº OC</label>
-              <input className="form-control form-control-sm" value={numeroOC} onChange={(e)=>setNumeroOC(e.target.value)} />
-            </div>
-
-            <div>
               <label className="form-label mb-1">Fecha compra</label>
               <input type="date" className="form-control form-control-sm" value={fechaCompra} onChange={(e)=>setFechaCompra(e.target.value)} />
             </div>
 
-            <div>
-              <label className="form-label mb-1">Moneda</label>
-              <select className="form-select form-select-sm" value={moneda} onChange={(e)=>setMoneda(e.target.value)}>
-                <option value="CLP">CLP</option>
-                <option value="USD">USD</option>
-                <option value="EUR">EUR</option>
-              </select>
-            </div>
-
-            <div className="flex-grow-1">
-              <label className="form-label mb-1">Observación</label>
-              <input className="form-control form-control-sm" value={observacion} onChange={(e)=>setObservacion(e.target.value)} />
-            </div>
           </div>
 
-          {/* Selects de OT/Equipo (multi) */}
           {combinaciones.length > 0 && (
             <SelectCotizaciones
               index={0}
@@ -561,121 +614,38 @@ const OrdenesCompra = () => {
 
           {error && <div className="alert alert-danger py-2">{error}</div>}
 
-          {/* Tabla interactiva */}
-          <div className="table-wrap">
-            <table className="table table-sm table-bordered align-middle">
-              <thead>
-                <tr>
-                  <th style={{ width: 36 }} className="text-center">
-                    <input
-                      type="checkbox"
-                      checked={rows.length>0 && rows.every(r => selectedKeys.has(r.key))}
-                      onChange={(e) => {
-                        if (e.target.checked) setSelectedKeys(new Set(rows.map(r => r.key)));
-                        else setSelectedKeys(new Set());
-                      }}
-                    />
-                  </th>
-                  <th>OT</th>
-                  <th>Equipo</th>
-                  <th>Material / Característica</th>
-                  <th className="text-end">Cantidad</th>
-                  <th>Unidad</th>
-                  <th className="text-end">Precio unitario</th>
-                  <th className="text-end">Precio total</th>
-                  <th className="text-end">Kg totales (PMT)</th>
-                  <th className="text-end">$ / kg (PMT)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr><td colSpan={10} className="text-center">Cargando…</td></tr>
-                ) : rows.length === 0 ? (
-                  <tr><td colSpan={10} className="text-center">Sin datos para mostrar</td></tr>
-                ) : (
-                  rows.map((r, i) => {
-                    const checked = selectedKeys.has(r.key);
-                    const isPMT = r.tipo === "Acero";
-                    return (
-                      <tr key={r.key ?? `ROW|${i}`}>
-                        <td className="text-center">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={(e)=> {
-                              const next = new Set(selectedKeys);
-                              if (e.target.checked) next.add(r.key); else next.delete(r.key);
-                              setSelectedKeys(next);
-                            }}
-                          />
-                        </td>
-                        <td>{r.ot}</td>
-                        <td>{r.equipo}</td>
-                        <td>{r.mat_o_caract}</td>
-                        <td className="text-end">{fmtCL(r.cantidad)}</td>
-                        <td>{r.unidad}</td>
-                        <td className="text-end">
-                          <input
-                            className="form-control form-control-sm text-end"
-                            value={numberOrEmpty(r.precio_unit)}
-                            onChange={(e)=> setRowField(r.key, "precio_unit", e.target.value)}
-                          />
-                        </td>
-                        <td className="text-end">
-                          <input
-                            className="form-control form-control-sm text-end"
-                            value={numberOrEmpty(r.precio_total)}
-                            onChange={(e)=> setRowField(r.key, "precio_total", e.target.value)}
-                          />
-                        </td>
-                        <td className="text-end">
-                          <input
-                            className="form-control form-control-sm text-end"
-                            value={isPMT ? numberOrEmpty(r.kg_total) : ""}
-                            onChange={(e)=> setRowField(r.key, "kg_total", e.target.value)}
-                            disabled={!isPMT}
-                            placeholder={isPMT ? "" : "—"}
-                          />
-                        </td>
-                        <td className="text-end">
-                          <input
-                            className="form-control form-control-sm text-end"
-                            value={isPMT ? numberOrEmpty(r.precio_kg) : ""}
-                            onChange={(e)=> setRowField(r.key, "precio_kg", e.target.value)}
-                            disabled={!isPMT}
-                            placeholder={isPMT ? "" : "—"}
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan={7} />
-                  <th className="text-end">Total seleccionado</th>
-                  <th className="text-end">{fmtCL(totalSeleccion)}</th>
-                  <td />
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+<TablaOrdenesCompra
+  rows={rows}
+  loading={loading}
+  selectedKeys={selectedKeys}
+  onSelectionChange={setSelectedKeys}
+  onFieldChange={setRowField}
+  totalSeleccion={totalSeleccion}
+/>
 
-          {/* Botón crear OC */}
-          <div className="d-flex justify-content-center mt-3">
-            <button className="btn btn-success" onClick={generarOC} disabled={selectedKeys.size === 0}>
-              Generar Orden de Compra
-            </button>
-          </div>
+<div className="d-flex justify-content-end gap-4 mt-2">
+  <div><b>Neto:</b> {netoSel.toLocaleString("es-CL")}</div>
+  <div><b>IVA (19%):</b> {ivaSel.toLocaleString("es-CL")}</div>
+  <div><b>Total:</b> {totalSel.toLocaleString("es-CL")}</div>
+</div>
+
+<div className="d-flex justify-content-center mt-3">
+  <button
+    className="btn btn-success"
+    onClick={generarOC}
+    disabled={selectedKeys.size === 0}
+  >
+    Generar Orden de Compra
+  </button>
+</div>
         </div>
       </div>
 
       <ModalProveedor
-        show={showModalProv}
-        onClose={()=>setShowModalProv(false)}
-        onCreated={onProveedorCreado}
-      />
+  show={showModalProv}
+  onClose={() => setShowModalProv(false)}
+  onCreated={onProveedorCreado}
+/>
     </div>
   );
 };

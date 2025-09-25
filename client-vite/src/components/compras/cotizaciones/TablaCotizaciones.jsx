@@ -11,8 +11,15 @@ const TablaCotizaciones = ({
   const [filtroTipo, setFiltroTipo] = useState("TODOS");
   const [filtroCategoria, setFiltroCategoria] = useState("TODAS");
   const [busqueda, setBusqueda] = useState("");
-  const estadoLabel = (e) => (e === "Cotizado" ? "En cotización" : e || "");
-  const isDisabledRow = (r) => r.estado === "Cotizado";
+
+const estadoLabel = (e) => e || "";
+
+const isEnCotizacion = (e = "") => {
+  const s = String(e).trim().toLowerCase();
+  return s === "en cotización" || s === "en cotizacion";
+};
+
+const isDisabledRow = (r) => isEnCotizacion(r?.estado);
 
 
   const valoresTipo = useMemo(

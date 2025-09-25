@@ -61,8 +61,9 @@ const Cotizaciones = () => {
         console.warn("Algunas actualizaciones fallaron:", fallas);
       }
   
-      setRows(prev => prev.map(r => (selectedKeys.has(r.key) ? { ...r, estado: "Cotizado" } : r)));
-  
+      setRows(prev => prev.map(r =>
+        selectedKeys.has(r.key) ? { ...r, estado: "En cotización" } : r
+      ));  
     } catch (e) {
       console.error("No se pudo actualizar estado_compra:", e);
     }

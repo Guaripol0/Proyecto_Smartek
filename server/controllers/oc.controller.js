@@ -1,10 +1,10 @@
-import pool  from "../db.js";
+import pool from "../db.js";
 
 const validTipos = new Set(["pmt", "perno", "componente"]);
 
 const mapTabla = {
-  pmt:        { table: "pmt",        idcol: "id_pmt" },
-  perno:      { table: "pernos",     idcol: "id_pernos" },
+  pmt: { table: "pmt", idcol: "id_pmt" },
+  perno: { table: "pernos", idcol: "id_pernos" },
   componente: { table: "componente", idcol: "id_componente" },
 };
 
@@ -17,35 +17,36 @@ async function updateEstadoMasivo(client, tipo, ids, estado) {
   );
 }
 
+const roundCLP = (v) => Math.round(Number(v) || 0);
+
 
 export const crearOC = async (req, res) => {
   const client = await pool.connect();
   try {
-    const {
-      numero_oc,
-      id_proveedor,
-      fecha_compra,
-      moneda = "CLP",
-      observacion = null,
-      items = [],
-    } = req.body || {};
-
-    // Validaciones mínimas
-    if (!numero_oc || !id_proveedor || !fecha_compra || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).send("Faltan datos: numero_oc, id_proveedor, fecha_compra, items[]");
+    const { id_proveedor, fecha_compra, items = [] } = req.body || {};
+    if (!id_proveedor || !fecha_compra || !Array.isArray(items) || items.length === 0) {
+      return res.status(400).send("Faltan datos: id_proveedor, fecha_compra, items[]");
     }
 
     await client.query("BEGIN");
 
-    // Inserta cabecera
+    const ym = ymFromDateStr(fecha_compra);
+    const seq = await nextMonthlyOcSeq(client, ym);
+    const numero_oc = buildNumeroOC(fecha_compra, seq);
+
     const { rows: ocRows } = await client.query(
-      `INSERT INTO oc (numero_oc, id_proveedor, fecha_compra, moneda, observacion)
-       VALUES ($1,$2,$3,$4,$5)
+      `INSERT INTO oc (numero_oc, id_proveedor, fecha_compra, neto, iva_rate, iva_monto, total)
+       VALUES ($1,$2,$3, 0, 0.19, 0, 0)
        RETURNING id_oc, numero_oc`,
-      [numero_oc, id_proveedor, fecha_compra, moneda, observacion]
+      [numero_oc, id_proveedor, fecha_compra]
     );
     const oc = ocRows[0];
+
     const toUpdate = { pmt: new Set(), perno: new Set(), componente: new Set() };
+
+    // --- DECLARAR sumNeto ANTES DEL LOOP ---
+    let sumNeto = 0;
+
     for (const it of items) {
       const {
         tipo, id_item, ids_asociados,
@@ -53,17 +54,13 @@ export const crearOC = async (req, res) => {
         cantidad, precio_unit, kg_total
       } = it || {};
 
-      if (!validTipos.has(tipo)) {
-        throw new Error(`Tipo inválido: ${tipo}`);
-      }
+      if (!validTipos.has(tipo)) throw new Error(`Tipo inválido: ${tipo}`);
+
       const qty = Number(cantidad);
       const pu  = Number(precio_unit);
-      if (!Number.isFinite(qty) || qty <= 0) {
-        throw new Error(`Cantidad inválida: ${cantidad}`);
-      }
-      if (!Number.isFinite(pu) || pu < 0) {
-        throw new Error(`Precio unitario inválido: ${precio_unit}`);
-      }
+      if (!Number.isFinite(qty) || qty <= 0) throw new Error(`Cantidad inválida: ${cantidad}`);
+      if (!Number.isFinite(pu)  || pu  <  0) throw new Error(`Precio unitario inválido: ${precio_unit}`);
+
       let idItemForLine = id_item ?? null;
       if ((idItemForLine == null || idItemForLine === "") && Array.isArray(ids_asociados) && ids_asociados.length > 0) {
         idItemForLine = Number(ids_asociados[0]);
@@ -75,59 +72,60 @@ export const crearOC = async (req, res) => {
       let kg_unitario = null;
       if (kg_total != null && kg_total !== "") {
         const kgt = Number(kg_total);
-        if (Number.isFinite(kgt) && kgt > 0) {
-          kg_unitario = kgt / qty;
+        if (Number.isFinite(kgt) && kgt > 0) kg_unitario = kgt / qty;
+      }
+
+      const { rows: detRows } = await client.query(
+        `INSERT INTO oc_detalle
+           (id_oc, tipo, id_item, ot, equipo, categoria, mat_o_caract, unidad, cantidad, precio_unit, kg_unitario)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+         RETURNING id_detalle`,
+        [oc.id_oc, tipo, idItemForLine, ot, equipo, categoria, mat_o_caract, unidad, qty, pu, kg_unitario]
+      );
+      const id_detalle = detRows[0].id_detalle;
+
+      if (Array.isArray(ids_asociados) && ids_asociados.length) {
+        for (const realId of ids_asociados) {
+          await client.query(
+            `INSERT INTO oc_detalle_item(id_detalle, tipo, id_item)
+             VALUES ($1,$2,$3)
+             ON CONFLICT DO NOTHING`,
+            [id_detalle, tipo, Number(realId)]
+          );
+          toUpdate[tipo].add(Number(realId));
         }
+      } else if (id_item) {
+        await client.query(
+          `INSERT INTO oc_detalle_item(id_detalle, tipo, id_item)
+           VALUES ($1,$2,$3)
+           ON CONFLICT DO NOTHING`,
+          [id_detalle, tipo, Number(id_item)]
+        );
+        toUpdate[tipo].add(Number(id_item));
       }
 
-			const { rows: detRows } = await client.query(
-				`INSERT INTO oc_detalle
-					(id_oc, tipo, id_item, ot, equipo, categoria, mat_o_caract, unidad, cantidad, precio_unit, kg_unitario)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-				RETURNING id_detalle`,
-				[ oc.id_oc, tipo, idItemForLine, ot, equipo, categoria, mat_o_caract, unidad, qty, pu, kg_unitario ]
-			);
-
-			const id_detalle = detRows[0].id_detalle;
-
-			// ids_asociados: array de ids reales (p.ej. todos los PMT que cubre esta línea)
-if (Array.isArray(ids_asociados) && ids_asociados.length) {
-  for (const realId of ids_asociados) {
-    await client.query(
-      `INSERT INTO oc_detalle_item(id_detalle, tipo, id_item)
-       VALUES ($1,$2,$3)
-       ON CONFLICT DO NOTHING`,
-      [id_detalle, tipo, Number(realId)]
-    );
-    toUpdate[tipo].add(Number(realId));  // acumula para update masivo
-  }
-} else if (id_item) {
-  // también guardamos la 1-a-1 si vino id_item
-  await client.query(
-    `INSERT INTO oc_detalle_item(id_detalle, tipo, id_item)
-     VALUES ($1,$2,$3)
-     ON CONFLICT DO NOTHING`,
-    [id_detalle, tipo, Number(id_item)]
-  );
-  toUpdate[tipo].add(Number(id_item));
-}
-
-
-      if (Array.isArray(ids_asociados) && ids_asociados.length > 0) {
-        ids_asociados.forEach(id => toUpdate[tipo].add(Number(id)));
-      } else {
-        toUpdate[tipo].add(Number(idItemForLine));
-      }
+      // --- ACUMULAR DENTRO DEL LOOP ---
+      sumNeto += roundCLP(qty * pu);
     }
 
-		await updateEstadoMasivo(client, 'pmt',        Array.from(toUpdate.pmt),        'Comprado');
-await updateEstadoMasivo(client, 'perno',      Array.from(toUpdate.perno),      'Comprado');
-await updateEstadoMasivo(client, 'componente', Array.from(toUpdate.componente), 'Comprado');
+    await updateEstadoMasivo(client, 'pmt',        Array.from(toUpdate.pmt),        'Comprado');
+    await updateEstadoMasivo(client, 'perno',      Array.from(toUpdate.perno),      'Comprado');
+    await updateEstadoMasivo(client, 'componente', Array.from(toUpdate.componente), 'Comprado');
 
+    // --- CALCULAR IVA Y TOTAL ---
+    const iva_rate  = 0.19;
+    const iva_monto = roundCLP(sumNeto * iva_rate);
+    const total     = sumNeto + iva_monto;
 
+    await client.query(
+      `UPDATE oc
+          SET neto = $1, iva_rate = $2, iva_monto = $3, total = $4
+        WHERE id_oc = $5`,
+      [sumNeto, iva_rate, iva_monto, total, oc.id_oc]
+    );
 
     await client.query("COMMIT");
-    res.status(201).json({ id_oc: oc.id_oc, numero_oc: oc.numero_oc });
+    res.status(201).json({ id_oc: oc.id_oc, numero_oc: oc.numero_oc, neto: sumNeto, iva_rate, iva_monto, total });
   } catch (e) {
     await client.query("ROLLBACK");
     console.error(e);
@@ -136,6 +134,34 @@ await updateEstadoMasivo(client, 'componente', Array.from(toUpdate.componente), 
     client.release();
   }
 };
+
+
+function padSeq(n) {
+  return String(n).padStart(3, "0");
+}
+
+function ymFromDateStr(dateStr) {
+  const [y, m] = dateStr.split("-");
+  return `${y}-${m}`;
+}
+
+async function nextMonthlyOcSeq(client, ym) {
+  const q = `
+    INSERT INTO oc_month_seq (ym, last_seq)
+    VALUES ($1, 1)
+    ON CONFLICT (ym)
+    DO UPDATE SET last_seq = oc_month_seq.last_seq + 1
+    RETURNING last_seq;
+  `;
+  const { rows } = await client.query(q, [ym]);
+  return rows[0].last_seq;  // 1, 2, 3, ...
+}
+
+function buildNumeroOC(fechaCompra, seq) {
+  const ym = ymFromDateStr(fechaCompra); // 'YYYY-MM'
+  return `${ym}${padSeq(seq)}`;          // 'YYYY-MM' + '001'
+}
+
 
 
 export const crearRecepciones = async (req, res) => {
