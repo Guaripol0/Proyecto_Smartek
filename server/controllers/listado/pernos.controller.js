@@ -112,7 +112,7 @@ export const update_estado_perno = async (req, res) => {
   const { id_pernos } = req.params;
   const { estado_compra } = req.body;
 
-  const ALLOWED = ['Sin cotizar', 'Cotizado', 'Comprado', 'Recibido'];
+  const ALLOWED = ['Sin cotizar', 'En cotización', 'Comprado', 'Recibido'];
   if (!ALLOWED.includes(estado_compra)) {
     return res.status(400).send("estado_compra inválido");
   }

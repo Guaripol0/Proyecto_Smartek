@@ -15,6 +15,19 @@ const firstId = (o, candidates) => {
   return null;
 };
 
+// Extrae un ID usable desde la fila (ajústalo si tu key real es otra)
+const getRowId = (r) =>
+  r.id_listado ?? r.id_pmt ?? r.id_perno ?? r.id_componente ?? r.id ?? r.key;
+
+// Decide la ruta correcta según el tipo de ítem (ajusta los nombres si difieren)
+const getUpdateEstadoEndpoint = (r) => {
+  const id = getRowId(r);
+  const tipo = String(r.tipo || '').toLowerCase();
+  if (tipo === 'pmt' || r.id_pmt != null) return `/listado/pmt/update-estado/${id}`;
+  if (tipo === 'perno' || r.id_perno != null) return `/listado/pernos/update-estado/${id}`;
+  return `/listado/componentes/update-estado/${id}`;
+};
+
 const Cotizaciones = () => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [equiposPorOt, setEquiposPorOt] = useState({});
@@ -32,6 +45,7 @@ const Cotizaciones = () => {
     if (seleccionadas.length === 0) return;
   
     try {
+      // 1) Construir set de operaciones únicas table|id desde las filas seleccionadas
       const opsSet = new Set();
       for (const r of seleccionadas) {
         (r.ops || []).forEach(op => {
@@ -43,6 +57,7 @@ const Cotizaciones = () => {
         return { table, id };
       });
   
+      // 2) Disparar PUT en paralelo
       const results = await Promise.allSettled(
         ops.map(({ table, id }) => {
           if (table === "pmt") {
@@ -50,24 +65,40 @@ const Cotizaciones = () => {
           } else if (table === "perno") {
             return api.put(`/listado/pernos/update-estado/${id}`, { estado_compra: "En cotización" });
           } else if (table === "componente") {
+            // OJO: la ruta correcta es singular "componente"
             return api.put(`/listado/componente/update-estado/${id}`, { estado_compra: "En cotización" });
           }
           return Promise.resolve();
         })
       );
   
+      // 3) Marcar cuáles operaciones fueron OK
+      const okPairSet = new Set();
+      results.forEach((res, i) => {
+        if (res.status === "fulfilled") okPairSet.add(`${ops[i].table}|${ops[i].id}`);
+      });
+  
       const fallas = results.filter(r => r.status === "rejected");
       if (fallas.length) {
         console.warn("Algunas actualizaciones fallaron:", fallas);
       }
   
-      setRows(prev => prev.map(r =>
-        selectedKeys.has(r.key) ? { ...r, estado: "En cotización" } : r
-      ));  
+      // 4) Reflejar "En cotización" SOLO si TODAS sus ops salieron bien
+      setRows(prev =>
+        prev.map(r => {
+          if (!selectedKeys.has(r.key)) return r;
+          const misOps = r.ops || [];
+          const todasOk =
+            misOps.length > 0 && misOps.every(op => okPairSet.has(`${op.table}|${op.id}`));
+          return todasOk ? { ...r, estado: "En cotización" } : r;
+        })
+      );
+  
     } catch (e) {
       console.error("No se pudo actualizar estado_compra:", e);
     }
   
+    // 5) Generar el PDF (sin cambios)
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     doc.setFontSize(12);
     doc.text("Cotización - Ítems seleccionados", 40, 40);
@@ -88,8 +119,13 @@ const Cotizaciones = () => {
     const fecha = new Date().toISOString().slice(0,10);
     doc.save(`cotizacion_seleccionados_${fecha}.pdf`);
   
+    // 6) Si recargas la tabla luego, mantenlo
     await generarCotizacion();
+  
+    // 7) Limpia la selección para evitar re-exportar por error
+    setSelectedKeys(new Set());
   };
+  
   
   
 

@@ -143,7 +143,7 @@ export const update_estado_componente = async (req, res) => {
   const { id_componente } = req.params;
   const { estado_compra } = req.body;
 
-  const ALLOWED = ['Sin cotizar', 'Cotizado', 'Comprado', 'Recibido'];
+  const ALLOWED = ['Sin cotizar', 'En cotización', 'Comprado', 'Recibido'];
   if (!ALLOWED.includes(estado_compra)) {
     return res.status(400).send("estado_compra inválido");
   }
