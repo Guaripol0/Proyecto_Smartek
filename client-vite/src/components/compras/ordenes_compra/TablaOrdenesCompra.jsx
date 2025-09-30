@@ -9,9 +9,9 @@ const fmtCL = (v) =>
 const TablaOrdenesCompra = ({
   rows,
   loading,
-  selectedKeys,              // Set<string>
-  onSelectionChange,         // (nextSet:Set<string>) => void
-  onFieldChange,             // (key:string, field:string, value:any) => void
+  selectedKeys,              
+  onSelectionChange,         
+  onFieldChange,             
   totalSeleccion,
 }) => {
   const allChecked = useMemo(

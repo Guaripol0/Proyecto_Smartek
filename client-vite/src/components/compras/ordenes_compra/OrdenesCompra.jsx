@@ -38,12 +38,12 @@ const OrdenesCompra = () => {
   const [proveedores, setProveedores] = useState([]);
   const [proveedorSel, setProveedorSel] = useState(null);
   const [showModalProv, setShowModalProv] = useState(false);
-  const [fechaCompra, setFechaCompra] = useState(() => new Date().toISOString().slice(0,10));
+  const [fechaCompra, setFechaCompra] = useState(() => new Date().toISOString().slice(0, 10));
 
   const [loading, setLoading] = useState(false);
-  const [rows, setRows] = useState([]); 
+  const [rows, setRows] = useState([]);
   const [selectedKeys, setSelectedKeys] = useState(new Set());
-  const [error, setError] = useState("");const IVA_RATE = 0.19;
+  const [error, setError] = useState(""); const IVA_RATE = 0.19;
 
 
   const fmtCLP = (n) => (Number(n) || 0).toLocaleString("es-CL");
@@ -53,18 +53,18 @@ const OrdenesCompra = () => {
     const [y, m, d] = iso.split("-");
     return `${d}-${m}-${y}`;
   };
-  
+
   function exportarOCpdf({ numero_oc, neto, iva_monto, total }, proveedor, fechaCompra, items) {
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     const W = doc.internal.pageSize.getWidth();
     const M = 40; // margen izquierdo base
-  
+
     // --- Tipografías ---
     // Por defecto jsPDF usa Helvetica; si quieres Arial exacto,
     // debes registrar la fuente TTF (doc.addFileToVFS + doc.addFont) y luego:
     // doc.setFont("arial", "normal");
     doc.setFont("helvetica", "normal");
-  
+
     // --- Encabezado empresa ---
     // "SMARTEK SPA" con T y K en rojo como tu Excel
     doc.setFontSize(24);
@@ -79,7 +79,7 @@ const OrdenesCompra = () => {
     const w2 = doc.getTextWidth("T");
     doc.setTextColor(0, 0, 0);
     doc.text("EK SPA", x0 + w1 + w2 + 4, baseY);
-  
+
     doc.setFontSize(11);
     doc.setFont("helvetica", "normal");
     let y = baseY + 18;
@@ -87,20 +87,20 @@ const OrdenesCompra = () => {
     doc.text("Direccion:  Avda. Carbonifera # 947 LT 3 MZ 4 Parque Ind. Coronel", x0, y); y += 16;
     doc.text("Comuna: Coronel   Ciudad:  Concepcion - VIII Region - Chile", x0, y); y += 16;
     doc.text("Giro:  Venta al por Mayor de Maquinaria, Equipo y Materiales Agropecuarios", x0, y);
-  
+
     // --- Caja ORDEN DE COMPRA + Nº ---
     const boxW = 260, boxH = 70;
-    const boxX = W/2 - boxW/2;
+    const boxX = W / 2 - boxW / 2;
     const boxY = baseY + 10;
-    doc.setDrawColor(0,0,0);
+    doc.setDrawColor(0, 0, 0);
     doc.setLineWidth(1.2);
     doc.rect(boxX, boxY, boxW, boxH); // caja
     doc.setFont("helvetica", "bold");
     doc.setFontSize(14);
-    doc.text("ORDEN DE COMPRA", boxX + boxW/2, boxY + 22, { align: "center" });
+    doc.text("ORDEN DE COMPRA", boxX + boxW / 2, boxY + 22, { align: "center" });
     doc.setFontSize(16);
-    doc.text(numero_oc || "-", boxX + boxW/2, boxY + 46, { align: "center" });
-  
+    doc.text(numero_oc || "-", boxX + boxW / 2, boxY + 46, { align: "center" });
+
     // --- Bloque proveedor / fecha / contacto (mismo orden del Excel) ---
     y = boxY + boxH + 30;
     const prov = (proveedor?.nombre || "").toUpperCase();
@@ -113,25 +113,25 @@ const OrdenesCompra = () => {
     doc.setFont("helvetica", "normal"); doc.text(` ${proveedor?.rut || "-"}`, x0 + 70, y);
     doc.setFont("helvetica", "bold"); doc.text("Contacto:", W - 200, y);
     doc.setFont("helvetica", "normal"); doc.text(` ${proveedor?.contacto || "-"}`, W - 120, y);
-  
-    const head = [["Item","Descripción","Cant.","Precio unit.($)","Precio Total unit.($)","OT"]];
+
+    const head = [["Item", "Descripción", "Cant.", "Precio unit.($)", "Precio Total unit.($)", "OT"]];
     const colStyles = {
       0: { cellWidth: 50, halign: "center" },
-      1: { cellWidth: 280, halign: "left" , overflow: "linebreak" },
+      1: { cellWidth: 280, halign: "left", overflow: "linebreak" },
       2: { cellWidth: 50, halign: "right" },
       3: { cellWidth: 100, halign: "right" },
       4: { cellWidth: 120, halign: "right" },
       5: { cellWidth: 70, halign: "center" },
     };
-  
+
     const body = items.map((r, i) => {
       const desc = `${r.categoria ? r.categoria + " " : ""}${r.mat_o_caract || ""}`.trim();
-      const qty  = Number(r.cantidad) || 0;
-      const pu   = Number(r.precio_unit ?? (Number(r.precio_total) / (qty || 1))) || 0;
-      const pt   = Number(r.precio_total ?? (pu * qty)) || 0;
-      const ot   = (r.ot || "").toString().replace(/^OT\s*/i,"");
+      const qty = Number(r.cantidad) || 0;
+      const pu = Number(r.precio_unit ?? (Number(r.precio_total) / (qty || 1))) || 0;
+      const pt = Number(r.precio_total ?? (pu * qty)) || 0;
+      const ot = (r.ot || "").toString().replace(/^OT\s*/i, "");
       return [
-        String(i+1),
+        String(i + 1),
         desc,
         fmtCLP(qty),
         fmtCLPRightDollar(pu),
@@ -139,41 +139,41 @@ const OrdenesCompra = () => {
         ot
       ];
     });
-  
+
     autoTable(doc, {
       head,
       body,
       startY: y + 22,
       margin: { left: M, right: M },
       styles: { fontSize: 10, cellPadding: 6, lineWidth: 0.4, valign: "middle" },
-      headStyles: { fillColor: [255,255,255], textColor: [0,0,0], lineWidth: 0.8 },
+      headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], lineWidth: 0.8 },
       theme: "grid",
       columnStyles: colStyles,
     });
-  
+
     const yBot = (doc.lastAutoTable?.finalY || y + 22) + 12;
-  
-    doc.setFont("helvetica","normal");
+
+    doc.setFont("helvetica", "normal");
     doc.text("Forma de Pago: Transferencia", M, yBot);
     doc.text("Incluir N° de OC en Factura", M, yBot + 16);
-    doc.text("Según Cotizacion N°",          M, yBot + 32);
-  
+    doc.text("Según Cotizacion N°", M, yBot + 32);
+
     const tx = W - (M + 220);
-    doc.setFont("helvetica","bold");
+    doc.setFont("helvetica", "bold");
     doc.text("Precio Neto", tx, yBot);
-    doc.text("19 % IVA",    tx, yBot + 16);
-    doc.text("Sub-Total",   tx, yBot + 32);
-  
-    doc.setFont("helvetica","normal");
+    doc.text("19 % IVA", tx, yBot + 16);
+    doc.text("Sub-Total", tx, yBot + 32);
+
+    doc.setFont("helvetica", "normal");
     const vx = tx + 130;
-    doc.text(fmtCLPRightDollar(neto),     vx, yBot,      { align: "right" });
-    doc.text(fmtCLPRightDollar(iva_monto),vx, yBot + 16, { align: "right" });
-    doc.text(fmtCLPRightDollar(total),    vx, yBot + 32, { align: "right" });
-  
+    doc.text(fmtCLPRightDollar(neto), vx, yBot, { align: "right" });
+    doc.text(fmtCLPRightDollar(iva_monto), vx, yBot + 16, { align: "right" });
+    doc.text(fmtCLPRightDollar(total), vx, yBot + 32, { align: "right" });
+
     const fileName = `${numero_oc} ${prov}`.trim();
     doc.save(`${fileName}.pdf`);
   }
-  
+
 
   useEffect(() => {
     api.get("/ot/activas").then(res => setOtsDisponibles(res.data || [])).catch(console.error);
@@ -208,7 +208,7 @@ const OrdenesCompra = () => {
     setCombinaciones([...combinaciones, { ot: ultimaOt, equipo: null }]);
   };
   const eliminarFilaCombo = (index) => {
-    setCombinaciones(prev => prev.filter((_, i)=> i !== index));
+    setCombinaciones(prev => prev.filter((_, i) => i !== index));
   };
 
   const mapCategoriaPMT = (m) => {
@@ -294,13 +294,11 @@ const OrdenesCompra = () => {
           mat_o_caract: g.caracteristicas,
           cantidad: barras_6m,
           unidad: "barra 6m",
-          // inputs editables
           precio_unit: "",
           precio_total: "",
           kg_total: "",
           precio_kg: "",
-          // para backend
-          ops: Array.from(g.ids).map((id) => ({ table: "pmt", id })), // ids subyacentes
+          ops: Array.from(g.ids).map((id) => ({ table: "pmt", id })), 
           _isPMTGroup: true,
         };
       });
@@ -309,7 +307,7 @@ const OrdenesCompra = () => {
       for (const r of resultados) {
         r.pmt.forEach((p, i) => {
           const mat = String(p?.material ?? "").trim().toUpperCase();
-          if (mat === "F" || mat === "M") return; 
+          if (mat === "F" || mat === "M") return;
           const anyId = firstId(p, ["id", "id_pmt", "id_listado_pmt", "id_pmt_mh", "id_material"]) ?? `${r.id_equipo}-L-${i}`;
           const listIdPmt = firstId(p, ["id_listado", "id_listado_pmt"]);
           pmtsOtros.push({
@@ -319,7 +317,7 @@ const OrdenesCompra = () => {
             categoria: mapCategoriaPMT(mat),
             mat_o_caract: p?.caracteristicas ?? "",
             cantidad: p?.requerido ?? "",
-            unidad: "", 
+            unidad: "",
             precio_unit: "",
             precio_total: "",
             kg_total: "",
@@ -344,7 +342,7 @@ const OrdenesCompra = () => {
             unidad: c?.unidad ?? "",
             precio_unit: "",
             precio_total: "",
-            kg_total: "", 
+            kg_total: "",
             precio_kg: "",
             ops: [{ table: "componente", id: anyId }],
           });
@@ -390,9 +388,9 @@ const OrdenesCompra = () => {
       const isPMT = r.tipo === "Acero";
       const precioUnit = toNumberSafe(field === "precio_unit" ? rawValue : r.precio_unit);
       const precioTotal = toNumberSafe(field === "precio_total" ? rawValue : r.precio_total);
-      const kgTotal    = toNumberSafe(field === "kg_total" ? rawValue : r.kg_total);
-      const precioKg   = toNumberSafe(field === "precio_kg" ? rawValue : r.precio_kg);
-      const cantidad   = toNumberSafe(r.cantidad) ?? 0;
+      const kgTotal = toNumberSafe(field === "kg_total" ? rawValue : r.kg_total);
+      const precioKg = toNumberSafe(field === "precio_kg" ? rawValue : r.precio_kg);
+      const cantidad = toNumberSafe(r.cantidad) ?? 0;
 
       if (field === "precio_unit" && precioUnit != null) {
         next.precio_total = precioUnit * cantidad;
@@ -427,8 +425,8 @@ const OrdenesCompra = () => {
     [seleccionadas]
   );
 
-  const netoSel = totalSeleccion; 
-  const ivaSel  = Math.round(netoSel * IVA_RATE);
+  const netoSel = totalSeleccion;
+  const ivaSel = Math.round(netoSel * IVA_RATE);
   const totalSel = netoSel + ivaSel;
 
   const generarOC = async () => {
@@ -483,17 +481,17 @@ const OrdenesCompra = () => {
         },
         proveedorSel,
         fechaCompra,
-        items  
+        items
       );
       const num = data?.numero_oc ?? "(sin número)";
       const neto = data?.neto ?? 0;
-const iva  = data?.iva_monto ?? 0;
-const tot  = data?.total ?? 0;
-    
-await Swal.fire({
-  icon: "success",
-  title: "OC creada",
-  html: `
+      const iva = data?.iva_monto ?? 0;
+      const tot = data?.total ?? 0;
+
+      await Swal.fire({
+        icon: "success",
+        title: "OC creada",
+        html: `
     <div style="font-size:1.05rem">Nº <b>${num}</b></div>
     <div class="mt-2" style="text-align:left">
       <div><b>Neto:</b> ${neto.toLocaleString("es-CL")}</div>
@@ -501,11 +499,11 @@ await Swal.fire({
       <hr style="margin:6px 0" />
       <div><b>Total:</b> ${tot.toLocaleString("es-CL")}</div>
     </div>`,
-  timer: 4000,
-  timerProgressBar: true,
-  showConfirmButton: false,
-});
-    
+        timer: 4000,
+        timerProgressBar: true,
+        showConfirmButton: false,
+      });
+
       await generarTablaOC();
       clearSelection();
     } catch (e) {
@@ -516,7 +514,7 @@ await Swal.fire({
         text: e?.response?.data || "Inténtalo nuevamente.",
       });
     }
-    
+
   };
 
   const onProveedorCreado = (prov) => {
@@ -533,13 +531,15 @@ await Swal.fire({
         </div>
 
         <div className="card-body">
-          <div className="d-flex flex-wrap gap-2 align-items-end mb-3">
-            <div>
+          <div className="row g-2 align-items-end mb-3">
+            <div className="col-12 col-md-7 col-lg-6">
               <label className="form-label mb-1">Proveedor</label>
-              <div className="d-flex gap-2">
+              {/* flex-nowrap evita que el botón salte a la línea de abajo */}
+              <div className="input-group input-group-sm flex-nowrap">
+                {/* flex-grow-1 hace que el select ocupe “casi todo”, pero deja espacio al botón */}
                 <select
-                  className="form-select form-select-sm"
-                  style={{ minWidth: 260 }}
+                  className="form-select form-select-sm flex-grow-1"
+                  style={{ minWidth: 240 }}   // ajusta este mínimo si quieres “un poco menos ancho”
                   value={proveedorSel?.id_proveedor ?? ""}
                   onChange={(e) => {
                     const sel = proveedores.find(p => String(p.id_proveedor) === e.target.value);
@@ -551,18 +551,28 @@ await Swal.fire({
                     <option key={p.id_proveedor} value={p.id_proveedor}>{p.nombre}</option>
                   ))}
                 </select>
-                <button className="btn btn-outline-primary btn-sm" onClick={()=>setShowModalProv(true)}>
+
+                <button
+                  type="button"
+                  className="btn btn-outline-primary"
+                  onClick={() => setShowModalProv(true)}
+                >
                   + Nuevo proveedor
                 </button>
               </div>
             </div>
 
-            <div>
+            <div className="col-12 col-md-4 col-lg-3 ms-md-auto">
               <label className="form-label mb-1">Fecha compra</label>
-              <input type="date" className="form-control form-control-sm" value={fechaCompra} onChange={(e)=>setFechaCompra(e.target.value)} />
+              <input
+                type="date"
+                className="form-control form-control-sm"
+                value={fechaCompra}
+                onChange={(e) => setFechaCompra(e.target.value)}
+              />
             </div>
-
           </div>
+
 
           {combinaciones.length > 0 && (
             <SelectCotizaciones
@@ -573,8 +583,8 @@ await Swal.fire({
               opcionesEquipo={
                 combinaciones[0].ot
                   ? (equiposPorOt[combinaciones[0].ot.value] || []).map((eq) => ({
-                      value: eq.id_equipo, label: `${eq.nro_equipo} - ${eq.nombre_equipo}`, raw: eq
-                    }))
+                    value: eq.id_equipo, label: `${eq.nro_equipo} - ${eq.nombre_equipo}`, raw: eq
+                  }))
                   : []
               }
               onChangeOt={handleOtChange}
@@ -593,8 +603,8 @@ await Swal.fire({
               opcionesEquipo={
                 combo.ot
                   ? (equiposPorOt[combo.ot.value] || []).map((eq) => ({
-                      value: eq.id_equipo, label: `${eq.nro_equipo} - ${eq.nombre_equipo}`, raw: eq
-                    }))
+                    value: eq.id_equipo, label: `${eq.nro_equipo} - ${eq.nombre_equipo}`, raw: eq
+                  }))
                   : []
               }
               onChangeOt={handleOtChange}
@@ -604,7 +614,7 @@ await Swal.fire({
           ))}
 
           <div className="d-flex gap-2 justify-content-center mt-2 mb-3">
-            <button className="btn btn-outline-secondary btn-sm" onClick={()=>{ setRows([]); setSelectedKeys(new Set()); setError(""); }}>
+            <button className="btn btn-outline-secondary btn-sm" onClick={() => { setRows([]); setSelectedKeys(new Set()); setError(""); }}>
               Limpiar
             </button>
             <button className="btn btn-primary btn-sm" onClick={generarTablaOC} disabled={loading}>
@@ -614,38 +624,38 @@ await Swal.fire({
 
           {error && <div className="alert alert-danger py-2">{error}</div>}
 
-<TablaOrdenesCompra
-  rows={rows}
-  loading={loading}
-  selectedKeys={selectedKeys}
-  onSelectionChange={setSelectedKeys}
-  onFieldChange={setRowField}
-  totalSeleccion={totalSeleccion}
-/>
+          <TablaOrdenesCompra
+            rows={rows}
+            loading={loading}
+            selectedKeys={selectedKeys}
+            onSelectionChange={setSelectedKeys}
+            onFieldChange={setRowField}
+            totalSeleccion={totalSeleccion}
+          />
 
-<div className="d-flex justify-content-end gap-4 mt-2">
-  <div><b>Neto:</b> {netoSel.toLocaleString("es-CL")}</div>
-  <div><b>IVA (19%):</b> {ivaSel.toLocaleString("es-CL")}</div>
-  <div><b>Total:</b> {totalSel.toLocaleString("es-CL")}</div>
-</div>
+          <div className="d-flex justify-content-end gap-4 mt-2">
+            <div><b>Neto:</b> {netoSel.toLocaleString("es-CL")}</div>
+            <div><b>IVA (19%):</b> {ivaSel.toLocaleString("es-CL")}</div>
+            <div><b>Total:</b> {totalSel.toLocaleString("es-CL")}</div>
+          </div>
 
-<div className="d-flex justify-content-center mt-3">
-  <button
-    className="btn btn-success"
-    onClick={generarOC}
-    disabled={selectedKeys.size === 0}
-  >
-    Generar Orden de Compra
-  </button>
-</div>
+          <div className="d-flex justify-content-center mt-3">
+            <button
+              className="btn btn-success"
+              onClick={generarOC}
+              disabled={selectedKeys.size === 0}
+            >
+              Generar Orden de Compra
+            </button>
+          </div>
         </div>
       </div>
 
       <ModalProveedor
-  show={showModalProv}
-  onClose={() => setShowModalProv(false)}
-  onCreated={onProveedorCreado}
-/>
+        show={showModalProv}
+        onClose={() => setShowModalProv(false)}
+        onCreated={onProveedorCreado}
+      />
     </div>
   );
 };

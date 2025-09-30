@@ -15,18 +15,7 @@ const firstId = (o, candidates) => {
   return null;
 };
 
-// Extrae un ID usable desde la fila (ajústalo si tu key real es otra)
-const getRowId = (r) =>
-  r.id_listado ?? r.id_pmt ?? r.id_perno ?? r.id_componente ?? r.id ?? r.key;
 
-// Decide la ruta correcta según el tipo de ítem (ajusta los nombres si difieren)
-const getUpdateEstadoEndpoint = (r) => {
-  const id = getRowId(r);
-  const tipo = String(r.tipo || '').toLowerCase();
-  if (tipo === 'pmt' || r.id_pmt != null) return `/listado/pmt/update-estado/${id}`;
-  if (tipo === 'perno' || r.id_perno != null) return `/listado/pernos/update-estado/${id}`;
-  return `/listado/componentes/update-estado/${id}`;
-};
 
 const Cotizaciones = () => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
@@ -119,14 +108,10 @@ const Cotizaciones = () => {
     const fecha = new Date().toISOString().slice(0,10);
     doc.save(`cotizacion_seleccionados_${fecha}.pdf`);
   
-    // 6) Si recargas la tabla luego, mantenlo
     await generarCotizacion();
   
-    // 7) Limpia la selección para evitar re-exportar por error
     setSelectedKeys(new Set());
   };
-  
-  
   
 
 

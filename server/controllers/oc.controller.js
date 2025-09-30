@@ -23,7 +23,7 @@ const roundCLP = (v) => Math.round(Number(v) || 0);
 export const crearOC = async (req, res) => {
   const client = await pool.connect();
   try {
-    const { id_proveedor, fecha_compra, items = [] } = req.body || {};
+    const { id_proveedor, fecha_compra, num_cotizacion = null, items = [] } = req.body || {};
     if (!id_proveedor || !fecha_compra || !Array.isArray(items) || items.length === 0) {
       return res.status(400).send("Faltan datos: id_proveedor, fecha_compra, items[]");
     }
@@ -35,16 +35,15 @@ export const crearOC = async (req, res) => {
     const numero_oc = buildNumeroOC(fecha_compra, seq);
 
     const { rows: ocRows } = await client.query(
-      `INSERT INTO oc (numero_oc, id_proveedor, fecha_compra, neto, iva_rate, iva_monto, total)
-       VALUES ($1,$2,$3, 0, 0.19, 0, 0)
+      `INSERT INTO oc (numero_oc, id_proveedor, fecha_compra, num_cotizacion, neto, iva_rate, iva_monto, total)
+       VALUES ($1,$2,$3,$4, 0, 0.19, 0, 0)
        RETURNING id_oc, numero_oc`,
-      [numero_oc, id_proveedor, fecha_compra]
+      [numero_oc, id_proveedor, fecha_compra, num_cotizacion]
     );
     const oc = ocRows[0];
 
     const toUpdate = { pmt: new Set(), perno: new Set(), componente: new Set() };
 
-    // --- DECLARAR sumNeto ANTES DEL LOOP ---
     let sumNeto = 0;
 
     for (const it of items) {
@@ -104,7 +103,6 @@ export const crearOC = async (req, res) => {
         toUpdate[tipo].add(Number(id_item));
       }
 
-      // --- ACUMULAR DENTRO DEL LOOP ---
       sumNeto += roundCLP(qty * pu);
     }
 
@@ -112,7 +110,6 @@ export const crearOC = async (req, res) => {
     await updateEstadoMasivo(client, 'perno',      Array.from(toUpdate.perno),      'Comprado');
     await updateEstadoMasivo(client, 'componente', Array.from(toUpdate.componente), 'Comprado');
 
-    // --- CALCULAR IVA Y TOTAL ---
     const iva_rate  = 0.19;
     const iva_monto = roundCLP(sumNeto * iva_rate);
     const total     = sumNeto + iva_monto;

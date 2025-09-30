@@ -1,11 +1,9 @@
-// controllers/proveedor.controller.js
 import pool from "../db.js";
 
-// GET /proveedor
 export const listarProveedores = async (req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id_proveedor, nombre, rut, contacto
+      `SELECT id_proveedor, nombre, rut, contacto, forma_pago
        FROM proveedor
        ORDER BY nombre ASC`
     );
@@ -16,7 +14,6 @@ export const listarProveedores = async (req, res) => {
   }
 };
 
-// POST /proveedor
 export const crearProveedor = async (req, res) => {
   try {
     const { nombre, rut = null, contacto = null } = req.body || {};
@@ -24,9 +21,9 @@ export const crearProveedor = async (req, res) => {
       return res.status(400).send("El nombre es obligatorio");
     }
     const { rows } = await pool.query(
-      `INSERT INTO proveedor (nombre, rut, contacto)
-       VALUES ($1, $2, $3)
-       RETURNING id_proveedor, nombre, rut, contacto`,
+      `INSERT INTO proveedor (nombre, rut, contacto, forma_pago)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id_proveedor, nombre, rut, contacto, forma_pago`,
       [nombre.trim(), rut, contacto]
     );
     res.status(201).json(rows[0]);

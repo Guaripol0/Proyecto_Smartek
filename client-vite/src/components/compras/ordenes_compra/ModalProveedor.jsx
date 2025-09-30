@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { api } from "../../../context/api"; // ajusta la ruta si tu árbol de carpetas es distinto
+import { api } from "../../../context/api"; 
 
 const ModalProveedor = ({ show, onClose, onCreated }) => {
   const [nombre, setNombre] = useState("");
   const [rut, setRut] = useState("");
   const [contacto, setContacto] = useState("");
+  const [forma_pago, setFormaPago] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -12,6 +13,7 @@ const ModalProveedor = ({ show, onClose, onCreated }) => {
     setNombre("");
     setRut("");
     setContacto("");
+    setFormaPago("");
     setError("");
   };
 
@@ -23,7 +25,7 @@ const ModalProveedor = ({ show, onClose, onCreated }) => {
     }
     try {
       setSaving(true);
-      const { data } = await api.post("/proveedor/create", { nombre, rut, contacto });
+      const { data } = await api.post("/proveedor/create", { nombre, rut, contacto, forma_pago });
       onCreated?.(data);
       reset();
       onClose?.();
@@ -73,6 +75,15 @@ const ModalProveedor = ({ show, onClose, onCreated }) => {
                 className="form-control form-control-sm"
                 value={contacto}
                 onChange={(e) => setContacto(e.target.value)}
+              />
+            </div>
+
+            <div className="mb-2">
+              <label className="form-label">Forma de Pago</label>
+              <input
+                className="form-control form-control-sm"
+                value={forma_pago}
+                onChange={(e) => setFormaPago(e.target.value)}
               />
             </div>
           </div>
