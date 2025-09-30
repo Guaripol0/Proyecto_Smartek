@@ -34,11 +34,13 @@ const OrdenesCompra = () => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [equiposPorOt, setEquiposPorOt] = useState({});
   const [combinaciones, setCombinaciones] = useState([{ ot: null, equipo: null }]);
+  const [numCotizacion, setNumCotizacion] = useState("");
 
   const [proveedores, setProveedores] = useState([]);
   const [proveedorSel, setProveedorSel] = useState(null);
   const [showModalProv, setShowModalProv] = useState(false);
   const [fechaCompra, setFechaCompra] = useState(() => new Date().toISOString().slice(0, 10));
+
 
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState([]);
@@ -57,16 +59,10 @@ const OrdenesCompra = () => {
   function exportarOCpdf({ numero_oc, neto, iva_monto, total }, proveedor, fechaCompra, items) {
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     const W = doc.internal.pageSize.getWidth();
-    const M = 40; // margen izquierdo base
+    const M = 40; 
 
-    // --- Tipografías ---
-    // Por defecto jsPDF usa Helvetica; si quieres Arial exacto,
-    // debes registrar la fuente TTF (doc.addFileToVFS + doc.addFont) y luego:
-    // doc.setFont("arial", "normal");
     doc.setFont("helvetica", "normal");
 
-    // --- Encabezado empresa ---
-    // "SMARTEK SPA" con T y K en rojo como tu Excel
     doc.setFontSize(24);
     doc.setFont("helvetica", "bold");
     const baseY = 36;
@@ -74,7 +70,7 @@ const OrdenesCompra = () => {
     doc.setTextColor(0, 0, 0);
     doc.text("SMAR", x0, baseY);
     const w1 = doc.getTextWidth("SMAR");
-    doc.setTextColor(220, 20, 60); // rojo
+    doc.setTextColor(220, 20, 60); 
     doc.text("T", x0 + w1 + 2, baseY);
     const w2 = doc.getTextWidth("T");
     doc.setTextColor(0, 0, 0);
@@ -88,20 +84,18 @@ const OrdenesCompra = () => {
     doc.text("Comuna: Coronel   Ciudad:  Concepcion - VIII Region - Chile", x0, y); y += 16;
     doc.text("Giro:  Venta al por Mayor de Maquinaria, Equipo y Materiales Agropecuarios", x0, y);
 
-    // --- Caja ORDEN DE COMPRA + Nº ---
     const boxW = 260, boxH = 70;
     const boxX = W / 2 - boxW / 2;
     const boxY = baseY + 10;
     doc.setDrawColor(0, 0, 0);
     doc.setLineWidth(1.2);
-    doc.rect(boxX, boxY, boxW, boxH); // caja
+    doc.rect(boxX, boxY, boxW, boxH); 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(14);
     doc.text("ORDEN DE COMPRA", boxX + boxW / 2, boxY + 22, { align: "center" });
     doc.setFontSize(16);
     doc.text(numero_oc || "-", boxX + boxW / 2, boxY + 46, { align: "center" });
 
-    // --- Bloque proveedor / fecha / contacto (mismo orden del Excel) ---
     y = boxY + boxH + 30;
     const prov = (proveedor?.nombre || "").toUpperCase();
     doc.setFont("helvetica", "bold"); doc.text("Provedor:", x0, y);
@@ -411,12 +405,6 @@ const OrdenesCompra = () => {
     }));
   };
 
-  const addKeys = (keys) => setSelectedKeys(prev => {
-    const next = new Set(prev); for (const k of keys) if (k) next.add(k); return next;
-  });
-  const removeKeys = (keys) => setSelectedKeys(prev => {
-    const next = new Set(prev); for (const k of keys) next.delete(k); return next;
-  });
   const clearSelection = () => setSelectedKeys(new Set());
 
   const seleccionadas = useMemo(() => rows.filter(r => selectedKeys.has(r.key)), [rows, selectedKeys]);
@@ -531,47 +519,56 @@ const OrdenesCompra = () => {
         </div>
 
         <div className="card-body">
-          <div className="row g-2 align-items-end mb-3">
-            <div className="col-12 col-md-7 col-lg-6">
-              <label className="form-label mb-1">Proveedor</label>
-              {/* flex-nowrap evita que el botón salte a la línea de abajo */}
-              <div className="input-group input-group-sm flex-nowrap">
-                {/* flex-grow-1 hace que el select ocupe “casi todo”, pero deja espacio al botón */}
-                <select
-                  className="form-select form-select-sm flex-grow-1"
-                  style={{ minWidth: 240 }}   // ajusta este mínimo si quieres “un poco menos ancho”
-                  value={proveedorSel?.id_proveedor ?? ""}
-                  onChange={(e) => {
-                    const sel = proveedores.find(p => String(p.id_proveedor) === e.target.value);
-                    setProveedorSel(sel || null);
-                  }}
-                >
-                  <option value="">— Seleccionar proveedor —</option>
-                  {proveedores.map(p => (
-                    <option key={p.id_proveedor} value={p.id_proveedor}>{p.nombre}</option>
-                  ))}
-                </select>
+        <div className="row g-2 align-items-end mb-3">
+  <div className="col-12 col-md-6 col-lg-6">
+    <label className="form-label mb-1">Proveedor</label>
+    <div className="input-group input-group-sm flex-nowrap">
+      <select
+        className="form-select form-select-sm flex-grow-1"
+        style={{ minWidth: 240 }}
+        value={proveedorSel?.id_proveedor ?? ""}
+        onChange={(e) => {
+          const sel = proveedores.find(p => String(p.id_proveedor) === e.target.value);
+          setProveedorSel(sel || null);
+        }}
+      >
+        <option value="">— Seleccionar proveedor —</option>
+        {proveedores.map(p => (
+          <option key={p.id_proveedor} value={p.id_proveedor}>{p.nombre}</option>
+        ))}
+      </select>
+      <button
+        type="button"
+        className="btn btn-outline-primary"
+        onClick={() => setShowModalProv(true)}
+      >
+        + Nuevo proveedor
+      </button>
+    </div>
+  </div>
 
-                <button
-                  type="button"
-                  className="btn btn-outline-primary"
-                  onClick={() => setShowModalProv(true)}
-                >
-                  + Nuevo proveedor
-                </button>
-              </div>
-            </div>
+  <div className="col-12 col-md-3 col-lg-3">
+    <label className="form-label mb-1">N° cotización (proveedor)</label>
+    <input
+      type="text"
+      className="form-control form-control-sm"
+      value={numCotizacion}
+      onChange={(e) => setNumCotizacion(e.target.value)}
+      placeholder="Ej: 2458-2025"
+    />
+  </div>
 
-            <div className="col-12 col-md-4 col-lg-3 ms-md-auto">
-              <label className="form-label mb-1">Fecha compra</label>
-              <input
-                type="date"
-                className="form-control form-control-sm"
-                value={fechaCompra}
-                onChange={(e) => setFechaCompra(e.target.value)}
-              />
-            </div>
-          </div>
+  <div className="col-12 col-md-3 col-lg-3 ms-md-auto">
+    <label className="form-label mb-1">Fecha compra</label>
+    <input
+      type="date"
+      className="form-control form-control-sm"
+      value={fechaCompra}
+      onChange={(e) => setFechaCompra(e.target.value)}
+    />
+  </div>
+</div>
+
 
 
           {combinaciones.length > 0 && (
