@@ -56,7 +56,7 @@ const OrdenesCompra = () => {
     return `${d}-${m}-${y}`;
   };
 
-  function exportarOCpdf({ numero_oc, neto, iva_monto, total }, proveedor, fechaCompra, items) {
+  function exportarOCpdf({ numero_oc, neto, iva_monto, total, num_cotizacion }, proveedor, fechaCompra, items) {
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     const W = doc.internal.pageSize.getWidth();
     const M = 40; 
@@ -150,7 +150,7 @@ const OrdenesCompra = () => {
     doc.setFont("helvetica", "normal");
     doc.text("Forma de Pago: Transferencia", M, yBot);
     doc.text("Incluir N° de OC en Factura", M, yBot + 16);
-    doc.text("Según Cotizacion N°", M, yBot + 32);
+    doc.text(`Según Cotización N° ${num_cotizacion || "-"}`, M, yBot + 32);
 
     const tx = W - (M + 220);
     doc.setFont("helvetica", "bold");
@@ -454,6 +454,7 @@ const OrdenesCompra = () => {
     const payload = {
       id_proveedor: proveedorSel.id_proveedor,
       fecha_compra: fechaCompra,
+      num_cotizacion: numCotizacion,
       items,
     };
 
@@ -466,6 +467,7 @@ const OrdenesCompra = () => {
           neto: data?.neto ?? 0,
           iva_monto: data?.iva_monto ?? 0,
           total: data?.total ?? 0,
+          num_cotizacion: numCotizacion,
         },
         proveedorSel,
         fechaCompra,
