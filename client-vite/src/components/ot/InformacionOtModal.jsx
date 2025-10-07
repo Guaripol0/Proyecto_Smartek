@@ -13,6 +13,7 @@ function InformacionOtModal({ ot }) {
   const limiteEquipos = 10;
   const modalRef = useRef(null);
   const navigate = useNavigate();
+  const fmt = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL"));
 
 
   const cargarEquipos = useCallback(() => {
@@ -113,13 +114,13 @@ function InformacionOtModal({ ot }) {
             <div className="modal-body">
               <ul className="list-group list-group-horizontal w-100 justify-content-around text-start mb-2">
                 <li className="list-group-item flex-fill">
-                  <strong>Costo: $</strong> {ot.coste_ot}
+                  <strong>Costo: $</strong> {fmt(ot.coste_ot)}
                 </li>
                 <li className="list-group-item flex-fill">
-                  <strong>Presupuesto: $</strong> {ot.presupuesto}
+                  <strong>Presupuesto: $</strong> {fmt(ot.presupuesto)}
                 </li>
                 <li className="list-group-item flex-fill">
-                  <strong>Restante: $</strong> {restante}
+                  <strong>Restante: $</strong> {fmt(restante)}
                 </li>
               </ul>
               <div className="d-flex justify-content-between align-items-center ">

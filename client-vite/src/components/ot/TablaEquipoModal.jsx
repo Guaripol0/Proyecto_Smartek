@@ -1,6 +1,10 @@
 import React from 'react';
 
+
 const TablaEquipoModal = ({ equipoList, editarDatos, eliminarDatos, simple = false }) => {
+
+  const fmt = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL"));
+
   return (
     <table className="table table-bordered table-sm">
       <thead>
@@ -23,8 +27,8 @@ const TablaEquipoModal = ({ equipoList, editarDatos, eliminarDatos, simple = fal
             <tr key={i}>
               <td>{equipo.nro_equipo}</td>
               <td>{equipo.nombre_equipo}</td>
-              <td>${equipo.presupuesto}</td>
-              <td>${equipo.costo}</td>
+              <td className='text-end'>${fmt(equipo.presupuesto)}</td>
+              <td className='text-end'>${fmt(equipo.costo)}</td>
             </tr>
           ))
         )}

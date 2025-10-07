@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 
 const TablaEquipo = ({ equipoList, editarDatos, eliminarDatos}) => {
 	const navigate = useNavigate();
+	const fmt = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL"));
+
 	return(
 		<div className="table-responsive-md">
 			<table className="table table-bordered table-sm">
@@ -25,8 +27,8 @@ const TablaEquipo = ({ equipoList, editarDatos, eliminarDatos}) => {
 							<tr key={i}>
 								<td>{equipo.nro_equipo}</td>
 								<td>{equipo.nombre_equipo}</td>
-								<td>${equipo.presupuesto}</td>
-								<td>${equipo.costo}</td>
+								<td>${fmt(equipo.presupuesto)}</td>
+								<td>${fmt(equipo.costo)}</td>
 								<td className="d-flex gap-1 justify-content-center">
 									<button className="btn btn-info btn-sm" onClick={() => editarDatos(equipo)}>Editar</button>
 									<button className="btn btn-danger btn-sm" onClick={() => eliminarDatos(equipo)}>Eliminar</button>

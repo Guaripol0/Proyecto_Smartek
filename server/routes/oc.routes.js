@@ -9,7 +9,7 @@ router.post("/:id_oc/recepciones", ocController.crearRecepciones);
 router.get("/:id/pdf", ocController.exportarOcPdf);
 router.get('/list', ocController.listarOCs);
 router.post('/:id/anular', ocController.anularOC);
-
+router.get('/:id/detalle', ocController.detalleOC);
 
 
 export default router;

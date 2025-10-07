@@ -283,13 +283,15 @@ const OrdenesCompra = () => {
         next.precio_unit = precioTotal / cantidad;
       }
       if (isPMT && field === "kg_total" && kgTotal != null && kgTotal > 0) {
-        const total = toNumberSafe(next.precio_total);
-        if (total != null) next.precio_kg = total / kgTotal;
-      }
-      if (isPMT && field === "precio_kg" && precioKg != null && kgTotal != null) {
-        next.precio_total = precioKg * kgTotal;
-        if (cantidad > 0) next.precio_unit = next.precio_total / cantidad;
-      }
+       const total = toNumberSafe(next.precio_total);
+       if (total != null) next.precio_kg = Math.ceil(total / kgTotal); // entero hacia arriba
+     }
+     if (isPMT && field === "precio_kg" && precioKg != null && kgTotal != null) {
+       const precioKgInt = Math.ceil(precioKg);     // fuerza CLP entero
+       next.precio_kg = precioKgInt;
+       next.precio_total = precioKgInt * kgTotal;
+       if (cantidad > 0) next.precio_unit = next.precio_total / cantidad;
+     }
 
       return next;
     }));

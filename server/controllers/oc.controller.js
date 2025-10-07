@@ -203,6 +203,46 @@ export const crearOC = async (req, res) => {
       [sumNeto, iva_rate, iva_monto, total, dir_key, CURRENT_TEMPLATE_VER, snapshot, oc.id_oc]
     );
 
+    // === Acumular costo por equipo para esta OC ===
+await client.query(`
+WITH det AS (
+  SELECT d.id_detalle,
+         (d.cantidad * d.precio_unit)::numeric AS costo_linea
+  FROM oc_detalle d
+  WHERE d.id_oc = $1
+),
+map AS (
+  SELECT DISTINCT det.id_detalle, l.id_equipo, det.costo_linea
+  FROM det
+  JOIN oc_detalle_item di ON di.id_detalle = det.id_detalle
+  LEFT JOIN pmt        p  ON (di.tipo = 'pmt'        AND p.id_pmt        = di.id_item)
+  LEFT JOIN componente c  ON (di.tipo = 'componente' AND c.id_componente = di.id_item)
+  LEFT JOIN pernos     pr ON (di.tipo = 'perno'      AND pr.id_pernos    = di.id_item)
+  JOIN listado l ON l.id_listado = COALESCE(p.id_listado, c.id_listado, pr.id_listado)
+),
+sumas_equipo AS (
+  SELECT id_equipo, CEIL(SUM(costo_linea))::numeric(18,0) AS delta
+  FROM map
+  GROUP BY id_equipo
+),
+upd_equipo AS (
+  UPDATE equipo e
+  SET costo = COALESCE(e.costo,0) + s.delta
+  FROM sumas_equipo s
+  WHERE e.id_equipo = s.id_equipo
+  RETURNING e.id_equipo, e.id_ot, s.delta
+),
+sumas_ot AS (
+  SELECT u.id_ot, SUM(u.delta)::numeric(18,0) AS delta_ot
+  FROM upd_equipo u
+  GROUP BY u.id_ot
+)
+UPDATE ot o
+SET coste_ot = COALESCE(o.coste_ot,0) + s.delta_ot
+FROM sumas_ot s
+WHERE o.id_ot = s.id_ot;
+`, [oc.id_oc]);
+
     await client.query("COMMIT");
     res.status(201).json({ id_oc: oc.id_oc, numero_oc: oc.numero_oc, neto: sumNeto, iva_rate, iva_monto, total });
   } catch (e) {
@@ -392,7 +432,7 @@ export async function exportarOcPdf(req, res) {
 
     // Si en tu plantilla NO dejaste formato de números, definimos los que quieres
     const qtyFmt = ws.getCell(`C${START_ROW}`).numFmt || '#,##0';       // Cant.
-    const moneyFmt = ws.getCell(`D${START_ROW}`).numFmt || '#,##0" $"';   // CLP con $ a la derecha
+    const moneyFmt = ws.getCell(`D${START_ROW}`).numFmt || '#,##0';   
 
     // 3) Rellenar tabla CLONANDO el estilo en cada fila
     let row = START_ROW;
@@ -404,8 +444,7 @@ export async function exportarOcPdf(req, res) {
 
       // $/Kilo (solo si kg_unitario > 0)
       const kgUnit = Number(it.kg_unitario);
-      const precioPorKilo = (Number.isFinite(kgUnit) && kgUnit > 0) ? (pu / kgUnit) : null;
-
+      const precioPorKilo = (Number.isFinite(kgUnit) && kgUnit > 0) ? Math.ceil(pu / kgUnit) : null;
       // OT-equipo => "OT - EQ"
       const otClean = String(it.ot || "").replace(/^OT\s*/i, "");
       let eqNum = "";
@@ -604,10 +643,101 @@ export async function anularOC(req, res) {
       );
     }
 
+    // === Revertir costo en equipos por esta OC anulada ===
+await client.query(`
+WITH det AS (
+  SELECT d.id_detalle,
+         (d.cantidad * d.precio_unit)::numeric AS costo_linea
+  FROM oc_detalle d
+  WHERE d.id_oc = $1
+),
+map AS (
+  SELECT DISTINCT det.id_detalle, l.id_equipo, det.costo_linea
+  FROM det
+  JOIN oc_detalle_item di ON di.id_detalle = det.id_detalle
+  LEFT JOIN pmt        p  ON (di.tipo = 'pmt'        AND p.id_pmt        = di.id_item)
+  LEFT JOIN componente c  ON (di.tipo = 'componente' AND c.id_componente = di.id_item)
+  LEFT JOIN pernos     pr ON (di.tipo = 'perno'      AND pr.id_pernos    = di.id_item)
+  JOIN listado l ON l.id_listado = COALESCE(p.id_listado, c.id_listado, pr.id_listado)
+),
+sumas_equipo AS (
+  SELECT id_equipo, CEIL(SUM(costo_linea))::numeric(18,0) AS delta
+  FROM map
+  GROUP BY id_equipo
+),
+upd_equipo AS (
+  UPDATE equipo e
+  SET costo = GREATEST(0, COALESCE(e.costo,0) - s.delta)
+  FROM sumas_equipo s
+  WHERE e.id_equipo = s.id_equipo
+  RETURNING e.id_equipo, e.id_ot, s.delta
+),
+sumas_ot AS (
+  SELECT u.id_ot, SUM(u.delta)::numeric(18,0) AS delta_ot
+  FROM upd_equipo u
+  GROUP BY u.id_ot
+)
+UPDATE ot o
+SET coste_ot = GREATEST(0, COALESCE(o.coste_ot,0) - s.delta_ot)
+FROM sumas_ot s
+WHERE o.id_ot = s.id_ot;
+`, [id]);
+
+
     await client.query("COMMIT");
     res.json({ ok: true });
   } catch (e) {
     await client.query("ROLLBACK");
     console.error(e); res.status(500).send("No se pudo anular la OC");
   } finally { client.release(); }
+}
+
+export async function detalleOC(req, res) {
+  const { id } = req.params;
+  const client = await pool.connect();
+  try {
+    // Cabecera
+    const { rows: hdr } = await client.query(
+      `SELECT o.id_oc, o.numero_oc, o.fecha_compra, o.estado, o.total,
+              p.nombre AS proveedor
+       FROM oc o
+       JOIN proveedor p ON p.id_proveedor = o.id_proveedor
+       WHERE o.id_oc = $1`,
+      [id]
+    );
+    if (!hdr.length) return res.status(404).send("OC no encontrada");
+
+    // Ítems + recepciones acumuladas
+    const { rows: det } = await client.query(
+      `SELECT d.id_detalle, d.tipo, d.ot, d.equipo, d.categoria, d.mat_o_caract, d.unidad,
+              d.cantidad, d.precio_unit, d.kg_unitario,
+              COALESCE(SUM(ri.cantidad), 0) AS recepcionado
+       FROM oc_detalle d
+       LEFT JOIN oc_recepcion r      ON r.id_detalle = d.id_detalle
+       LEFT JOIN oc_recepcion_item ri ON ri.id_recep   = r.id_recep
+       WHERE d.id_oc = $1
+       GROUP BY d.id_detalle, d.tipo, d.ot, d.equipo, d.categoria, d.mat_o_caract, d.unidad,
+                d.cantidad, d.precio_unit, d.kg_unitario
+       ORDER BY d.id_detalle`,
+      [id]
+    );
+
+    const items = det.map((x) => {
+      const cantidad      = Number(x.cantidad) || 0;
+      const precio_unit   = Number(x.precio_unit) || 0;
+      const precio_total  = cantidad * precio_unit;
+      const recep         = Number(x.recepcionado) || 0;
+      const pendiente     = Math.max(0, cantidad - recep);
+      const kg_unitario   = x.kg_unitario != null ? Number(x.kg_unitario) : null;
+      const precio_kg     = kg_unitario && kg_unitario > 0 ? Math.ceil(precio_unit / kg_unitario) : null;
+      return { ...x, cantidad, precio_unit, precio_total, recepcionado: recep, pendiente, kg_unitario, precio_kg };
+    });
+
+    res.json({ oc: hdr[0], items });
+  } catch (e) {
+    console.error(e);
+    res.status(500).send("No se pudo obtener el detalle de la OC");
+  } finally {
+    client.release();
+  }
 }
