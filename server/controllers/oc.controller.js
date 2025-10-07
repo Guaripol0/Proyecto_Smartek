@@ -1,11 +1,80 @@
 import pool from "../db.js";
+import ExcelJS from "exceljs";
+import os from "os";
+import path from "path";
+import { fileURLToPath } from "url";
+import fs from "fs/promises";
+import { execFile } from "child_process";
+import { promisify } from "util";
+
+const execFileP = promisify(execFile);
 
 const validTipos = new Set(["pmt", "perno", "componente"]);
+
+
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+export const CURRENT_TEMPLATE_VER = "oc-v2025-10";
+const TEMPLATE_OC_VERSIONS = {
+  "oc-v2025-10": path.join(__dirname, "..", "plantillas", "OC.xlsx"),
+  // para agregar futuras versiones, copia la plantilla en /plantillas y agrega aquí la ruta
+}
+
+function getTemplatePath(ver){
+  return TEMPLATE_OC_VERSIONS[ver] || TEMPLATE_OC_VERSIONS["oc-v2025-10"];
+}
+
+function normalizeDir(key) {
+  const k = String(key || "").toLowerCase();
+  if (k === "coronel") return "taller_1";      // compat con valores antiguos
+  if (k === "los_angeles") return "taller_2";  // compat con valores antiguos
+  return k;
+}
+
+const SOFFICE = process.env.LIBREOFFICE_PATH
+  || (process.platform === "win32"
+    ? "C:\\\\Program Files\\\\LibreOffice\\\\program\\\\soffice.exe"
+    : "soffice");
+const ddmmyyyy = (v) => {
+  if (!v) return "-";
+  if (v instanceof Date) {
+    const d = String(v.getDate()).padStart(2, "0");
+    const m = String(v.getMonth() + 1).padStart(2, "0");
+    const y = v.getFullYear();
+    return `${d}-${m}-${y}`;
+  }
+  const s = String(v);
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  const dt = new Date(v);
+  if (!Number.isNaN(dt.getTime())) return ddmmyyyy(dt);
+  return s;
+};
+const sanitizeFilename = (s) =>
+  String(s || "").normalize("NFKD").replace(/[^\w\s.-]/g, "").replace(/\s+/g, " ").trim();
 
 const mapTabla = {
   pmt: { table: "pmt", idcol: "id_pmt" },
   perno: { table: "pernos", idcol: "id_pernos" },
   componente: { table: "componente", idcol: "id_componente" },
+};
+
+const DIRECCIONES = {
+  taller_1: {
+    alias: "Taller 1",
+    linea1: "Avda. Carbonífera #947 LT 3 MZ 4, Parque Ind. Coronel",
+    comuna: "Coronel",
+    ciudad: "Concepción",
+    region: "VIII Región",
+  },
+  taller_2: {
+    alias: "Taller 2",
+    linea1: "Avda. Rossini Parcela 23, Villa Italia, Coronel",
+    comuna: "Coronel",
+    ciudad: "Concepción",
+    region: "VIII Región",
+  },
 };
 
 async function updateEstadoMasivo(client, tipo, ids, estado) {
@@ -23,7 +92,7 @@ const roundCLP = (v) => Math.round(Number(v) || 0);
 export const crearOC = async (req, res) => {
   const client = await pool.connect();
   try {
-    const { id_proveedor, fecha_compra, num_cotizacion = null, items = [] } = req.body || {};
+    const { id_proveedor, fecha_compra, num_cotizacion = null, items = [], dir_key: dir_key_raw = "coronel" } = req.body || {};
     if (!id_proveedor || !fecha_compra || !Array.isArray(items) || items.length === 0) {
       return res.status(400).send("Faltan datos: id_proveedor, fecha_compra, items[]");
     }
@@ -56,9 +125,9 @@ export const crearOC = async (req, res) => {
       if (!validTipos.has(tipo)) throw new Error(`Tipo inválido: ${tipo}`);
 
       const qty = Number(cantidad);
-      const pu  = Number(precio_unit);
+      const pu = Number(precio_unit);
       if (!Number.isFinite(qty) || qty <= 0) throw new Error(`Cantidad inválida: ${cantidad}`);
-      if (!Number.isFinite(pu)  || pu  <  0) throw new Error(`Precio unitario inválido: ${precio_unit}`);
+      if (!Number.isFinite(pu) || pu < 0) throw new Error(`Precio unitario inválido: ${precio_unit}`);
 
       let idItemForLine = id_item ?? null;
       if ((idItemForLine == null || idItemForLine === "") && Array.isArray(ids_asociados) && ids_asociados.length > 0) {
@@ -106,19 +175,32 @@ export const crearOC = async (req, res) => {
       sumNeto += roundCLP(qty * pu);
     }
 
-    await updateEstadoMasivo(client, 'pmt',        Array.from(toUpdate.pmt),        'Comprado');
-    await updateEstadoMasivo(client, 'perno',      Array.from(toUpdate.perno),      'Comprado');
+    await updateEstadoMasivo(client, 'pmt', Array.from(toUpdate.pmt), 'Comprado');
+    await updateEstadoMasivo(client, 'perno', Array.from(toUpdate.perno), 'Comprado');
     await updateEstadoMasivo(client, 'componente', Array.from(toUpdate.componente), 'Comprado');
 
-    const iva_rate  = 0.19;
+    const iva_rate = 0.19;
     const iva_monto = roundCLP(sumNeto * iva_rate);
-    const total     = sumNeto + iva_monto;
+    const total = sumNeto + iva_monto;
 
+    // === Snapshot + versión y bodega de despacho ===
+    const dir_key = normalizeDir(dir_key_raw || "taller_1");    const { rows: provRows } = await client.query(
+      `SELECT nombre, rut, contacto, forma_pago FROM proveedor WHERE id_proveedor=$1`,
+      [id_proveedor]
+    );
+    const direccion = (DIRECCIONES[dir_key] || DIRECCIONES.taller_1);    
+    const snapshot = {
+      proveedor: provRows[0] || null,
+      direccion,
+      num_cotizacion,
+      iva_rate
+    };
     await client.query(
       `UPDATE oc
-          SET neto = $1, iva_rate = $2, iva_monto = $3, total = $4
-        WHERE id_oc = $5`,
-      [sumNeto, iva_rate, iva_monto, total, oc.id_oc]
+          SET neto=$1, iva_rate=$2, iva_monto=$3, total=$4,
+              dir_key=$5, template_ver=$6, snapshot=$7
+        WHERE id_oc=$8`,
+      [sumNeto, iva_rate, iva_monto, total, dir_key, CURRENT_TEMPLATE_VER, snapshot, oc.id_oc]
     );
 
     await client.query("COMMIT");
@@ -220,3 +302,312 @@ export const crearRecepciones = async (req, res) => {
   }
 };
 
+
+export async function exportarOcPdf(req, res) {
+  const { id } = req.params;
+  const client = await pool.connect();
+  try {
+    const { rows: hdr } = await client.query(
+      `SELECT o.id_oc, o.numero_oc, o.fecha_compra,
+              o.neto, o.iva_rate, o.iva_monto, o.total,
+              o.num_cotizacion,
+              o.dir_key, o.template_ver, o.snapshot,
+              p.nombre as proveedor_nombre, p.rut as proveedor_rut, 
+              p.contacto as proveedor_contacto, p.forma_pago as proveedor_forma_pago
+       FROM oc o
+       JOIN proveedor p ON p.id_proveedor = o.id_proveedor
+       WHERE o.id_oc = $1`,
+      [id]
+    );
+    if (!hdr.length) return res.status(404).send("OC no encontrada");
+    const oc = hdr[0];
+
+    // 2) Ítems
+    const { rows: det } = await client.query(
+      `SELECT id_detalle, tipo, ot, equipo, categoria, mat_o_caract, unidad, cantidad, precio_unit, kg_unitario
+       FROM oc_detalle
+       WHERE id_oc = $1
+       ORDER BY id_detalle`,
+      [id]
+    );
+
+    // 3) Dirección hardcodeada por query (?dir=coronel|los_angeles)
+    const snap = oc.snapshot || null;
+    const dirKey = normalizeDir(oc.dir_key || req.query.dir || "taller_1");
+    const despacho = snap?.direccion || DIRECCIONES[dirKey] || DIRECCIONES.taller_1;
+    const proveedor = snap?.proveedor || {
+      nombre: oc.proveedor_nombre,
+      rut: oc.proveedor_rut,
+      contacto: oc.proveedor_contacto,
+      forma_pago: oc.proveedor_forma_pago
+    };
+
+    // 4) Rellenar plantilla
+    const tplVer = oc.template_ver || CURRENT_TEMPLATE_VER;
+    const tplPath = getTemplatePath(tplVer);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.readFile(tplPath);
+    const ws = wb.getWorksheet(1);
+
+    ws.pageSetup = {
+      paperSize: 9,
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.5, header: 0, footer: 0 }, // pulgadas
+    };
+
+    ws.getCell("E4").value = oc.numero_oc;
+
+    // Proveedor / Fecha / Rut / Contacto (ajusta a tus celdas)
+    ws.getCell("B9").value = (proveedor.nombre || "").toUpperCase();
+    ws.getCell("E9").value = ddmmyyyy(oc.fecha_compra);
+    ws.getCell("B10").value = proveedor.rut || "-";
+    ws.getCell("E10").value = proveedor.contacto || "-";
+
+    //Direccion despacho
+    ws.getCell("B7").value = `Dirección de Despacho: ${despacho.linea1}`;
+
+    // --- Coordenadas base según tu plantilla ---
+    const START_ROW = 14;           // primera fila de ítems (donde tienes el formato)
+    const COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G']; // A..G (incluye $ Kilo y OT)
+
+    // 1) Insertar filas para que los bloques de abajo (Forma de pago, Totales) se desplacen
+    const nItems = det.length;
+    const extra = Math.max(nItems - 1, 0);
+    if (extra > 0) {
+      // inserta filas vacías debajo de la fila 14
+      ws.spliceRows(START_ROW + 1, 0, ...Array(extra).fill([]));
+    }
+
+    // 2) Capturar el ESTILO de la fila plantilla (A14..G14) para clonarlo
+    const deepClone = (o) => (o ? JSON.parse(JSON.stringify(o)) : o);
+    const templateRow = ws.getRow(START_ROW);
+    const templateHeight = templateRow.height;
+    const tplStyle = {};
+    for (const c of COLS) {
+      tplStyle[c] = deepClone(ws.getCell(`${c}${START_ROW}`).style);
+    }
+
+    // Si en tu plantilla NO dejaste formato de números, definimos los que quieres
+    const qtyFmt = ws.getCell(`C${START_ROW}`).numFmt || '#,##0';       // Cant.
+    const moneyFmt = ws.getCell(`D${START_ROW}`).numFmt || '#,##0" $"';   // CLP con $ a la derecha
+
+    // 3) Rellenar tabla CLONANDO el estilo en cada fila
+    let row = START_ROW;
+    det.forEach((it, idx) => {
+      const desc = `${it.categoria ? it.categoria + " " : ""}${it.mat_o_caract || ""}`.trim();
+      const qty = Number(it.cantidad) || 0;
+      const pu = Number(it.precio_unit) || 0;
+      const pt = qty * pu;
+
+      // $/Kilo (solo si kg_unitario > 0)
+      const kgUnit = Number(it.kg_unitario);
+      const precioPorKilo = (Number.isFinite(kgUnit) && kgUnit > 0) ? (pu / kgUnit) : null;
+
+      // OT-equipo => "OT - EQ"
+      const otClean = String(it.ot || "").replace(/^OT\s*/i, "");
+      let eqNum = "";
+      if (it.equipo) {
+        const m = String(it.equipo).match(/^(\d+)|^(\S+)/);
+        eqNum = (m && (m[1] || m[2])) ? (m[1] || m[2]) : String(it.equipo).split(" - ")[0];
+      }
+      const otEq = (otClean && eqNum) ? `${otClean} - ${eqNum}` : (otClean || eqNum || "");
+
+      // CLONAR estilo de la fila plantilla a esta fila
+      const r = ws.getRow(row);
+      if (templateHeight) r.height = templateHeight;
+      for (const c of COLS) {
+        const cell = ws.getCell(`${c}${row}`);
+        cell.style = deepClone(tplStyle[c]);  // bordes, alineación, fuente, etc.
+      }
+      // Aseguramos formatos si la plantilla no los trae
+      ws.getCell(`C${row}`).numFmt = qtyFmt;
+      ws.getCell(`D${row}`).numFmt = moneyFmt;
+      ws.getCell(`E${row}`).numFmt = moneyFmt;
+      if (precioPorKilo != null) ws.getCell(`F${row}`).numFmt = moneyFmt;
+      // Wrap de descripción (por si no lo tenías activado)
+      const descCell = ws.getCell(`B${row}`);
+      descCell.alignment = { ...(descCell.alignment || {}), wrapText: true, vertical: 'middle' };
+
+      // Escribir valores
+      ws.getCell(`A${row}`).value = idx + 1;   // Item
+      ws.getCell(`B${row}`).value = desc;      // Descripción
+      ws.getCell(`C${row}`).value = qty;       // Cant.
+      ws.getCell(`D${row}`).value = pu;        // Precio unit.
+      ws.getCell(`E${row}`).value = pt;        // Total
+      ws.getCell(`F${row}`).value = (precioPorKilo != null) ? precioPorKilo : null; // $/Kilo
+      ws.getCell(`G${row}`).value = otEq;      // OT
+
+      row++;
+    });
+
+    // 4) Totales y área de impresión (dinámicos)
+    const T = row + 2; // debajo de la tabla
+    ws.getCell(`D${T}`).value = "Precio Neto";
+    ws.getCell(`E${T}`).value = Number(oc.neto) || 0;
+    ws.getCell(`E${T}`).numFmt = moneyFmt;
+    ws.getCell(`D${T + 1}`).value = `${Math.round((Number(oc.iva_rate) || 0) * 100)} % IVA`;
+    ws.getCell(`E${T + 1}`).value = Number(oc.iva_monto) || 0;
+    ws.getCell(`E${T + 1}`).numFmt = moneyFmt;
+    ws.getCell(`D${T + 2}`).value = "Sub-Total";
+    ws.getCell(`E${T + 2}`).value = Number(oc.total) || 0;
+    ws.getCell(`E${T + 2}`).numFmt = moneyFmt;
+
+    const foot = row + 2;
+    ws.getCell(`A${foot}`).value = `Forma de Pago:${proveedor.forma_pago || "-"}`;
+    ws.getCell(`A${foot + 1}`).value = `Incluir N° de OC en Factura`;
+    ws.getCell(`A${foot + 2}`).value = `Según Cotización N° ${oc.num_cotizacion || "-"}`;
+
+
+
+    const lastRowForPrint = Math.max(T + 4, 40);
+    ws.pageSetup.printArea = `A1:G${lastRowForPrint}`;
+
+    // 5) Guardar XLSX temporal y convertir a PDF con LibreOffice
+    const tmpBase = path.join(os.tmpdir(), `oc-${oc.numero_oc}-${Date.now()}`);
+    const xlsxPath = `${tmpBase}.xlsx`;
+    await wb.xlsx.writeFile(xlsxPath);
+
+    const outDir = path.dirname(xlsxPath);
+    try {
+      await execFileP(SOFFICE, [
+        "--headless",
+        "--convert-to", "pdf",
+        "--outdir", outDir,
+        xlsxPath
+      ]);
+    } catch (err) {
+      console.error("Error ejecutando LibreOffice:", err);
+      return res.status(500).send(
+        `No se pudo ejecutar LibreOffice. Verifica SOFFICE="${SOFFICE}" o define LIBREOFFICE_PATH.`
+      );
+    };
+    const pdfPath = `${tmpBase}.pdf`;
+    const provName = sanitizeFilename((oc.proveedor_nombre || "").toUpperCase());
+    const fileName = `${oc.numero_oc} ${provName}.pdf`;
+
+    const file = await fs.readFile(pdfPath);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+    res.send(file);
+
+    // limpieza
+    await fs.unlink(xlsxPath).catch(() => { });
+    await fs.unlink(pdfPath).catch(() => { });
+  } catch (e) {
+    console.error(e);
+    res.status(500).send("No se pudo exportar la OC a PDF");
+  } finally {
+    client.release();
+  }
+}
+
+
+export async function listarOCs(req, res) {
+  const client = await pool.connect();
+  try {
+    const page  = Math.max(1, Number(req.query.page || 1));
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit || 25)));
+    const off   = (page - 1) * limit;
+
+    const where = [];
+    const params = [];
+    const add = (sql, val) => { params.push(val); where.push(sql.replaceAll('$?', `$${params.length}`)); };
+
+    if (req.query.proveedor) add("o.id_proveedor = $?", Number(req.query.proveedor));
+    if (req.query.estado)    add("o.estado = $?", String(req.query.estado));
+    if (req.query.search)    add("(o.numero_oc ILIKE $? OR o.num_cotizacion ILIKE $?)", `%${req.query.search}%`);
+
+    const W = where.length ? `WHERE ${where.join(' AND ')}` : "";
+
+    const rowsQ = `
+      SELECT o.id_oc, o.numero_oc, o.fecha_compra, o.total, o.estado,
+             o.num_cotizacion, o.dir_key, o.template_ver,
+             p.nombre AS proveedor,
+             COALESCE(r.cnt, 0) AS recepciones
+      FROM oc o
+      JOIN proveedor p ON p.id_proveedor = o.id_proveedor
+      LEFT JOIN (
+        SELECT d.id_oc, COUNT(*)::int AS cnt
+        FROM oc_recepcion r
+        JOIN oc_detalle d ON d.id_detalle = r.id_detalle
+        GROUP BY d.id_oc
+      ) r ON r.id_oc = o.id_oc
+      ${W}
+      ORDER BY o.fecha_compra DESC, o.id_oc DESC
+      LIMIT $${params.push(limit)} OFFSET $${params.push(off)}
+    `;
+    const cntQ = `SELECT COUNT(*)::int AS c FROM oc o ${W}`;
+
+    const [{ rows }, { rows: [c] }] = await Promise.all([
+      client.query(rowsQ, params),
+      client.query(cntQ, params.slice(0, params.length - 2)),
+    ]);
+    res.json({ data: rows, total: c?.c || 0, page, totalPages: Math.ceil((c?.c || 0)/limit) });
+  } catch (e) {
+    console.error(e); res.status(500).send("No se pudo listar OCs");
+  } finally { client.release(); }
+}
+
+export async function anularOC(req, res) {
+  const { id } = req.params;
+  const { motivo = null, anulada_por = null } = req.body || {};
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const { rows: ocRows } = await client.query(
+      "SELECT id_oc, estado FROM oc WHERE id_oc=$1 FOR UPDATE",
+      [id]
+    );
+    if (!ocRows.length) { await client.query("ROLLBACK"); return res.status(404).send("OC no encontrada"); }
+    if (ocRows[0].estado === "Anulada") { await client.query("ROLLBACK"); return res.status(200).json({ ok: true, msg: "Ya estaba anulada" }); }
+
+    // ¿tiene recepciones?
+    const { rows: [r] } = await client.query(
+      `SELECT COUNT(*)::int AS cnt
+       FROM oc_recepcion r
+       JOIN oc_detalle d ON d.id_detalle = r.id_detalle
+       WHERE d.id_oc = $1`,
+      [id]
+    );
+    if ((r?.cnt || 0) > 0) {
+      await client.query("ROLLBACK");
+      return res.status(409).send("No se puede anular: la OC ya tiene recepciones registradas.");
+    }
+
+    // Juntar ítems asociados a esta OC
+    const { rows: items } = await client.query(
+      `SELECT di.tipo, di.id_item
+       FROM oc_detalle_item di
+       JOIN oc_detalle d ON d.id_detalle = di.id_detalle
+       WHERE d.id_oc = $1`,
+      [id]
+    );
+
+    const byTipo = { pmt: [], perno: [], componente: [] };
+    for (const it of items) if (byTipo[it.tipo]) byTipo[it.tipo].push(Number(it.id_item));
+
+    // Revertir estados a "En cotización"
+    await updateEstadoMasivo(client, 'pmt',        byTipo.pmt,        'En cotización');
+    await updateEstadoMasivo(client, 'perno',      byTipo.perno,      'En cotización');
+    await updateEstadoMasivo(client, 'componente', byTipo.componente, 'En cotización');
+
+    // Marcar OC como Anulada + guardar motivo
+    await client.query(`UPDATE oc SET estado='Anulada' WHERE id_oc=$1`, [id]);
+    if (motivo || anulada_por) {
+      await client.query(
+        `INSERT INTO oc_anulacion(id_oc, motivo, anulada_por) VALUES ($1,$2,$3)`,
+        [id, motivo, anulada_por]
+      );
+    }
+
+    await client.query("COMMIT");
+    res.json({ ok: true });
+  } catch (e) {
+    await client.query("ROLLBACK");
+    console.error(e); res.status(500).send("No se pudo anular la OC");
+  } finally { client.release(); }
+}
