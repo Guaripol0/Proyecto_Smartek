@@ -4,6 +4,7 @@ import { api } from "../../context/api";
 import { useNavigate } from "react-router-dom";
 import TablaEquipoModal from "../ot/TablaEquipoModal";
 import PaginacionEquipo from "../equipo/PaginacionEquipo";
+import { useAuth } from "../../context/AuthContext";
 
 function InformacionOtModal({ ot }) {
   const restante = ot.presupuesto - ot.coste_ot;
@@ -14,8 +15,9 @@ function InformacionOtModal({ ot }) {
   const modalRef = useRef(null);
   const navigate = useNavigate();
   const fmt = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL"));
-
-
+  const { hasRole } = useAuth();
+  const esAdmin = !!(hasRole && hasRole("admin"));
+  
   const cargarEquipos = useCallback(() => {
     api
       .get(`/equipo/ot/paged/${ot.id_ot}?page=${paginaEquipos}&limit=${limiteEquipos}`)
@@ -51,6 +53,10 @@ function InformacionOtModal({ ot }) {
   }, []);
 
   const confirmarCierreOT = () => {
+    if (!esAdmin) {
+      Swal.fire("Permiso insuficiente", "Solo administradores pueden cerrar una OT.", "warning");
+      return;
+    }
     Swal.fire({
       icon: "warning",
       title: `¿Estás seguro que quieres cerrar la OT <b>${ot.ot}</b>?`,
@@ -150,7 +156,7 @@ function InformacionOtModal({ ot }) {
             </div>
 
             <div className="modal-footer d-flex justify-content-between">
-              {ot.estado_ot ? (
+              {ot.estado_ot && esAdmin ? (
                 <button
                   type="button"
                   className="btn btn-outline-danger"

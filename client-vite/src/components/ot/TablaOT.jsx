@@ -1,7 +1,7 @@
 import React from "react";
 import InformacionOtModal from "./InformacionOtModal";
 
-const TablaOT = ({ OTList, editarDatos, eliminarDatos}) => {
+const TablaOT = ({ OTList, editarDatos, eliminarDatos, esAdmin}) => {
   return (
     <div className="table-wrap">
       <table className="table table-bordered table-sm table-wide">
@@ -31,8 +31,12 @@ const TablaOT = ({ OTList, editarDatos, eliminarDatos}) => {
                 <td className="d-flex gap1 justify-content-center">
                   {val.estado_ot ? (
                     <>
-                      <button className="btn btn-info btn-sm" onClick={() => editarDatos(val)}>Editar</button>
-                      <button className="btn btn-danger btn-sm ms-1" onClick={() => eliminarDatos(val)}>Eliminar</button>
+            {esAdmin && (                          
+              <>
+                <button className="btn btn-info btn-sm" onClick={() => editarDatos(val)}>Editar</button>
+                <button className="btn btn-danger btn-sm ms-1" onClick={() => eliminarDatos(val)}>Eliminar</button>
+              </>
+            )}
                       <InformacionOtModal ot={val} />
                     </>
                   ) : (

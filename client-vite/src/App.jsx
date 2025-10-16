@@ -25,7 +25,11 @@ function App() {
 function AppContent() {
   const location = useLocation();
   const esLogin = location.pathname === "/";
-  const comprasEnabled = import.meta.env.VITE_FEATURE_COMPRAS === 'on';
+  const comprasEnabled =
+  String(import.meta.env.VITE_FEATURE_COMPRAS || '')
+    .trim()
+    .toLowerCase() === 'on';
+  console.log('VITE_FEATURE_COMPRAS=', import.meta.env.VITE_FEATURE_COMPRAS);
 
   return (
     <>
