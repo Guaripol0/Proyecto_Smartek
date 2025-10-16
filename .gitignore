@@ -81,3 +81,4 @@ build/
 .DS_Store
 *.swp
 .vscode/
+client-vite/.env

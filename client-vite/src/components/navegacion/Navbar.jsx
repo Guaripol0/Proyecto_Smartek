@@ -8,8 +8,10 @@ import { useAuth } from '../../context/AuthContext';
 const Navbar = () => {
   const navigate = useNavigate();
   const { logout, hasRole } = useAuth();
-  const comprasEnabled = import.meta.env.VITE_COMPRAS_ENABLED === 'on';
-
+  const comprasEnabled =
+  String(import.meta.env.VITE_FEATURE_COMPRAS || '')
+    .trim()
+    .toLowerCase() === 'on';
   const isTaller = hasRole && hasRole("taller");
 
   const handleLogout = () => {

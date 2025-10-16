@@ -9,6 +9,7 @@ import PaginacionEquipo from '../equipo/PaginacionEquipo';
 import { useLocation } from "react-router-dom";
 import '../../css/Tables.css';
 import '../../css/Forms.css';
+import { useAuth } from '../../context/AuthContext';
 
 
 const Equipo = () => {
@@ -26,6 +27,9 @@ const Equipo = () => {
 	const [otsDisponibles, setOtsDisponibles] = useState([]);
 	const [otSeleccionada, setOtSeleccionada] = useState(null);
 	const location = useLocation();
+
+	const { hasRole } = useAuth();
+	const esAdmin = !!(hasRole && hasRole("admin"));
 
 
 	useEffect(() => {
@@ -259,7 +263,7 @@ const Equipo = () => {
 						</div>
 					</div>
 
-					<FormularioEquipo
+					{esAdmin && (<FormularioEquipo
 						registros={registros}
 						masivo={masivo}
 						actualizarCampo={actualizarCampo}
@@ -267,9 +271,9 @@ const Equipo = () => {
 						setRegistros={setRegistros}
 						registroVacio={registroVacio}
 						setMasivo={setMasivo}
-					/>
+					/>)}
 				</div>
-				<div className="card-footer text-muted">
+				{esAdmin &&(<div className="card-footer text-muted">
 					<AccionesFormularioEquipo
 						masivo={masivo}
 						registroEditando={registroEditando}
@@ -281,13 +285,14 @@ const Equipo = () => {
 						setRegistros={setRegistros}
 						registroVacio={registroVacio}
 					/>
-				</div>
+				</div>)}
 				{otSeleccionada ? (
 					<>
 						<TablaEquipo
 							equipoList={equiposPaginados}
 							editarDatos={editarDatos}
 							eliminarDatos={eliminarDatos}
+							esAdmin={esAdmin}
 						/>
 						<PaginacionEquipo
 							paginaActual={paginaEquipos}

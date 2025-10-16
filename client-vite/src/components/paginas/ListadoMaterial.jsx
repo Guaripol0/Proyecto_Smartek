@@ -7,6 +7,7 @@ const ListadoMaterial = () => {
 
   const { hasRole } = useAuth();
   const esTaller = hasRole && hasRole("taller");
+  const esIngenieria = hasRole && hasRole("ingenieria");
 
   const [seccionActiva, setSeccionActiva] = useState(esTaller ? 'listado_taller_pmt' : 'registro');
   const [subSeccionTaller, setSubSeccionTaller] = useState('pmt');
@@ -34,6 +35,7 @@ const ListadoMaterial = () => {
   const breadcrumbMap =
   esTaller ? {
     listado_taller_pmt: 'Listado Taller - PMT'}:
+    esIngenieria?{ registro: 'Registro de Material',}:
    {
     registro: 'Registro de Material',
     listado_taller_pmt: 'Listado Taller - PMT',
@@ -53,6 +55,7 @@ const ListadoMaterial = () => {
 
 
   const cambiarSeccion = (clave) => {
+    if (esIngenieria && clave !== 'registro') return;
     if (clave === 'registro') {
       setSeccionActiva('registro');
     } else if (clave === 'listado_taller_pmt') {

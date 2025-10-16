@@ -8,7 +8,7 @@ import AccionesFormularioOT from "../ot/AccionesFormularioOT";
 import '../../css/Tables.css';
 import '../../css/Forms.css';
 import { api } from '../../context/api';
-
+import { useAuth } from '../../context/AuthContext';
 
 const Ot = () => {
   const registroVacio = { ot: '', nombre: '', cliente: '', fecha_inicio: '', fecha_fin: '' };
@@ -24,6 +24,9 @@ const Ot = () => {
   const [registroEditando, setRegistroEditando] = useState(null); // null si no se está editando
   const [masivo, setMasivo] = useState(false);
   const [busqueda, setBusqueda] = useState("");
+  const { hasRole } = useAuth();                 
+  const esAdmin = !!(hasRole && hasRole("admin"));
+
 
   // Actualizar el estado de los registros al pegar múltiples filas
   const actualizarCampo = (index, campo, valor) => {
@@ -228,30 +231,34 @@ const Ot = () => {
 
         <div className="card-body">
           <h5 className="card-title">Registro de OTs</h5>
-          <FormularioOT
-            registros={registros}
-            masivo={masivo}
-            actualizarCampo={actualizarCampo}
-            handlePasteEnCampo={handlePasteEnCampo}
-            setRegistros={setRegistros}
-            registroVacio={registroVacio}
-            setMasivo={setMasivo}
-          />
+            {esAdmin && (                                   // ⬅️ solo admin ve el form
+              <FormularioOT
+                registros={registros}
+                masivo={masivo}
+                actualizarCampo={actualizarCampo}
+                handlePasteEnCampo={handlePasteEnCampo}
+                setRegistros={setRegistros}
+                registroVacio={registroVacio}
+                setMasivo={setMasivo}
+              />
+            )}
         </div>
 
-        <div className="card-footer text-muted">
-          <AccionesFormularioOT
-            masivo={masivo}
-            registroEditando={registroEditando}
-            registrar={registrar}
-            actualizarDatos={actualizarDatos}
-            limpiarCampos={limpiarCampos}
-            registros={registros}
-            setMasivo={setMasivo}
-            setRegistros={setRegistros}
-            registroVacio={registroVacio}
-          />
-        </div>
+        {esAdmin && (                                     // ⬅️ solo admin ve Acciones
+  <div className="card-footer text-muted">
+    <AccionesFormularioOT
+      masivo={masivo}
+      registroEditando={registroEditando}
+      registrar={registrar}
+      actualizarDatos={actualizarDatos}
+      limpiarCampos={limpiarCampos}
+      registros={registros}
+      setMasivo={setMasivo}
+      setRegistros={setRegistros}
+      registroVacio={registroVacio}
+    />
+  </div>
+)}
         <div className="row my-3">
           <div className="col-md-8 offset-md-2">
             <div className="d-flex gap-2 align-items-center">
@@ -289,6 +296,7 @@ const Ot = () => {
           OTList={OTList}
           editarDatos={editarDatos}
           eliminarDatos={eliminarDatos}
+          esAdmin={esAdmin}
         />
 
         <PaginacionOT
