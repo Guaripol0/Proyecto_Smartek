@@ -19,6 +19,6 @@
   },
   "homepage": "https://github.com/Guaripol0/Proyecto_Smartek#readme",
   "dependencies": {
-    "zod": "^4.0.17"
+    "zod": "^4.1.12"
   }
 }

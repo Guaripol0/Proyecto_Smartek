@@ -2,7 +2,7 @@
 import axios from "axios";
 
 const fromEnv = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
-const baseURL = fromEnv || "http://localhost:3001";
+const baseURL = fromEnv || "/api";
 
 export const api = axios.create({ baseURL });
 

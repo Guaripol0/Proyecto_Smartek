@@ -1,3 +1,9 @@
+import dotenv from 'dotenv';
+import fs from 'node:fs';
+
+if (fs.existsSync('/etc/smartek-api.env')) dotenv.config({ path: '/etc/smartek-api.env' });
+else dotenv.config(); 
+
 import express from 'express';
 import cors from 'cors';
 import path from 'node:path';
@@ -48,7 +54,7 @@ app.use('/oc', ocRoutes);
 app.use('/proveedor', proveedorRoutes);
 
 // Serve frontend en producción
-const ___filename = fileURLToPath(import.meta.url);
+/*const ___filename = fileURLToPath(import.meta.url);
 const ___dirname = path.dirname(___filename);
 if (process.env.NODE_ENV === 'production') {
   const distPath = path.join(___dirname, '../client-vite/dist');
@@ -57,8 +63,14 @@ if (process.env.NODE_ENV === 'production') {
     res.sendFile(path.join(distPath, 'index.html'))
   );
 }
+*/
+// health dentro del router de la API
+app.get('/health', (_req, res) => {
+  res.json({ ok: true, nodeEnv: process.env.NODE_ENV, port: process.env.PORT || 'not-set' });
+});
 
+const HOST = process.env.HOST || '127.0.0.1';
 const PORT = process.env.PORT || 3001;
-httpServer.listen(PORT, () => {
-  console.log(`Servidor corriendo en puerto ${PORT}`);
+httpServer.listen(PORT,HOST, () => {
+  console.log(`Servidor corriendo en http://${HOST}:${PORT}`);
 });
