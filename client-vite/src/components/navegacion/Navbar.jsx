@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 const Navbar = () => {
   const navigate = useNavigate();
   const { logout, hasRole } = useAuth();
+  const comprasEnabled = import.meta.env.VITE_COMPRAS_ENABLED === 'on';
 
   const isTaller = hasRole && hasRole("taller");
 
@@ -69,7 +70,10 @@ const Navbar = () => {
             <Link className="nav-link nav-link-custom text-white" to='/ot'>OTs</Link>
             <Link className="nav-link nav-link-custom text-white" to='/equipos'>Equipos</Link>
             <Link className="nav-link nav-link-custom text-white" to='/listado'>Listados</Link>
-            <Link className="nav-link nav-link-custom text-white" to='/compras'>Compras</Link>
+            {comprasEnabled
+  ? <Link className="nav-link nav-link-custom text-white" to='/compras'>Compras</Link>
+  : <span className="nav-link text-white-50" title="Módulo en construcción">Compras</span>
+}
             <Link className="nav-link nav-link-custom text-white" to='/cuentas'>Cuentas</Link>
           </div>
         )}
@@ -128,15 +132,19 @@ const Navbar = () => {
                   </button>
                 </li>
                 <li>
-                  <button
-                    type="button"
-                    className="nav-link btn btn-link text-start"
-                    data-bs-dismiss="offcanvas"
-                    onClick={() => setTimeout(() => navigate('/compras'), 180)}
-                  >
-                    Compras
-                  </button>
-                </li>
+  {comprasEnabled ? (
+    <button
+      type="button"
+      className="nav-link btn btn-link text-start"
+      data-bs-dismiss="offcanvas"
+      onClick={() => setTimeout(() => navigate('/compras'), 180)}
+    >
+      Compras
+    </button>
+  ) : (
+    <span className="nav-link text-secondary" title="Módulo en construcción">Compras</span>
+  )}
+</li>
                 <li>
                   <button
                     type="button"

@@ -11,6 +11,7 @@ import ListadoMaterial from './components/paginas/ListadoMaterial';
 import Compras from './components/paginas/Compras';
 import Login from './components/paginas/Login';
 import Cuentas from './components/paginas/Cuentas';
+import FeatureGate from './components/common/FeatureGate';
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
 function AppContent() {
   const location = useLocation();
   const esLogin = location.pathname === "/";
+  const comprasEnabled = import.meta.env.VITE_FEATURE_COMPRAS === 'on';
 
   return (
     <>
@@ -39,7 +41,12 @@ function AppContent() {
           <Route path="/equipos/:id_ot" element={<Equipo />} />
           <Route path="/listado" element={<ListadoMaterial />} />
           <Route path="/listado/:id_ot/:id_equipo" element={<ListadoMaterial />} />
-          <Route path="/compras" element={<Compras />} />
+          <Route path="/compras" element={
+            <FeatureGate enabled={comprasEnabled}>
+              <Compras />
+            </FeatureGate>
+          } 
+          />
           <Route path="/cuentas" element={<Cuentas />} />
         </Route>
       </Routes>
