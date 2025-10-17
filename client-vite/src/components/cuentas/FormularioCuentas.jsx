@@ -78,7 +78,9 @@ const FormularioCuentas = ({ roles }) => {
 			} else {
 				setMsg(`Error del servidor: ${resp.status}`);
 			}
-		}
+		} finally{
+      setLoading(false);
+    }
   };
 
   return (
