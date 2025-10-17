@@ -126,7 +126,10 @@ export default function Cuentas() {
           <h5 className="card-title">Registro de Cuentas</h5>
         </div>
         <div className="card-body">
-          <FormularioCuentas roles={DEFAULT_ROLES} />
+          <FormularioCuentas
+            roles={DEFAULT_ROLES}
+            onCreated={cargarUsuarios}
+          />
         </div>
 
         {/* Listado de usuarios */}

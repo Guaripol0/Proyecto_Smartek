@@ -5,7 +5,7 @@ import { api } from "../../context/api";
 const toLabel = (s) =>
   s.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 
-const FormularioCuentas = ({ roles }) => {
+const FormularioCuentas = ({ roles, onCreated }) => {
   const [form, setForm] = useState({
     nombre_usuario: "",
     email: "",
@@ -56,6 +56,7 @@ const FormularioCuentas = ({ roles }) => {
           confirm: "",
           rol: roles[1] || "",
         });
+        if (onCreated) await onCreated();
         setErrors({});
         return;
       }
