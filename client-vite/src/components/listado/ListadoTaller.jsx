@@ -140,7 +140,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
     const cargar = async () => {
       try {
-        const { data } = await obtenerActivas({ usuario: Number(operarioId) });
+        const { data } = await obtenerActivas({ usuario: Number(operarioId), incluirCompletados: true });
         const sig = signTrabajos(data.trabajos);
         if (sig === lastSigRef.current) return;
         lastSigRef.current = sig;
@@ -179,7 +179,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
     const tick = async () => {
       try {
-        const { data } = await obtenerActivas({ usuario: userId });
+        const { data } = await obtenerActivas({ usuario: userId, incluirCompletados: true });
         const sig = signTrabajos(data.trabajos);
         if (sig === lastSigRef.current) {
           if (!stopped && !asignLoaded) setAsignLoaded(true);

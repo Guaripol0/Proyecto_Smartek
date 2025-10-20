@@ -23,6 +23,8 @@ router.delete("/pmt/delete/:id_pmt", pmtController.delete_pmt);
 router.put("/pmt/update/:id_pmt", pmtController.update_pmt);
 router.get("/pmt/:id_equipo/conjuntos", pmtController.get_conjuntosUnicosByEquipo);
 router.put("/pmt/update-estado/:id_pmt", pmtController.update_estado_pmt);
+router.get("/pmt/avance-por-ot/:id_ot", pmtController.get_avance_pmt_por_ot);
+
 
 
 // pernos
