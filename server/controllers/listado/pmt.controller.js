@@ -191,3 +191,30 @@ export const update_estado_pmt = async (req, res) => {
     res.status(500).send("Error al actualizar estado de PMT");
   }
 };
+
+export const get_avance_pmt_por_ot = async (req, res) => {
+  const { id_ot } = req.params;
+  try {
+    const q = `
+      SELECT 
+        e.id_equipo,
+        COALESCE(
+          ROUND(
+            100.0 * SUM(LEAST(COALESCE(p.cortado,0), COALESCE(p.requerido,0)))
+            / NULLIF(SUM(COALESCE(p.requerido,0)), 0)
+          ), 0
+        ) AS porcentaje
+      FROM equipo e
+      LEFT JOIN listado l ON l.id_equipo = e.id_equipo AND l.tipo = 'pmt'
+      LEFT JOIN pmt p ON p.id_listado = l.id_listado
+      WHERE e.id_ot = $1
+      GROUP BY e.id_equipo
+      ORDER BY e.id_equipo;
+    `;
+    const { rows } = await pool.query(q, [id_ot]);
+    res.status(200).json(rows); 
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error al calcular avance PMT");
+  }
+};

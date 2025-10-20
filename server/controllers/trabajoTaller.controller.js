@@ -290,15 +290,20 @@ export const obtenerActivas = async (req, res) => {
 
     const area = req.query.area;
 
+    const incluirCompletados = String(req.query.incluirCompletados || '').toLowerCase() === 'true';
+    const estados = incluirCompletados
+    ? ['pendiente','en_progreso','completado']
+    : ['pendiente','en_progreso'];
+
     // 1) Cabeceras activas del operario (y opcionalmente por área)
     const cab = await pool.query(
       `SELECT id_trabajo, usuario_taller_id, area, estado, created_at, updated_at
          FROM trabajo_taller
         WHERE usuario_taller_id = $1
-          AND estado IN ('pendiente','en_progreso')
+          AND estado = ANY($${area ? 3 : 2}::text[])
           ${area ? `AND area = $2` : ``}
         ORDER BY created_at DESC`,
-      area ? [usuario, area] : [usuario]
+      area ? [usuario, area, estados] : [usuario, estados]
     );
 
     if (!cab.rowCount) return res.json({ trabajos: [] });

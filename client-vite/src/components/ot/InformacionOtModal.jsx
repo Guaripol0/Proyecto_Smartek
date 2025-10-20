@@ -19,16 +19,29 @@ function InformacionOtModal({ ot }) {
   const esAdmin = !!(hasRole && hasRole("admin"));
   
   const cargarEquipos = useCallback(() => {
-    api
-      .get(`/equipo/ot/paged/${ot.id_ot}?page=${paginaEquipos}&limit=${limiteEquipos}`)
-      .then((res) => {
-        setEquipos(res.data.data);
-        setTotalPaginasEquipos(res.data.totalPages);
-      })
-      .catch(() => {
-        setEquipos([]);
-        setTotalPaginasEquipos(1);
-      });
+       api.get(`/equipo/ot/paged/${ot.id_ot}?page=${paginaEquipos}&limit=${limiteEquipos}`)
+         .then(async (res) => {
+           const equiposBase = res.data.data || [];
+           setTotalPaginasEquipos(res.data.totalPages);
+           try {
+             // 2) Trae % PMT por equipo (por toda la OT)
+             const av = await api.get(`/listado/pmt/avance-por-ot/${ot.id_ot}`);
+             const map = new Map((av.data || []).map(r => [Number(r.id_equipo), Number(r.porcentaje)]));
+             // 3) Mezcla en la página actual
+             const merged = equiposBase.map(eq => ({
+               ...eq,
+               avance_pmt: map.get(Number(eq.id_equipo)) ?? 0
+             }));
+             setEquipos(merged);
+           } catch {
+             // Si falla el cálculo, al menos muestra equipos sin el %
+             setEquipos(equiposBase);
+           }
+         })
+         .catch(() => {
+           setEquipos([]);
+           setTotalPaginasEquipos(1);
+         });
   }, [ot.id_ot, paginaEquipos, limiteEquipos]);
 
   useEffect(() => {
