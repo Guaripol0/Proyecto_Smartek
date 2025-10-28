@@ -128,6 +128,10 @@ const OrdenesCompra = () => {
       for (const id_equipo of equiposSel) {
         const combo = combinaciones.find(c => c?.equipo?.value === id_equipo);
         const otObj = combo?.ot; const equipoObj = combo?.equipo;
+        const { data: dataPl } = await api.get("/cotizacion/planchas", {
+          params: { id_ot: otObj?.value ?? null, id_equipo, estado: "abierta" }
+        });
+        const planchas = dataPl?.data ?? [];
 
         const [pmt, componentes, pernos] = await Promise.all([
           fetchPaged(`/listado/pmt/${id_equipo}/paged`),
@@ -255,7 +259,43 @@ const OrdenesCompra = () => {
         });
       }
 
-      setRows(ensureUniqueRowKeys([...pmtFMRows, ...pmtsOtros, ...compRows, ...pernosRows]));
+      const planchasRows = [];
+      for (const combo of combinaciones) {
+        const otObj = combo?.ot; 
+        const equipoObj = combo?.equipo;
+        if (!otObj?.value || !equipoObj?.value) continue;
+      
+        const { data: dataPl } = await api.get("/cotizacion/planchas", {
+          params: { id_ot: otObj.value, id_equipo: equipoObj.value, estado: "abierta" }
+        });
+        const planchas = dataPl?.data ?? [];
+      
+        for (const p of planchas) {
+          planchasRows.push({
+            key: `OC-PLANCHA|${p.id_cotiz_plancha}`,
+            ot: otObj.label,
+            equipo: equipoObj.label,
+            tipo: "Acero",
+            categoria: "Plancha Acero",
+            mat_o_caract: `${p.espesor_label} — ${p.ancho_mm} x ${p.alto_mm} mm`,
+            cantidad: p.cantidad,
+            unidad: "plancha",
+            precio_unit: "",
+            precio_total: "",
+            kg_total: "",
+            precio_kg: "",
+            ops: (p.ids_pmt || []).map(id => ({ table: "pmt", id })), // para marcar Comprado
+            _isPlancha: true,
+            // campos editables/nuevos:
+            ancho_mm: p.ancho_mm,
+            alto_mm: p.alto_mm,
+            espesor_label: p.espesor_label,
+            ref_cotiz_plancha: p.id_cotiz_plancha
+          });
+        }
+      }
+
+      setRows(ensureUniqueRowKeys([...pmtFMRows, ...pmtsOtros, ...compRows, ...pernosRows, ...planchasRows]));
     } catch (e) {
       console.error(e);
       setError("No se pudo cargar los materiales en 'En cotización'.");
@@ -293,6 +333,13 @@ const OrdenesCompra = () => {
        if (cantidad > 0) next.precio_unit = next.precio_total / cantidad;
      }
 
+     if (r._isPlancha && (field === "ancho_mm" || field === "alto_mm" || field === "espesor_label")) {
+      const ancho = field === "ancho_mm" ? rawValue : r.ancho_mm;
+      const alto  = field === "alto_mm"  ? rawValue : r.alto_mm;
+      const esp   = field === "espesor_label" ? rawValue : r.espesor_label;
+      next.mat_o_caract = `${esp || ""} — ${ancho || ""} x ${alto || ""} mm`;
+    }
+
       return next;
     }));
   };
@@ -315,33 +362,69 @@ const OrdenesCompra = () => {
     if (seleccionadas.length === 0) { setError("Selecciona al menos un ítem."); return; }
 
     for (const r of seleccionadas) {
-      if (toNumberSafe(r.cantidad) == null) { setError("Hay filas sin cantidad válida."); return; }
-      if (toNumberSafe(r.precio_total) == null && toNumberSafe(r.precio_unit) == null) {
-        setError("Hay filas sin precio. Completa precio unitario o total."); return;
+      const cant = toNumberSafe(r.cantidad);
+      if (cant == null || cant <= 0) {
+        setError("Hay filas sin cantidad válida.");
+        return;
       }
-      if (r.tipo === "Acero" && r._isPMTGroup) {
-        if (toNumberSafe(r.kg_total) == null) {
+      const pu = toNumberSafe(r.precio_unit);
+      const pt = toNumberSafe(r.precio_total);
+      if (pu == null && pt == null) {
+        setError("Hay filas sin precio. Completa precio unitario o total.");
+        return;
+      }
+      if (r._isPlancha) {
+        const ancho = toNumberSafe(r.ancho_mm);
+        const alto  = toNumberSafe(r.alto_mm);
+        if (ancho == null || alto == null) {
+          setError("Plancha sin dimensiones válidas (Ancho/Alto).");
+          return;
+        }
+        if (!r.espesor_label) {
+          setError("Plancha sin espesor (PL xx).");
+          return;
         }
       }
     }
+    
 
     const norm = (v) => (toNumberSafe(v) ?? 0);
 
-    const items = seleccionadas.map(r => ({
-      tipo: r.tipo === "Perno" ? "perno" : (r.tipo === "Componente" ? "componente" : "pmt"),
-      id_item: r._isPMTGroup ? null : (r.ops?.[0]?.id ?? null),
-      ids_asociados: r._isPMTGroup ? (r.ops || []).map(op => op.id) : undefined,
-      ot: r.ot,
-      equipo: r.equipo,
-      categoria: r.categoria,
-      mat_o_caract: r.mat_o_caract,
-      unidad: r.unidad || "",
-      cantidad: norm(r.cantidad),
-      precio_unit: toNumberSafe(r.precio_unit) ?? (norm(r.precio_total) / (norm(r.cantidad) || 1)),
-      precio_total: norm(r.precio_total) || (norm(r.precio_unit) * norm(r.cantidad)),
-      kg_total: r.tipo === "Acero" ? toNumberSafe(r.kg_total) : null,
-      precio_kg: r.tipo === "Acero" ? toNumberSafe(r.precio_kg) : null,
-    }));
+    const items = seleccionadas.map(r => {
+      const esPlancha = !!r._isPlancha;
+          const tipoPayload =
+        r.tipo === "Perno" ? "perno" :
+        r.tipo === "Componente" ? "componente" :
+        "pmt";
+    
+      const idsAsociados =
+        r._isPMTGroup ? (r.ops || []).map(op => Number(op.id)) :
+        esPlancha      ? (r.ops || []).map(op => Number(op.id)) :
+        undefined;
+    
+      const idItem =
+        (r._isPMTGroup || esPlancha) ? null : (r.ops?.[0]?.id ?? null);
+    
+      return {
+        tipo: tipoPayload,
+        id_item: idItem != null ? Number(idItem) : null,
+        ids_asociados: idsAsociados,
+        ot: r.ot,
+        equipo: r.equipo,
+        categoria: r.categoria,
+        mat_o_caract: r.mat_o_caract || "",
+        unidad: r.unidad || "",
+        cantidad: norm(r.cantidad),
+        precio_unit: toNumberSafe(r.precio_unit) ?? (norm(r.precio_total) / (norm(r.cantidad) || 1)),
+        precio_total: norm(r.precio_total) || (norm(r.precio_unit) * norm(r.cantidad)),
+        kg_total: r.tipo === "Acero" ? toNumberSafe(r.kg_total) : null,
+        precio_kg: r.tipo === "Acero" ? toNumberSafe(r.precio_kg) : null,
+        ancho_mm: esPlancha ? toNumberSafe(r.ancho_mm) : null,
+        alto_mm: esPlancha ? toNumberSafe(r.alto_mm) : null,
+        espesor_label: esPlancha ? (r.espesor_label || null) : null,
+        ref_cotiz_plancha: esPlancha ? (r.ref_cotiz_plancha || null) : null,
+      };
+    });
 
     const payload = {
       id_proveedor: proveedorSel.id_proveedor,

@@ -15,6 +15,7 @@ import trabajoTallerRoutes from './routes/trabajoTaller.routes.js';
 import usuariosRoutes from './routes/usuario.routes.js';
 import ocRoutes from './routes/oc.routes.js';
 import proveedorRoutes from './routes/proveedor.routes.js';
+import cotizPlanchasRoutes from './routes/cotiz_planchas.routes.js';
 
 
 const app = express();
@@ -46,6 +47,7 @@ app.use('/trabajo-taller', trabajoTallerRoutes);
 app.use('/usuarios', usuariosRoutes);
 app.use('/oc', ocRoutes);
 app.use('/proveedor', proveedorRoutes);
+app.use('/cotizacion', cotizPlanchasRoutes);
 
 // Serve frontend en producción
 const ___filename = fileURLToPath(import.meta.url);
