@@ -21,7 +21,7 @@ const TEMPLATE_OC_VERSIONS = {
   // para agregar futuras versiones, copia la plantilla en /plantillas y agrega aquí la ruta
 }
 
-function getTemplatePath(ver){
+function getTemplatePath(ver) {
   return TEMPLATE_OC_VERSIONS[ver] || TEMPLATE_OC_VERSIONS["oc-v2025-10"];
 }
 
@@ -119,7 +119,8 @@ export const crearOC = async (req, res) => {
       const {
         tipo, id_item, ids_asociados,
         ot = "", equipo = "", categoria = "", mat_o_caract = "", unidad = "",
-        cantidad, precio_unit, kg_total
+        cantidad, precio_unit, kg_total,
+        ancho_mm = null, alto_mm = null, espesor_label = null, ref_cotiz_plancha = null
       } = it || {};
 
       if (!validTipos.has(tipo)) throw new Error(`Tipo inválido: ${tipo}`);
@@ -145,12 +146,21 @@ export const crearOC = async (req, res) => {
 
       const { rows: detRows } = await client.query(
         `INSERT INTO oc_detalle
-           (id_oc, tipo, id_item, ot, equipo, categoria, mat_o_caract, unidad, cantidad, precio_unit, kg_unitario)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+           (id_oc, tipo, id_item, ot, equipo, categoria, mat_o_caract, unidad,
+            cantidad, precio_unit, kg_unitario,
+            ancho_mm, alto_mm, espesor_label, ref_cotiz_plancha)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,
+                 $9,$10,$11,
+                 $12,$13,$14,$15)
          RETURNING id_detalle`,
-        [oc.id_oc, tipo, idItemForLine, ot, equipo, categoria, mat_o_caract, unidad, qty, pu, kg_unitario]
+        [
+          oc.id_oc, tipo, idItemForLine, ot, equipo, categoria, mat_o_caract, unidad,
+          qty, pu, kg_unitario,
+          ancho_mm, alto_mm, espesor_label, ref_cotiz_plancha,
+        ]
       );
       const id_detalle = detRows[0].id_detalle;
+
 
       if (Array.isArray(ids_asociados) && ids_asociados.length) {
         for (const realId of ids_asociados) {
@@ -172,6 +182,15 @@ export const crearOC = async (req, res) => {
         toUpdate[tipo].add(Number(id_item));
       }
 
+      if (ref_cotiz_plancha) {
+        await client.query(
+          `UPDATE cotiz_plancha
+              SET estado='cerrada', cerrada_por_oc_id=$2
+            WHERE id_cotiz_plancha=$1`,
+          [ref_cotiz_plancha, oc.id_oc]
+        );
+      }
+
       sumNeto += roundCLP(qty * pu);
     }
 
@@ -184,11 +203,11 @@ export const crearOC = async (req, res) => {
     const total = sumNeto + iva_monto;
 
     // === Snapshot + versión y bodega de despacho ===
-    const dir_key = normalizeDir(dir_key_raw || "taller_1");    const { rows: provRows } = await client.query(
+    const dir_key = normalizeDir(dir_key_raw || "taller_1"); const { rows: provRows } = await client.query(
       `SELECT nombre, rut, contacto, forma_pago FROM proveedor WHERE id_proveedor=$1`,
       [id_proveedor]
     );
-    const direccion = (DIRECCIONES[dir_key] || DIRECCIONES.taller_1);    
+    const direccion = (DIRECCIONES[dir_key] || DIRECCIONES.taller_1);
     const snapshot = {
       proveedor: provRows[0] || null,
       direccion,
@@ -204,7 +223,7 @@ export const crearOC = async (req, res) => {
     );
 
     // === Acumular costo por equipo para esta OC ===
-await client.query(`
+    await client.query(`
 WITH det AS (
   SELECT d.id_detalle,
          (d.cantidad * d.precio_unit)::numeric AS costo_linea
@@ -432,7 +451,7 @@ export async function exportarOcPdf(req, res) {
 
     // Si en tu plantilla NO dejaste formato de números, definimos los que quieres
     const qtyFmt = ws.getCell(`C${START_ROW}`).numFmt || '#,##0';       // Cant.
-    const moneyFmt = ws.getCell(`D${START_ROW}`).numFmt || '#,##0';   
+    const moneyFmt = ws.getCell(`D${START_ROW}`).numFmt || '#,##0';
 
     // 3) Rellenar tabla CLONANDO el estilo en cada fila
     let row = START_ROW;
@@ -547,17 +566,17 @@ export async function exportarOcPdf(req, res) {
 export async function listarOCs(req, res) {
   const client = await pool.connect();
   try {
-    const page  = Math.max(1, Number(req.query.page || 1));
+    const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.min(100, Math.max(1, Number(req.query.limit || 25)));
-    const off   = (page - 1) * limit;
+    const off = (page - 1) * limit;
 
     const where = [];
     const params = [];
     const add = (sql, val) => { params.push(val); where.push(sql.replaceAll('$?', `$${params.length}`)); };
 
     if (req.query.proveedor) add("o.id_proveedor = $?", Number(req.query.proveedor));
-    if (req.query.estado)    add("o.estado = $?", String(req.query.estado));
-    if (req.query.search)    add("(o.numero_oc ILIKE $? OR o.num_cotizacion ILIKE $?)", `%${req.query.search}%`);
+    if (req.query.estado) add("o.estado = $?", String(req.query.estado));
+    if (req.query.search) add("(o.numero_oc ILIKE $? OR o.num_cotizacion ILIKE $?)", `%${req.query.search}%`);
 
     const W = where.length ? `WHERE ${where.join(' AND ')}` : "";
 
@@ -584,7 +603,7 @@ export async function listarOCs(req, res) {
       client.query(rowsQ, params),
       client.query(cntQ, params.slice(0, params.length - 2)),
     ]);
-    res.json({ data: rows, total: c?.c || 0, page, totalPages: Math.ceil((c?.c || 0)/limit) });
+    res.json({ data: rows, total: c?.c || 0, page, totalPages: Math.ceil((c?.c || 0) / limit) });
   } catch (e) {
     console.error(e); res.status(500).send("No se pudo listar OCs");
   } finally { client.release(); }
@@ -630,8 +649,8 @@ export async function anularOC(req, res) {
     for (const it of items) if (byTipo[it.tipo]) byTipo[it.tipo].push(Number(it.id_item));
 
     // Revertir estados a "En cotización"
-    await updateEstadoMasivo(client, 'pmt',        byTipo.pmt,        'En cotización');
-    await updateEstadoMasivo(client, 'perno',      byTipo.perno,      'En cotización');
+    await updateEstadoMasivo(client, 'pmt', byTipo.pmt, 'En cotización');
+    await updateEstadoMasivo(client, 'perno', byTipo.perno, 'En cotización');
     await updateEstadoMasivo(client, 'componente', byTipo.componente, 'En cotización');
 
     // Marcar OC como Anulada + guardar motivo
@@ -644,7 +663,7 @@ export async function anularOC(req, res) {
     }
 
     // === Revertir costo en equipos por esta OC anulada ===
-await client.query(`
+    await client.query(`
 WITH det AS (
   SELECT d.id_detalle,
          (d.cantidad * d.precio_unit)::numeric AS costo_linea
@@ -723,13 +742,13 @@ export async function detalleOC(req, res) {
     );
 
     const items = det.map((x) => {
-      const cantidad      = Number(x.cantidad) || 0;
-      const precio_unit   = Number(x.precio_unit) || 0;
-      const precio_total  = cantidad * precio_unit;
-      const recep         = Number(x.recepcionado) || 0;
-      const pendiente     = Math.max(0, cantidad - recep);
-      const kg_unitario   = x.kg_unitario != null ? Number(x.kg_unitario) : null;
-      const precio_kg     = kg_unitario && kg_unitario > 0 ? Math.ceil(precio_unit / kg_unitario) : null;
+      const cantidad = Number(x.cantidad) || 0;
+      const precio_unit = Number(x.precio_unit) || 0;
+      const precio_total = cantidad * precio_unit;
+      const recep = Number(x.recepcionado) || 0;
+      const pendiente = Math.max(0, cantidad - recep);
+      const kg_unitario = x.kg_unitario != null ? Number(x.kg_unitario) : null;
+      const precio_kg = kg_unitario && kg_unitario > 0 ? Math.ceil(precio_unit / kg_unitario) : null;
       return { ...x, cantidad, precio_unit, precio_total, recepcionado: recep, pendiente, kg_unitario, precio_kg };
     });
 
