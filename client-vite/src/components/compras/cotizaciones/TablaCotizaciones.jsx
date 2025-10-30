@@ -14,12 +14,10 @@ const TablaCotizaciones = ({
 
 const estadoLabel = (e) => e || "";
 
-const isEnCotizacion = (e = "") => {
-  const s = String(e).trim().toLowerCase();
-  return s === "en cotización" || s === "en cotizacion";
-};
+const isSinCotizar = (e = "") =>
+  String(e || "").trim().toLowerCase() === "sin cotizar";
 
-const isDisabledRow = (r) => isEnCotizacion(r?.estado);
+const isDisabledRow = (r) => !isSinCotizar(r?.estado);
 
 
   const valoresTipo = useMemo(
@@ -198,7 +196,7 @@ const isDisabledRow = (r) => isEnCotizacion(r?.estado);
                         type="checkbox"
                         checked={checked}
                         disabled={disabled}
-                        title={disabled ? "No seleccionable: En cotización" : ""}
+                        title={disabled ? 'No seleccionable: estado ≠ "Sin cotizar"' : ""}
                         onChange={(e) => toggleFila(key, e.target.checked)}
                       />
                     </td>

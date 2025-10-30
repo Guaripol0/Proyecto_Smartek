@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { api } from "../../../context/api"; 
+import { api } from "../../../context/api";
 import SelectCotizaciones from "./SelectCotizaciones";
 import TablaCotizaciones from "./TablaCotizaciones";
 import jsPDF from "jspdf";
@@ -21,37 +21,38 @@ const Cotizaciones = () => {
 
   const parseEspesor = (car) => {
     const m = String(car || "").toUpperCase().match(/PL\s*([0-9]+(?:\.[0-9]+)?)/);
-    return m ? `PL ${m[1].replace(/\.0+$/,'')}` : null;
+    return m ? `PL ${m[1].replace(/\.0+$/, '')}` : null;
   };
-  const [planchasGrupos, setPlanchasGrupos] = useState([]); 
-  const [planchasAbiertasUI, setPlanchasAbiertasUI] = useState([]);
+  const [planchasGrupos, setPlanchasGrupos] = useState([]);
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [equiposPorOt, setEquiposPorOt] = useState({});
   const [combinaciones, setCombinaciones] = useState([{ ot: null, equipo: null }]);
 
   const [loading, setLoading] = useState(false);
-  const [rows, setRows] = useState([]);       
+  const [rows, setRows] = useState([]);
   const [cubicacion, setCubicacion] = useState([]);
   const [error, setError] = useState(null);
 
   const [selectedKeys, setSelectedKeys] = useState(new Set());
-  
+
   const exportarPDFSeleccionados = async () => {
     // plancas marcadas en UI
-    const planchasIncluidas = planchasAbiertasUI.filter(p => p.incluir);
-  
+    const planchasIncluidas = planchasGrupos.filter(
+      p => p.incluir && Number(p.ancho_mm) > 0 && Number(p.alto_mm) > 0 && Number(p.cantidad) > 0
+    );
+
     // filas seleccionadas de la tabla
     const seleccionadas = rows.filter((r) => selectedKeys.has(r.key));
-  
+
     if (seleccionadas.length === 0 && planchasIncluidas.length === 0) {
       alert("Selecciona filas o marca alguna plancha para incluir en el PDF.");
       return;
     }
-  
+
     try {
       // 1) Construir set de operaciones únicas "table|id" (seleccionadas + pmt de planchas incluidas)
       const opsSet = new Set();
-  
+
       // de seleccionadas
       for (const r of seleccionadas) {
         (r.ops || []).forEach((op) => {
@@ -62,24 +63,24 @@ const Cotizaciones = () => {
       for (const p of planchasIncluidas) {
         (p.ids_pmt || []).forEach((id) => opsSet.add(`pmt|${id}`));
       }
-  
+
       const ops = Array.from(opsSet).map((s) => {
         const [table, id] = s.split("|");
         return { table, id };
       });
-  
+
       // 2) Marcar "En cotización" (sólo IDs numéricos válidos)
       const results = await Promise.allSettled(
         ops.map(({ table, id }) => {
           const idNum = Number(id);
           if (!Number.isFinite(idNum)) return Promise.resolve();
-          if (table === "pmt")       return api.put(`/listado/pmt/update-estado/${idNum}`, { estado_compra: "En cotización" });
-          if (table === "perno")     return api.put(`/listado/pernos/update-estado/${idNum}`, { estado_compra: "En cotización" });
-          if (table === "componente")return api.put(`/listado/componente/update-estado/${idNum}`, { estado_compra: "En cotización" });
+          if (table === "pmt") return api.put(`/listado/pmt/update-estado/${idNum}`, { estado_compra: "En cotización" });
+          if (table === "perno") return api.put(`/listado/pernos/update-estado/${idNum}`, { estado_compra: "En cotización" });
+          if (table === "componente") return api.put(`/listado/componente/update-estado/${idNum}`, { estado_compra: "En cotización" });
           return Promise.resolve();
         })
       );
-  
+
       // 3) Reflejar en UI: filas seleccionadas que quedaron OK
       const okPairSet = new Set();
       results.forEach((res, i) => {
@@ -96,12 +97,12 @@ const Cotizaciones = () => {
     } catch (e) {
       console.error("No se pudo actualizar estado_compra:", e);
     }
-  
+
     // 4) PDF: seleccionadas + planchas incluidas
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     doc.setFontSize(12);
     doc.text("Cotización - Ítems seleccionados y planchas", 40, 40);
-  
+
     const planchasRows = planchasIncluidas.map((p) => ({
       tipo: "Acero",
       categoria: "Plancha Acero",
@@ -109,7 +110,7 @@ const Cotizaciones = () => {
       cantidad: p.cantidad,
       unidad: "plancha",
     }));
-  
+
     const filasPDF = [
       ...seleccionadas.map((r) => ({
         tipo: r.tipo,
@@ -120,7 +121,7 @@ const Cotizaciones = () => {
       })),
       ...planchasRows,
     ];
-  
+
     const head = [["Tipo", "Categoría", "Material / Característica", "Cantidad", "Unidad"]];
     const body = filasPDF.map((r) => [
       fmt(r.tipo),
@@ -129,7 +130,7 @@ const Cotizaciones = () => {
       fmt(r.cantidad),
       fmt(r.unidad),
     ]);
-  
+
     autoTable(doc, {
       head,
       body,
@@ -138,13 +139,15 @@ const Cotizaciones = () => {
       headStyles: { fillColor: [33, 150, 243] },
       columnStyles: { 3: { halign: "right" } },
     });
-  
+
     const fecha = new Date().toISOString().slice(0, 10);
     doc.save(`cotizacion_${fecha}.pdf`);
   };
-  
-  
-  
+
+
+  const togglePlanchaSeleccion = (idx, checked) => {
+    setPlanchasGrupos(prev => prev.map((x, i) => i === idx ? { ...x, incluir: checked } : x));
+  };
 
 
   const ensureUniqueRowKeys = (arr) => {
@@ -156,7 +159,7 @@ const Cotizaciones = () => {
       return n === 1 ? r : { ...r, key: `${base}#${n}` };
     });
   };
-  
+
   const addKeys = (keys) => setSelectedKeys(prev => {
     const next = new Set(prev);
     for (const k of keys) if (k) next.add(k);
@@ -243,7 +246,7 @@ const Cotizaciones = () => {
   const generarCotizacion = async () => {
     setError(null);
     setLoading(true);
-    clearSelection(); 
+    clearSelection();
     try {
       const equiposSel = combinaciones.map((c) => c?.equipo?.value).filter(Boolean);
       if (equiposSel.length === 0) {
@@ -351,7 +354,7 @@ const Cotizaciones = () => {
         cantidad: g.barras_6m,
         unidad: "barra 6m",
         estado: g.estado ?? "Sin cotizar",
-        ops: (g.ids || []).map((id) => ({table: "pmt", id }))
+        ops: (g.ids || []).map((id) => ({ table: "pmt", id }))
       }));
 
       const pmtsNoFMRows = [];
@@ -370,8 +373,8 @@ const Cotizaciones = () => {
             ot: r.ot,
             equipo: r.equipo,
             tipo: "Acero",
-            categoria: mapCategoriaPMT(mat),        
-            mat_o_caract:  p?.caracteristicas ?? "",
+            categoria: mapCategoriaPMT(mat),
+            mat_o_caract: p?.caracteristicas ?? "",
             cantidad: p?.requerido ?? "",
             unidad: "",
             estado: p?.estado_compra ?? "Sin cotizar",
@@ -380,7 +383,7 @@ const Cotizaciones = () => {
         });
       }
 
-       const componentesRows = [];
+      const componentesRows = [];
       for (const r of resultados) {
         r.componentes.forEach((c, i) => {
           const anyId =
@@ -407,7 +410,7 @@ const Cotizaciones = () => {
         r.pernos.forEach((pe, i) => {
           const pernoId = firstId(pe, ["id_pernos", "id", "id_listado_perno"]);
           const pernoIdNum = pernoId && !isNaN(Number(pernoId)) ? Number(pernoId) : null;
-      
+
           pernosRows.push({
             key: `PERN|${r.id_equipo}|${pernoIdNum ?? `GEN-${i}`}`,
             ot: r.ot,
@@ -425,10 +428,10 @@ const Cotizaciones = () => {
 
       setRows(
         ensureUniqueRowKeys([
-        ...pmtsCubicadosRows,
-        ...pmtsNoFMRows,
-        ...componentesRows,
-        ...pernosRows,
+          ...pmtsCubicadosRows,
+          ...pmtsNoFMRows,
+          ...componentesRows,
+          ...pernosRows,
         ])
       );
     } catch (e) {
@@ -448,125 +451,115 @@ const Cotizaciones = () => {
 
 
   // --- Armar grupos de PMT tipo L por espesor para crear solicitudes persistentes ---
-useEffect(() => {
-  let abort = false;
+  useEffect(() => {
+    let abort = false;
 
-  async function buildPlanchasGroups() {
-    try {
-      const combos = (combinaciones || []).filter(c => c?.equipo?.value && c?.ot?.value);
-      if (combos.length === 0) { setPlanchasGrupos([]); return; }
+    async function buildPlanchasGroups() {
+      try {
+        const combos = (combinaciones || []).filter(c => c?.equipo?.value && c?.ot?.value);
+        if (combos.length === 0) { setPlanchasGrupos([]); return; }
 
-      const grupos = new Map(); // key = id_equipo|espesor
-      for (const combo of combos) {
-        const id_equipo = combo.equipo.value;
-        const id_ot = combo.ot.value;
-        const otLabel = combo.ot.label;
-        const eqLabel = combo.equipo.label;
+        const grupos = new Map(); // key = id_equipo|espesor
+        for (const combo of combos) {
+          const id_equipo = combo.equipo.value;
+          const id_ot = combo.ot.value;
+          const otLabel = combo.ot.label;
+          const eqLabel = combo.equipo.label;
 
-        const pmt = await fetchPaged(`/listado/pmt/${id_equipo}/paged`);
+          const pmt = await fetchPaged(`/listado/pmt/${id_equipo}/paged`);
 
-        for (const p of (pmt || [])) {
-          const mat = String(p?.material ?? "").trim().toUpperCase();
-          if (mat !== "L") continue;
-          const esp = parseEspesor(p?.caracteristicas);
-          if (!esp) continue;
+          for (const p of (pmt || [])) {
+            const mat = String(p?.material ?? "").trim().toUpperCase();
+            if (mat !== "L") continue;
+            const esp = parseEspesor(p?.caracteristicas);
+            if (!esp) continue;
 
-          const key = `${id_equipo}|${esp}`;
-          const anyId = firstId(p, ["id", "id_pmt", "id_listado_pmt","id_listado","id_pmt_mh","id_material"]);
-          const prev = grupos.get(key) || {
-            id_ot, id_equipo, ot: otLabel, equipo: eqLabel,
-            espesor_label: esp,
-            ids_pmt: new Set(),
-            // inputs por defecto vacíos
-            ancho_mm: "", alto_mm: "", cantidad: ""
-          };
-          if (anyId) prev.ids_pmt.add(Number(anyId));
-          grupos.set(key, prev);
+            const key = `${id_equipo}|${esp}`;
+            const anyId = firstId(p, ["id", "id_pmt", "id_listado_pmt", "id_listado", "id_pmt_mh", "id_material"]);
+            const prev = grupos.get(key) || {
+              id_ot, id_equipo, ot: otLabel, equipo: eqLabel,
+              espesor_label: esp,
+              ids_pmt: new Set(),
+              estados: new Set(),
+              ancho_mm: "", alto_mm: "", cantidad: "", incluir: false,
+            };
+            if (anyId) prev.ids_pmt.add(Number(anyId));
+            prev.estados.add(String(p?.estado_compra ?? "Sin cotizar"));
+            grupos.set(key, prev);
+          }
         }
+
+        const arr = Array.from(grupos.values())
+          .map(g => {
+            const estados = Array.from(g.estados || []);
+            const norm = (s) => String(s || "").trim().toLowerCase();
+            const allSin = estados.length > 0 && estados.every(s => norm(s) === "sin cotizar");
+            const hasComprado = estados.some(s => norm(s) === "comprado");
+            const estado = hasComprado ? "Comprado" : (allSin ? "Sin cotizar" : "En cotización");
+            return {
+              ...g,
+              incluir: false,
+              ids_pmt: Array.from(g.ids_pmt),
+              estado, // << NUEVO: estado agregado del grupo
+            };
+          })
+          .sort((a, b) =>
+            a.ot.localeCompare(b.ot) ||
+            a.equipo.localeCompare(b.equipo) ||
+            a.espesor_label.localeCompare(b.espesor_label)
+          );
+
+        if (!abort) setPlanchasGrupos(arr);
+      } catch (e) {
+        console.error("Error armando grupos de plancha:", e);
+        if (!abort) setPlanchasGrupos([]);
       }
-
-      const arr = Array.from(grupos.values())
-        .map(g => ({ ...g, ids_pmt: Array.from(g.ids_pmt) }))
-        .sort((a,b) => a.ot.localeCompare(b.ot) || a.equipo.localeCompare(b.equipo) || a.espesor_label.localeCompare(b.espesor_label));
-
-      if (!abort) setPlanchasGrupos(arr);
-    } catch (e) {
-      console.error("Error armando grupos de plancha:", e);
-      if (!abort) setPlanchasGrupos([]);
     }
-  }
 
-  buildPlanchasGroups();
-  return () => { abort = true; }
-}, [combinaciones]);
+    buildPlanchasGroups();
+    return () => { abort = true; }
+  }, [combinaciones]);
 
 
-const crearSolicitudPlancha = async (idx) => {
-  const g = planchasGrupos[idx];
-  if (!g) return;
-  const ancho = Number(g.ancho_mm), alto = Number(g.alto_mm), cant = Number(g.cantidad);
-  if (!ancho || !alto || !cant) { alert("Completa Ancho, Alto y Cantidad"); return; }
+  const crearSolicitudPlancha = async (idx) => {
+    const g = planchasGrupos[idx];
+    if (!g) return;
+    const ancho = Number(g.ancho_mm), alto = Number(g.alto_mm), cant = Number(g.cantidad);
+    if (!ancho || !alto || !cant) { alert("Completa Ancho, Alto y Cantidad"); return; }
 
-  const payload = {
-    items: [{
-      id_ot: g.id_ot,
-      id_equipo: g.id_equipo,
-      espesor_label: g.espesor_label,
-      ancho_mm: ancho,
-      alto_mm: alto,
-      cantidad: cant,
-      ids_pmt: g.ids_pmt
-    }]
+    const payload = {
+      items: [{
+        id_ot: g.id_ot,
+        id_equipo: g.id_equipo,
+        espesor_label: g.espesor_label,
+        ancho_mm: ancho,
+        alto_mm: alto,
+        cantidad: cant,
+        ids_pmt: g.ids_pmt
+      }]
+    };
+
+    try {
+      const { data } = await api.post("/cotizacion/planchas", payload);
+      if (data?.ok) {
+        alert(`Solicitud creada: ${g.espesor_label} — ${ancho} x ${alto} mm (x${cant})`);
+        // limpia inputs del grupo para que puedas crear otra si quieres
+        setPlanchasGrupos(prev => prev.map((x, i) => i === idx ? { ...x, ancho_mm: "", alto_mm: "", cantidad: "" } : x));
+      } else {
+        alert("No se pudo crear la solicitud");
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Error creando la solicitud");
+    }
   };
 
-  try {
-    const { data } = await api.post("/cotizacion/planchas", payload);
-    if (data?.ok) {
-      alert(`Solicitud creada: ${g.espesor_label} — ${ancho} x ${alto} mm (x${cant})`);
-      // limpia inputs del grupo para que puedas crear otra si quieres
-      setPlanchasGrupos(prev => prev.map((x,i) => i===idx ? { ...x, ancho_mm:"", alto_mm:"", cantidad:"" } : x));
-    } else {
-      alert("No se pudo crear la solicitud");
-    }
-  } catch (e) {
-    console.error(e);
-    alert("Error creando la solicitud");
-  }
-};
-
-useEffect(() => {
-  let alive = true;
-  (async () => {
-    const arr = [];
-    for (const combo of (combinaciones || [])) {
-      const id_ot = combo?.ot?.value;
-      const id_equipo = combo?.equipo?.value;
-      if (!id_ot || !id_equipo) continue;
-      try {
-        const { data } = await api.get("/cotizacion/planchas", {
-          params: { id_ot, id_equipo, estado: "abierta" },
-        });
-        for (const p of (data?.data || [])) {
-          arr.push({
-            ...p,
-            otLabel: combo?.ot?.label,
-            equipoLabel: combo?.equipo?.label,
-            incluir: false, // <- por defecto NO se incluyen
-          });
-        }
-      } catch (e) {
-        console.warn("GET planchas abiertas", id_ot, id_equipo, e);
-      }
-    }
-    if (alive) setPlanchasAbiertasUI(arr);
-  })();
-  return () => { alive = false; };
-}, [combinaciones]);
-
-const togglePlanchaIncluir = (idx, checked) => {
-  setPlanchasAbiertasUI(prev => prev.map((x,i) => i===idx ? { ...x, incluir: checked } : x));
-};
-const canExport = selectedKeys.size > 0 || planchasAbiertasUI.some(p => p.incluir);
+  const canExport = selectedKeys.size > 0 || planchasGrupos.some(
+    (p) => p.incluir &&
+      Number(p.ancho_mm) > 0 &&
+      Number(p.alto_mm) > 0 &&
+      Number(p.cantidad) > 0
+  );
 
 
   return (
@@ -584,10 +577,10 @@ const canExport = selectedKeys.size > 0 || planchasAbiertasUI.some(p => p.inclui
             opcionesEquipo={
               combinaciones[0].ot
                 ? (equiposPorOt[combinaciones[0].ot.value] || []).map((eq) => ({
-                    value: eq.id_equipo,
-                    label: `${eq.nro_equipo} - ${eq.nombre_equipo}`,
-                    raw: eq,
-                  }))
+                  value: eq.id_equipo,
+                  label: `${eq.nro_equipo} - ${eq.nombre_equipo}`,
+                  raw: eq,
+                }))
                 : []
             }
             onChangeOt={handleOtChange}
@@ -607,10 +600,10 @@ const canExport = selectedKeys.size > 0 || planchasAbiertasUI.some(p => p.inclui
             opcionesEquipo={
               combo.ot
                 ? (equiposPorOt[combo.ot.value] || []).map((eq) => ({
-                    value: eq.id_equipo,
-                    label: `${eq.nro_equipo} - ${eq.nombre_equipo}`,
-                    raw: eq,
-                  }))
+                  value: eq.id_equipo,
+                  label: `${eq.nro_equipo} - ${eq.nombre_equipo}`,
+                  raw: eq,
+                }))
                 : []
             }
             onChangeOt={handleOtChange}
@@ -640,122 +633,90 @@ const canExport = selectedKeys.size > 0 || planchasAbiertasUI.some(p => p.inclui
           onClear={clearSelection}
         />
 
-<div className="d-flex justify-content-center mt-3">
-  <button
-    className="btn btn-outline-dark"
-    onClick={exportarPDFSeleccionados}
-    disabled={!canExport}
-    title={!canExport ? "Selecciona filas o marca alguna plancha" : ""}
-  >
-    Exportar PDF para cotizar
-  </button>
-</div>
-{planchasAbiertasUI.length > 0 && (
-  <div className="mt-3">
-    <h6 className="mb-2">Planchas abiertas (persistentes) – marcar para incluir en PDF</h6>
-    <div className="table-wrap">
-      <table className="table table-sm table-bordered align-middle">
-        <thead>
-          <tr>
-            <th>Incluir</th>
-            <th>OT</th>
-            <th>Equipo</th>
-            <th>Espesor</th>
-            <th className="text-end">Ancho (mm)</th>
-            <th className="text-end">Alto (mm)</th>
-            <th className="text-end">Cantidad</th>
-          </tr>
-        </thead>
-        <tbody>
-          {planchasAbiertasUI.map((p, idx) => (
-            <tr key={`PLA_ABIERTA|${p.id_cotiz_plancha}`}>
-              <td className="text-center">
-                <input
-                  type="checkbox"
-                  checked={!!p.incluir}
-                  onChange={(e) => togglePlanchaIncluir(idx, e.target.checked)}
-                />
-              </td>
-              <td>{p.otLabel}</td>
-              <td>{p.equipoLabel}</td>
-              <td>{p.espesor_label}</td>
-              <td className="text-end">{p.ancho_mm}</td>
-              <td className="text-end">{p.alto_mm}</td>
-              <td className="text-end">{p.cantidad}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <small className="text-muted">* Sólo se incluirán en el PDF las planchas marcadas.</small>
-  </div>
-)}
+        {rows.length > 0 && planchasGrupos.length > 0 && (
+          <div className="mt-4">
+            <h6 className="mb-2">Planchas (L) para cotizar — selección rápida</h6>
+            <div className="table-wrap">
+              <table className="table table-sm table-bordered align-middle">
+                <thead>
+                  <tr>
+                    <th style={{ width: 36 }} className="text-center">Incluir</th>
+                    <th>OT</th>
+                    <th>Equipo</th>
+                    <th>Espesor</th>
+                    <th className="text-end">Ancho (mm)</th>
+                    <th className="text-end">Alto (mm)</th>
+                    <th className="text-end">Cantidad</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {planchasGrupos.map((g, idx) => (
+                    <tr key={`${g.id_equipo}|${g.espesor_label}`}>
+                      <td className="text-center">
+                        {(() => {
+                          const disabled = String(g.estado || "").trim().toLowerCase() !== "sin cotizar";
+                          return (
+                            <input
+                              type="checkbox"
+                              checked={!!g.incluir}
+                              disabled={disabled}
+                              title={disabled ? 'No seleccionable: estado ≠ "Sin cotizar"' : ""}
+                              onChange={(e) => togglePlanchaSeleccion(idx, e.target.checked)}
+                            />
+                          );
+                        })()}
+                      </td>
+                      <td>{g.ot}</td>
+                      <td>{g.equipo}</td>
+                      <td>{g.espesor_label}</td>
+                      <td className="text-end">
+                        <input
+                          className="form-control form-control-sm text-end"
+                          type="number"
+                          value={g.ancho_mm}
+                          onChange={(e) => setPlanchasGrupos(prev => prev.map((x, i) => i === idx ? { ...x, ancho_mm: e.target.value } : x))}
+                          placeholder="Ancho"
+                        />
+                      </td>
+                      <td className="text-end">
+                        <input
+                          className="form-control form-control-sm text-end"
+                          type="number"
+                          value={g.alto_mm}
+                          onChange={(e) => setPlanchasGrupos(prev => prev.map((x, i) => i === idx ? { ...x, alto_mm: e.target.value } : x))}
+                          placeholder="Alto"
+                        />
+                      </td>
+                      <td className="text-end">
+                        <input
+                          className="form-control form-control-sm text-end"
+                          type="number"
+                          value={g.cantidad}
+                          onChange={(e) => setPlanchasGrupos(prev => prev.map((x, i) => i === idx ? { ...x, cantidad: e.target.value } : x))}
+                          placeholder="Cant."
+                        />
+                      </td>
+                      <td>{g.estado || ""}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
-{planchasGrupos.length > 0 && (
-  <div className="mt-4">
-    <h6 className="mb-2">Planchas (L) por espesor – Crear solicitudes persistentes</h6>
-    <div className="table-wrap">
-      <table className="table table-sm table-bordered align-middle">
-        <thead>
-          <tr>
-            <th>OT</th>
-            <th>Equipo</th>
-            <th>Espesor</th>
-            <th className="text-end">Ancho (mm)</th>
-            <th className="text-end">Alto (mm)</th>
-            <th className="text-end">Cantidad</th>
-            <th>Acción</th>
-          </tr>
-        </thead>
-        <tbody>
-          {planchasGrupos.map((g, idx) => (
-            <tr key={`${g.id_equipo}|${g.espesor_label}`}>
-              <td>{g.ot}</td>
-              <td>{g.equipo}</td>
-              <td>{g.espesor_label}</td>
-              <td className="text-end">
-                <input
-                  className="form-control form-control-sm text-end"
-                  value={g.ancho_mm}
-                  onChange={(e)=>setPlanchasGrupos(prev=>prev.map((x,i)=> i===idx?{...x, ancho_mm:e.target.value}:x))}
-                  placeholder="Ancho"
-                  type="number"
-                />
-              </td>
-              <td className="text-end">
-                <input
-                  className="form-control form-control-sm text-end"
-                  value={g.alto_mm}
-                  onChange={(e)=>setPlanchasGrupos(prev=>prev.map((x,i)=> i===idx?{...x, alto_mm:e.target.value}:x))}
-                  placeholder="Alto"
-                  type="number"
-                />
-              </td>
-              <td className="text-end">
-                <input
-                  className="form-control form-control-sm text-end"
-                  value={g.cantidad}
-                  onChange={(e)=>setPlanchasGrupos(prev=>prev.map((x,i)=> i===idx?{...x, cantidad:e.target.value}:x))}
-                  placeholder="Cant."
-                  type="number"
-                />
-              </td>
-              <td>
-                <button className="btn btn-sm btn-primary" onClick={()=>crearSolicitudPlancha(idx)}>
-                  Crear solicitud
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <small className="text-muted">
-      * Estas solicitudes quedan guardadas y luego aparecerán en Ordenes de Compra como filas editables.
-    </small>
-  </div>
-)}
 
+        <div className="d-flex justify-content-center mt-3">
+          <button
+            className="btn btn-outline-dark"
+            onClick={exportarPDFSeleccionados}
+            disabled={!canExport}
+            title={!canExport ? "Selecciona filas o marca alguna plancha" : ""}
+          >
+            Exportar PDF para cotizar
+          </button>
+        </div>
       </div>
     </div>
   );
