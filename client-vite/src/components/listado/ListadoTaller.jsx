@@ -25,7 +25,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
   const SOCKET_URL = (import.meta.env.VITE_API_BASE
     ?? api?.defaults?.baseURL
-    ?? 'http://localhost:3001'
+    ?? '/api'
   ).replace(/\/+$/, '');
 
   const signTrabajos = (trabajos = []) => {
