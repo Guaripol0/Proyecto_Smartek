@@ -12,18 +12,20 @@ const TablaCotizaciones = ({
   const [filtroCategoria, setFiltroCategoria] = useState("TODAS");
   const [busqueda, setBusqueda] = useState("");
 
-const estadoLabel = (e) => e || "";
+  const estadoLabel = (e) => (e || "").toString();
 
-const isSinCotizar = (e = "") =>
+  const isSinCotizar = (e = "") =>
   String(e || "").trim().toLowerCase() === "sin cotizar";
+  const getEstado = (row) =>
+  (row?.estado_compra ?? row?.estado ?? "Sin cotizar");
 
-const isDisabledRow = (r) => !isSinCotizar(r?.estado);
-
+const isDisabledRow = (row) => !isSinCotizar(getEstado(row))
 
   const valoresTipo = useMemo(
     () => ["TODOS", ...Array.from(new Set(rows.map((r) => r.tipo).filter(Boolean)))],
     [rows]
   );
+
   const valoresCategoria = useMemo(
     () => ["TODAS", ...Array.from(new Set(rows.map((r) => r.categoria).filter(Boolean)))],
     [rows]
@@ -35,18 +37,19 @@ const isDisabledRow = (r) => !isSinCotizar(r?.estado);
       const pasaTipo = filtroTipo === "TODOS" || r.tipo === filtroTipo;
       const pasaCat = filtroCategoria === "TODAS" || r.categoria === filtroCategoria;
 
-      const texto = `${r.ot} ${r.equipo} ${r.tipo} ${r.categoria} ${r.mat_o_caract} ${r.cantidad} ${r.unidad} ${estadoLabel(r.estado)}`.toLowerCase();      const pasaTexto = !q || texto.includes(q);
+      const texto = `${r.ot} ${r.equipo} ${r.tipo} ${r.categoria} ${r.mat_o_caract} ${r.cantidad} ${r.unidad} ${estadoLabel(getEstado(r))}`
+      .toLowerCase();
 
+      const pasaTexto = !q || texto.includes(q);
       return pasaTipo && pasaCat && pasaTexto;
     });
   }, [rows, filtroTipo, filtroCategoria, busqueda]);
 
   const visiblesKeys = useMemo(
-    () => filtrados.map((r, i) => r.key ?? 
-    `ROW|${i}`), 
+    () => filtrados.map((r, i) => r.key ?? `ROW|${i}`),
     [filtrados]
   );
-  
+
   const elegibles = useMemo(
     () => filtrados.filter((r) => !isDisabledRow(r)),
     [filtrados]
@@ -65,7 +68,7 @@ const isDisabledRow = (r) => !isSinCotizar(r?.estado);
   const toggleFila = (key, checked) => {
     if (!key) return;
     const row = filtrados.find((r) => (r.key ?? "") === key);
-    if  (row && isDisabledRow(row)) return;
+    if (row && isDisabledRow(row)) return;
     if (checked) onAddKeys([key]);
     else onRemoveKeys([key]);
   };
@@ -75,19 +78,22 @@ const isDisabledRow = (r) => !isSinCotizar(r?.estado);
 
   const onChangeTipo = (e) => {
     setFiltroTipo(e.target.value);
-    setFiltroCategoria("TODAS"); 
+    setFiltroCategoria("TODAS");
   };
+
   const onChangeCategoria = (e) => {
     setFiltroCategoria(e.target.value);
-    setFiltroTipo("TODOS"); 
+    setFiltroTipo("TODOS");
   };
 
   useEffect(() => {
     const toRemove = rows
-      .filter((r) => isDisabledRow(r) && selectedKeys.has(r.key))
-      .map((r) => r.key);
+    .filter((r) => !isSinCotizar(getEstado(r)) && selectedKeys.has(r.key))
+    .map((r) => r.key);
     if (toRemove.length > 0) onRemoveKeys(toRemove);
   }, [rows, selectedKeys, onRemoveKeys]);
+
+
 
   return (
     <div>
@@ -157,8 +163,11 @@ const isDisabledRow = (r) => !isSinCotizar(r?.estado);
                 <input
                   type="checkbox"
                   checked={allElegiblesSelected}
-                  disabled={elegibleKeys.length === 0}
-                  onChange={(e) => (e.target.checked ? seleccionarVisibles() : quitarVisibles())}
+                  onChange={(e) =>
+                    e.target.checked
+                      ? onAddKeys(elegibleKeys)
+                      : onRemoveKeys(elegibleKeys)
+                  }
                 />
               </th>
               <th>OT</th>
@@ -171,18 +180,15 @@ const isDisabledRow = (r) => !isSinCotizar(r?.estado);
               <th>Estado</th>
             </tr>
           </thead>
+
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={9} className="text-center">
-                  Cargando materiales…
-                </td>
+                <td colSpan={9} className="text-center">Cargando materiales…</td>
               </tr>
             ) : filtrados.length === 0 ? (
               <tr>
-                <td colSpan={9} className="text-center">
-                  Sin materiales para mostrar
-                </td>
+                <td colSpan={9} className="text-center">Sin materiales para mostrar</td>
               </tr>
             ) : (
               filtrados.map((r, i) => {
@@ -207,7 +213,7 @@ const isDisabledRow = (r) => !isSinCotizar(r?.estado);
                     <td>{r.mat_o_caract}</td>
                     <td className="text-end">{r.cantidad}</td>
                     <td>{r.unidad}</td>
-                    <td>{estadoLabel(r.estado)}</td>
+                    <td className="align-middle">{getEstado(r)}</td>
                   </tr>
                 );
               })

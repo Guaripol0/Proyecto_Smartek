@@ -5,6 +5,27 @@ import TablaCotizaciones from "./TablaCotizaciones";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
+const norm = (s) => String(s || "").trim().toLowerCase();
+
+function estadoGrupo(estados) {
+  const n = (estados || []).map(norm).filter(Boolean);
+  if (n.length === 0) return "Sin cotizar";
+
+  const allSin = n.every(x => x === "sin cotizar");
+  const allComp = n.every(x => x === "comprado");
+  const anyEnCot = n.includes("en cotización");
+  const anyCompr = n.includes("comprado");
+  const anyIncomp = n.includes("compra incompleta");
+
+  if (allSin) return "Sin cotizar";
+  if (allComp) return "Comprado";
+  if (anyIncomp) return "Compra Incompleta";
+  if (anyCompr && !allComp) return "Compra Incompleta";
+  if (anyEnCot) return "En cotización";
+  return "En cotización";
+}
+
+
 const fmt = (x) => (x ?? "").toString();
 
 const firstId = (o, candidates) => {
@@ -27,6 +48,7 @@ const Cotizaciones = () => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [equiposPorOt, setEquiposPorOt] = useState({});
   const [combinaciones, setCombinaciones] = useState([{ ot: null, equipo: null }]);
+  const [estadoPlanchasByEsp, setEstadoPlanchasByEsp] = useState({});
 
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState([]);
@@ -37,15 +59,45 @@ const Cotizaciones = () => {
 
   const exportarPDFSeleccionados = async () => {
     // plancas marcadas en UI
-    const planchasIncluidas = planchasGrupos.filter(
-      p => p.incluir && Number(p.ancho_mm) > 0 && Number(p.alto_mm) > 0 && Number(p.cantidad) > 0
+    const inclMarcadas = planchasGrupos.filter(p => p.incluir);
+    const planchasIncluidas = inclMarcadas.filter(
+      p => Number(p.ancho_mm) > 0 && Number(p.alto_mm) > 0 && Number(p.cantidad) > 0
     );
+    // indices de planchas marcadas (para limpiar UI después)
+    const inclMarcadasIdx = planchasGrupos
+      .map((p, idx) => ({ ...p, idx }))
+      .filter(p => p.incluir);
+
+    // si hay planchas con medidas válidas, persistirlas como "abiertas"
+    if (planchasIncluidas.length > 0) {
+      const payload = {
+        items: planchasIncluidas.map(p => ({
+          id_ot: p.id_ot,
+          id_equipo: p.id_equipo,
+          espesor_label: p.espesor_label,
+          ancho_mm: Number(p.ancho_mm),
+          alto_mm: Number(p.alto_mm),
+          cantidad: Number(p.cantidad),
+          ids_pmt: (p.ids_pmt || []).map(Number),
+        })),
+      };
+      try {
+        await api.post("/cotizacion/planchas", payload);
+      } catch (e) {
+        console.error("No se pudo crear planchas persistentes", e);
+      }
+    }
 
     // filas seleccionadas de la tabla
     const seleccionadas = rows.filter((r) => selectedKeys.has(r.key));
 
     if (seleccionadas.length === 0 && planchasIncluidas.length === 0) {
-      alert("Selecciona filas o marca alguna plancha para incluir en el PDF.");
+      const algunaMarcadaSinMedidas = inclMarcadas.length > 0;
+      alert(
+        algunaMarcadaSinMedidas
+          ? "Hay planchas marcadas sin medidas válidas (Ancho, Alto y Cantidad). Complétalas o selecciona filas."
+          : "Selecciona filas o marca alguna plancha para incluir en el PDF."
+      );
       return;
     }
 
@@ -98,6 +150,22 @@ const Cotizaciones = () => {
       console.error("No se pudo actualizar estado_compra:", e);
     }
 
+    setPlanchasGrupos(prev =>
+      prev.map((x, i) => {
+        const fueIncluida = inclMarcadasIdx.some(p =>
+          p.idx === i &&
+          Number(p.ancho_mm) > 0 &&
+          Number(p.alto_mm) > 0 &&
+          Number(p.cantidad) > 0
+        );
+        return fueIncluida
+          ? { ...x, incluir: false, estado: 'En cotización' }
+          : x;
+      })
+    );
+
+
+
     // 4) PDF: seleccionadas + planchas incluidas
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     doc.setFontSize(12);
@@ -142,12 +210,16 @@ const Cotizaciones = () => {
 
     const fecha = new Date().toISOString().slice(0, 10);
     doc.save(`cotizacion_${fecha}.pdf`);
+
+    setCombinaciones((c) => [...c]);
   };
 
 
   const togglePlanchaSeleccion = (idx, checked) => {
     setPlanchasGrupos(prev => prev.map((x, i) => i === idx ? { ...x, incluir: checked } : x));
   };
+
+
 
 
   const ensureUniqueRowKeys = (arr) => {
@@ -235,6 +307,25 @@ const Cotizaciones = () => {
     return all;
   };
 
+
+  useEffect(() => {
+    // toma el primer equipo seleccionado (o nada si no hay)
+    const equiposSel = (combinaciones || []).map(c => c?.equipo?.value).filter(Boolean);
+    if (equiposSel.length !== 1) {
+      setEstadoPlanchasByEsp({});
+      return;
+    }
+    const id_equipo_sel = equiposSel[0];
+
+    api.get(`/cotizacion/estado-por-equipo/${id_equipo_sel}`)
+      .then(({ data }) => {
+        const m = {};
+        (data || []).forEach(r => { m[r.espesor_label] = r.estado; });
+        setEstadoPlanchasByEsp(m);
+      })
+      .catch(() => { setEstadoPlanchasByEsp({}); });
+  }, [combinaciones]);
+
   const mapCategoriaPMT = (m) => {
     const mm = String(m ?? "").trim().toUpperCase();
     if (mm === "F") return "Perfil Acero";
@@ -279,83 +370,112 @@ const Cotizaciones = () => {
         });
       }
 
-      const grupos = new Map();
-      for (const r of resultados) {
-        for (const p of r.pmt) {
-          const mat = String(p?.material ?? "").trim().toUpperCase();
-          if (mat !== "F" && mat !== "M") continue;
+// ... después de construir `resultados`:
+const compradoMapPorEquipo = new Map();
+for (const r of resultados) {
+  const id_equipo = r.id_equipo;
+  const mapComprado = await api
+    .get("/oc/comprado-por-pmt", { params: { id_equipo } })
+    .then(res => res.data)
+    .catch(() => ({}));
+  compradoMapPorEquipo.set(id_equipo, mapComprado);
+}
 
-          const car = String(p?.caracteristicas ?? "").trim();
-          const largo = Number(p?.largo ?? 0) || 0;
-          const req = Number(p?.requerido ?? 1) || 1;
-          const estadoCompra = p?.estado_compra ?? "Sin cotizar";
+// --- AGRUPAR F/M: separar "pendiente" (cantidad) de "estado" (todos los PMT) ---
+const gruposPend = new Map();   // solo lo pendiente (para cantidad)
+const gruposAll  = new Map();   // todos los PMT (para estado)
 
-          const pmtId = firstId(p, ["id", "id_pmt", "id_listado_pmt", "id_pmt_mh", "id_material", "id_listado"]);
+for (const r of resultados) {
+  const mapComprado = compradoMapPorEquipo.get(r.id_equipo) || {};
 
-          const key = `${r.id_equipo}||${mat}||${car}`;
-          const prev =
-            grupos.get(key) ??
-            {
-              id_equipo: r.id_equipo,
-              id_ot: r.id_ot,
-              ot: r.ot,
-              equipo: r.equipo,
-              material: mat,
-              caracteristicas: car,
-              largo_total_mm: 0,
-              estados: new Set(),
-              ids: new Set(),
-            };
+  for (const p of r.pmt) {
+    const mat = String(p?.material ?? "").trim().toUpperCase();
+    if (mat !== "F" && mat !== "M") continue;
 
-          prev.largo_total_mm += largo * req;
-          prev.estados.add(estadoCompra);
-          if (pmtId) prev.ids.add(pmtId);
-          grupos.set(key, prev);
-        }
-      }
+    const car   = String(p?.caracteristicas ?? "").trim();
+    const largo = Number(p?.largo ?? 0) || 0;
+    const req   = Number(p?.requerido ?? 1) || 1;
 
-      const resumen = Array.from(grupos.values())
-        .map((g) => {
-          const barras_6m = Math.ceil(g.largo_total_mm / 6000);
-          const sobrante_mm = barras_6m * 6000 - g.largo_total_mm;
-          const estados = Array.from(g.estados ?? []);
-          const estado = estados.length === 1 ? estados[0] : "Mixto";
-          return {
-            id_ot: g.id_ot,
-            ot: g.ot,
-            id_equipo: g.id_equipo,
-            equipo: g.equipo,
-            material: g.material,
-            caracteristicas: g.caracteristicas,
-            largo_total_mm: g.largo_total_mm,
-            barras_6m,
-            sobrante_mm,
-            estado,
-            ids: Array.from(g.ids ?? []),
-          };
-        })
-        .sort(
-          (a, b) =>
-            a.ot.localeCompare(b.ot) ||
-            a.equipo.localeCompare(b.equipo) ||
-            a.caracteristicas.localeCompare(b.caracteristicas) ||
-            a.material.localeCompare(b.material)
-        );
+    const pmtId     = firstId(p, ["id","id_pmt","id_listado_pmt","id_pmt_mh","id_material","id_listado"]);
+    const comprado  = Number(mapComprado[String(pmtId)] || 0);
+    const pendiente = Math.max(0, req - comprado);
 
-      setCubicacion(resumen);
+    const key = `${r.id_equipo}||${mat}||${car}`;
 
-      const pmtsCubicadosRows = resumen.map((g) => ({
-        key: `CUBI|${g.id_equipo}|${g.material}|${g.caracteristicas}`,
-        ot: g.ot,
-        equipo: g.equipo,
-        tipo: "Acero",
-        categoria: mapCategoriaPMT(g.material),
-        mat_o_caract: g.caracteristicas,
-        cantidad: g.barras_6m,
-        unidad: "barra 6m",
-        estado: g.estado ?? "Sin cotizar",
-        ops: (g.ids || []).map((id) => ({ table: "pmt", id }))
-      }));
+    // siempre actualizamos el "todo" (para el estado del grupo)
+    const ga = gruposAll.get(key) ?? {
+      id_equipo: r.id_equipo, id_ot: r.id_ot,
+      ot: r.ot, equipo: r.equipo,
+      material: mat, caracteristicas: car,
+      ids_all: new Set(),
+      estados: new Set(),
+    };
+    if (pmtId) ga.ids_all.add(Number(pmtId));
+    ga.estados.add(String(p?.estado_compra ?? "Sin cotizar"));
+    gruposAll.set(key, ga);
+
+    // solo si hay pendiente, aportamos a la cantidad
+    if (pendiente > 0) {
+      const gp = gruposPend.get(key) ?? {
+        id_equipo: r.id_equipo, id_ot: r.id_ot,
+        ot: r.ot, equipo: r.equipo,
+        material: mat, caracteristicas: car,
+        largo_total_mm: 0,
+        ids_pending: new Set(),
+      };
+      gp.largo_total_mm += largo * pendiente;   // barras por pendiente
+      if (pmtId) gp.ids_pending.add(Number(pmtId));
+      gruposPend.set(key, gp);
+    }
+  }
+}
+
+// union de claves (para que los totalmente comprados también aparezcan)
+const allKeys = new Set([...gruposAll.keys(), ...gruposPend.keys()]);
+
+const resumen = Array.from(allKeys).map(key => {
+  const ga = gruposAll.get(key);
+  const gp = gruposPend.get(key); // puede ser undefined si ya está 100% cubierto
+  const barras_6m  = Math.ceil(((gp?.largo_total_mm || 0) / 6000));
+  const sobrante_mm = barras_6m * 6000 - (gp?.largo_total_mm || 0);
+  const estados    = Array.from(ga?.estados || []);
+  const estado     = estadoGrupo(estados);
+
+  return {
+    id_ot: ga?.id_ot ?? gp?.id_ot,
+    ot: ga?.ot ?? gp?.ot,
+    id_equipo: ga?.id_equipo ?? gp?.id_equipo,
+    equipo: ga?.equipo ?? gp?.equipo,
+    material: ga?.material ?? gp?.material,
+    caracteristicas: ga?.caracteristicas ?? gp?.caracteristicas,
+    largo_total_mm: gp?.largo_total_mm || 0,
+    barras_6m,
+    sobrante_mm,
+    estado,
+    ids_all: Array.from(ga?.ids_all || []),
+    ids_pending: Array.from(gp?.ids_pending || []),
+  };
+}).sort(
+  (a, b) =>
+    a.ot.localeCompare(b.ot) ||
+    a.equipo.localeCompare(b.equipo) ||
+    a.caracteristicas.localeCompare(b.caracteristicas) ||
+    a.material.localeCompare(b.material)
+);
+
+// filas para la tabla (nota: si barras_6m = 0, no mandamos ops → no cambia estados al exportar)
+const pmtsCubicadosRows = resumen.map(g => ({
+  key: `CUBI|${g.id_equipo}|${g.material}|${g.caracteristicas}`,
+  ot: g.ot,
+  equipo: g.equipo,
+  tipo: "Acero",
+  categoria: mapCategoriaPMT(g.material),
+  mat_o_caract: g.caracteristicas,
+  cantidad: g.barras_6m,
+  unidad: "barra 6m",
+  estado: g.estado ?? "Sin cotizar",
+  ops: g.barras_6m > 0 ? g.ids_pending.map(id => ({ table: "pmt", id })) : [], // ← evita “revivir” Comprados
+}));
 
       const pmtsNoFMRows = [];
       for (const r of resultados) {
@@ -492,10 +612,7 @@ const Cotizaciones = () => {
         const arr = Array.from(grupos.values())
           .map(g => {
             const estados = Array.from(g.estados || []);
-            const norm = (s) => String(s || "").trim().toLowerCase();
-            const allSin = estados.length > 0 && estados.every(s => norm(s) === "sin cotizar");
-            const hasComprado = estados.some(s => norm(s) === "comprado");
-            const estado = hasComprado ? "Comprado" : (allSin ? "Sin cotizar" : "En cotización");
+            const estado = estadoGrupo(estados);
             return {
               ...g,
               incluir: false,
@@ -550,16 +667,13 @@ const Cotizaciones = () => {
       }
     } catch (e) {
       console.error(e);
-      alert("Error creando la solicitud");
+      alert("No se pudo crear planchas persistentes: " + (e?.response?.data?.error || e.message));
     }
   };
 
-  const canExport = selectedKeys.size > 0 || planchasGrupos.some(
-    (p) => p.incluir &&
-      Number(p.ancho_mm) > 0 &&
-      Number(p.alto_mm) > 0 &&
-      Number(p.cantidad) > 0
-  );
+  const canExport = selectedKeys.size > 0 ||
+    planchasGrupos.some((p) => p.incluir);
+
 
 
   return (
@@ -654,19 +768,26 @@ const Cotizaciones = () => {
                   {planchasGrupos.map((g, idx) => (
                     <tr key={`${g.id_equipo}|${g.espesor_label}`}>
                       <td className="text-center">
-                        {(() => {
-                          const disabled = String(g.estado || "").trim().toLowerCase() !== "sin cotizar";
-                          return (
-                            <input
-                              type="checkbox"
-                              checked={!!g.incluir}
-                              disabled={disabled}
-                              title={disabled ? 'No seleccionable: estado ≠ "Sin cotizar"' : ""}
-                              onChange={(e) => togglePlanchaSeleccion(idx, e.target.checked)}
-                            />
-                          );
-                        })()}
+                        <input
+                          type="checkbox"
+                          checked={!!g.incluir}
+                          disabled={
+                            (g.estado || estadoPlanchasByEsp[g.espesor_label] || "Sin cotizar")
+                              .trim()
+                              .toLowerCase() !== "sin cotizar"
+                          }
+                          title={
+                            (g.estado || estadoPlanchasByEsp[g.espesor_label] || "Sin cotizar")
+                              .trim()
+                              .toLowerCase() !== "sin cotizar"
+                              ? 'No seleccionable: estado ≠ "Sin cotizar"'
+                              : ""
+                          }
+                          onChange={(e) => togglePlanchaSeleccion(idx, e.target.checked)}
+                          aria-label={`Incluir ${g.espesor_label}`}
+                        />
                       </td>
+
                       <td>{g.ot}</td>
                       <td>{g.equipo}</td>
                       <td>{g.espesor_label}</td>
@@ -697,7 +818,9 @@ const Cotizaciones = () => {
                           placeholder="Cant."
                         />
                       </td>
-                      <td>{g.estado || ""}</td>
+                      <td className="align-middle">
+                        {g.estado || estadoPlanchasByEsp[g.espesor_label] || 'Sin cotizar'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

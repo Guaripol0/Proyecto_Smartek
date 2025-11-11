@@ -10,6 +10,8 @@ router.get("/:id/pdf", ocController.exportarOcPdf);
 router.get('/list', ocController.listarOCs);
 router.post('/:id/anular', ocController.anularOC);
 router.get('/:id/detalle', ocController.detalleOC);
+router.get('/comprado-por-pmt', ocController.compradoPorPmt)
+router.get('/comprado-por-plancha', ocController.compradoPorPlancha)
 
 
 export default router;

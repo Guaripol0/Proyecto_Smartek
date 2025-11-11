@@ -14,42 +14,43 @@ export const crearPlanchas = async (req, res) => {
     const created = [];
 
     for (const it of items) {
-      const {
-        id_ot,
-        id_equipo = null,
-        espesor_label,
-        ancho_mm,
-        alto_mm,
-        cantidad,
-        ids_pmt = [],
-      } = it || {};
-
-      if (!id_ot || !espesor_label || !ancho_mm || !alto_mm || !cantidad) {
+      const id_ot         = Number(it.id_ot);
+      const id_equipo     = it.id_equipo != null ? Number(it.id_equipo) : null;
+      const espesor_label = String(it.espesor_label || "").trim();
+      const ancho         = Number(it.ancho_mm);
+      const alto          = Number(it.alto_mm);
+      const cantidad      = Number(it.cantidad);
+      const ids           = Array.isArray(it.ids_pmt) ? it.ids_pmt.map(Number).filter(Number.isFinite) : [];
+     
+      if (!id_ot || !espesor_label || !ancho || !alto || !cantidad) {
         throw new Error("Faltan campos requeridos en item de plancha");
       }
 
-      const q = `
-        INSERT INTO cotiz_plancha
-          (id_ot, id_equipo, espesor_label, ancho_mm, alto_mm, cantidad, ids_pmt)
-        VALUES ($1,$2,$3,$4,$5,$6,$7)
-        RETURNING *`;
-      const { rows } = await client.query(q, [
-        Number(id_ot),
-        id_equipo ? Number(id_equipo) : null,
-        String(espesor_label),
-        Number(ancho_mm),
-        Number(alto_mm),
-        Number(cantidad),
-        ids_pmt.map(Number),
-      ]);
-      created.push(rows[0]);
+      const { rows } = await client.query(
+        `INSERT INTO cotiz_plancha
+           (id_ot, id_equipo, espesor_label, ancho_mm, alto_mm, cantidad, ids_pmt, estado, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,'abierta', now())
+         RETURNING *`,
+        [id_ot, id_equipo, espesor_label, ancho, alto, cantidad, ids]
+      );
+      const row = rows[0];
+      created.push(row);
+
+      if (ids.length) {
+        await pool.query(`
+        UPDATE pmt
+           SET estado_compra = 'En cotización'
+         WHERE id_pmt = ANY($1::int[])
+      `, [ids]);
+      }
     }
 
     await client.query("COMMIT");
     res.json({ ok: true, data: created });
   } catch (e) {
     await client.query("ROLLBACK");
-    res.status(400).json({ ok: false, error: e.message });
+    console.error("crearPlanchas:", e);
+    return res.status(500).json({ ok: false, error: e.message || "Error" });
   } finally {
     client.release();
   }
@@ -57,20 +58,43 @@ export const crearPlanchas = async (req, res) => {
 
 // GET /cotizacion/planchas?id_ot=&id_equipo=&estado=abierta
 export const listarPlanchas = async (req, res) => {
-  const id_ot = req.query.id_ot ? Number(req.query.id_ot) : null;
-  const id_equipo = req.query.id_equipo ? Number(req.query.id_equipo) : null;
-  const estado = req.query.estado || "abierta";
-
-  const q = `
-    SELECT *
-    FROM cotiz_plancha
-    WHERE ($1::int  IS NULL OR id_ot=$1)
-      AND ($2::int  IS NULL OR id_equipo=$2)
-      AND ($3::text IS NULL OR estado=$3)
-    ORDER BY created_at ASC`;
-
-  const { rows } = await pool.query(q, [id_ot, id_equipo, estado]);
-  res.json({ ok: true, data: rows });
+  const { id_ot, id_equipo, estado = 'abierta' } = req.query || {};
+  try {
+    const { rows } = await pool.query(
+      `
+      SELECT
+        cp.id_cotiz_plancha,
+        cp.id_ot,
+        cp.id_equipo,
+        cp.espesor_label,
+        cp.ancho_mm,
+        cp.alto_mm,
+        cp.cantidad,                      -- cantidad requerida original
+        cp.ids_pmt,
+        cp.estado,                        -- 'abierta' | 'cerrada'
+        COALESCE(SUM(d.cantidad), 0) AS comprado,
+        GREATEST(cp.cantidad - COALESCE(SUM(d.cantidad),0), 0) AS pendiente
+      FROM cotiz_plancha cp
+      LEFT JOIN oc_detalle d
+        ON d.unidad = 'plancha'
+       AND d.id_item = cp.id_cotiz_plancha
+      LEFT JOIN oc o
+        ON o.id_oc = d.id_oc
+       AND COALESCE(o.estado,'') <> 'Anulada'
+      WHERE ($1::int  IS NULL OR cp.id_ot     = $1::int)
+        AND ($2::int  IS NULL OR cp.id_equipo = $2::int)
+        AND ($3::text IS NULL OR cp.estado    = $3::text)
+      GROUP BY cp.id_cotiz_plancha
+      HAVING GREATEST(cp.cantidad - COALESCE(SUM(d.cantidad),0), 0) > 0
+      ORDER BY cp.id_cotiz_plancha ASC
+      `,
+      [id_ot || null, id_equipo || null, estado || null]
+    );
+    res.json({ ok: true, data: rows });
+  } catch (e) {
+    console.error(e);
+    res.status(500).send('Error al obtener planchas');
+  }
 };
 
 // PUT /cotizacion/planchas/:id
@@ -118,3 +142,37 @@ export const cerrarPlancha = async (req, res) => {
   const { rows } = await pool.query(q, [id, id_oc ? Number(id_oc) : null]);
   res.json({ ok: true, data: rows[0] || null });
 };
+
+export const getEstadoPlanchasPorEquipo = async (req, res) => {
+  const id_equipo = Number(req.params.id_equipo);
+  try {
+    const q = `
+      WITH p AS (
+        SELECT
+          REGEXP_REPLACE(UPPER(p.caracteristicas),
+            '.*?(PL\\s*[0-9]+(?:\\.[0-9]+)?)\\b.*', '\\1') AS espesor_label,
+          COALESCE(p.estado_compra, 'Sin cotizar') AS estado_compra
+        FROM pmt p
+        JOIN listado l ON l.id_listado = p.id_listado   
+        WHERE l.id_equipo = $1 AND UPPER(p.material) = 'L'
+      )
+      SELECT espesor_label,
+             MAX(CASE
+                   WHEN estado_compra='Recibido'      THEN 4
+                   WHEN estado_compra='Comprado'      THEN 3
+                   WHEN estado_compra='En cotización' THEN 2
+                   ELSE 1
+                 END) AS score
+      FROM p
+      GROUP BY espesor_label;
+    `;
+    const { rows } = await pool.query(q, [id_equipo]);
+    const decode = s => s===4?'Recibido':s===3?'Comprado':s===2?'En cotización':'Sin cotizar';
+    res.json(rows.map(r => ({ espesor_label: r.espesor_label, estado: decode(Number(r.score)) })));
+  } catch (e) {
+    console.error(e);
+    res.status(500).send('Error obteniendo estado de planchas');
+  }
+};
+
+

@@ -90,6 +90,7 @@ const roundCLP = (v) => Math.round(Number(v) || 0);
 
 
 export const crearOC = async (req, res) => {
+  const planchasTocadas = new Set();
   const client = await pool.connect();
   try {
     const { id_proveedor, fecha_compra, num_cotizacion = null, items = [], dir_key: dir_key_raw = "coronel" } = req.body || {};
@@ -123,6 +124,15 @@ export const crearOC = async (req, res) => {
         ancho_mm = null, alto_mm = null, espesor_label = null, ref_cotiz_plancha = null
       } = it || {};
 
+      let idItemForLine = id_item ?? null;
+
+
+      const isPlancha = (unidad === 'plancha') && Number(ref_cotiz_plancha);
+      if (isPlancha) {
+        idItemForLine = Number(ref_cotiz_plancha);
+      }
+
+
       if (!validTipos.has(tipo)) throw new Error(`Tipo inválido: ${tipo}`);
 
       const qty = Number(cantidad);
@@ -130,7 +140,6 @@ export const crearOC = async (req, res) => {
       if (!Number.isFinite(qty) || qty <= 0) throw new Error(`Cantidad inválida: ${cantidad}`);
       if (!Number.isFinite(pu) || pu < 0) throw new Error(`Precio unitario inválido: ${precio_unit}`);
 
-      let idItemForLine = id_item ?? null;
       if ((idItemForLine == null || idItemForLine === "") && Array.isArray(ids_asociados) && ids_asociados.length > 0) {
         idItemForLine = Number(ids_asociados[0]);
       }
@@ -149,9 +158,9 @@ export const crearOC = async (req, res) => {
            (id_oc, tipo, id_item, ot, equipo, categoria, mat_o_caract, unidad,
             cantidad, precio_unit, kg_unitario,
             ancho_mm, alto_mm, espesor_label, ref_cotiz_plancha)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,
-                 $9,$10,$11,
-                 $12,$13,$14,$15)
+         VALUES ($1, $2::item_tipo, $3::int, $4, $5, $6, $7, $8,
+                 $9, $10, $11,
+                 $12, $13, $14, $15)
          RETURNING id_detalle`,
         [
           oc.id_oc, tipo, idItemForLine, ot, equipo, categoria, mat_o_caract, unidad,
@@ -159,44 +168,185 @@ export const crearOC = async (req, res) => {
           ancho_mm, alto_mm, espesor_label, ref_cotiz_plancha,
         ]
       );
+
+
+
       const id_detalle = detRows[0].id_detalle;
 
+      if (isPlancha) {
+        const { rows: [cp] } = await client.query(
+          `SELECT cantidad AS requerido, ids_pmt
+             FROM cotiz_plancha
+            WHERE id_cotiz_plancha = $1`,
+          [idItemForLine]
+        );
+        const requerido = Number(cp?.requerido || 0);
+        const idsPmt = Array.isArray(cp?.ids_pmt) ? cp.ids_pmt : [];
 
-      if (Array.isArray(ids_asociados) && ids_asociados.length) {
-        for (const realId of ids_asociados) {
+        const { rows: [ac] } = await client.query(
+          `SELECT COALESCE(SUM(d.cantidad),0) AS comprado
+             FROM oc_detalle d
+             JOIN oc o ON o.id_oc = d.id_oc
+            WHERE d.unidad = 'plancha'
+              AND d.id_item::int = $1::int
+              AND COALESCE(o.estado,'') <> 'Anulada'`,
+          [idItemForLine]
+        );
+        const comprado = Number(ac?.comprado || 0);
+
+        let nuevoEstado = 'En cotización';
+        if (requerido > 0 && comprado >= requerido) nuevoEstado = 'Comprado';
+        else if (comprado > 0) nuevoEstado = 'Compra Incompleta';
+
+        if (idsPmt.length) {
           await client.query(
-            `INSERT INTO oc_detalle_item(id_detalle, tipo, id_item)
-             VALUES ($1,$2,$3)
-             ON CONFLICT DO NOTHING`,
-            [id_detalle, tipo, Number(realId)]
+            `UPDATE pmt
+                SET estado_compra = $2
+              WHERE id_pmt = ANY($1::int[])`,
+            [idsPmt, nuevoEstado]
           );
-          toUpdate[tipo].add(Number(realId));
         }
-      } else if (id_item) {
-        await client.query(
-          `INSERT INTO oc_detalle_item(id_detalle, tipo, id_item)
-           VALUES ($1,$2,$3)
-           ON CONFLICT DO NOTHING`,
-          [id_detalle, tipo, Number(id_item)]
-        );
-        toUpdate[tipo].add(Number(id_item));
+
+        // Marcar esta cotización de plancha como "tocada" para recálculo
+        planchasTocadas.add(idItemForLine);
+
+      } else {
+        // === ÍTEM NORMAL (PMT/COMPONENTE/PERNO) ===
+        let distrib = [];
+
+        // (A) Grupo PMT (perfil acero F/M) con varios PMT asociados
+        if (tipo === 'pmt' && Array.isArray(ids_asociados) && ids_asociados.length > 0) {
+          // 1) Traer por PMT: largo y piezas pendientes (req - comprado), ignorando OCs anuladas
+          const { rows: pendRows } = await client.query(`
+          WITH comprado AS (
+            SELECT di.id_item AS id_pmt, COALESCE(SUM(di.cantidad),0) AS comprado
+            FROM oc_detalle_item di
+            JOIN oc_detalle d ON d.id_detalle = di.id_detalle
+            JOIN oc        o ON o.id_oc      = d.id_oc
+            WHERE di.tipo = 'pmt'::item_tipo          -- << CAST EXPLÍCITO
+              AND di.id_item::int = ANY($1::int[])
+              AND COALESCE(o.estado,'') <> 'Anulada'
+            GROUP BY di.id_item
+          ),
+          base AS (
+            SELECT p.id_pmt,
+                   COALESCE(NULLIF(TRIM(p.largo), '')::numeric, 0) AS largo_mm,
+                   GREATEST(COALESCE(p.requerido,1), 1)::numeric AS req,
+                   COALESCE(c.comprado,0)::numeric AS comprado
+            FROM pmt p
+            LEFT JOIN comprado c ON c.id_pmt = p.id_pmt
+            WHERE p.id_pmt = ANY($1::int[])
+          )
+          SELECT id_pmt,
+                 largo_mm,
+                 GREATEST(req - comprado, 0)::numeric AS pendiente_piezas
+          FROM base
+          ORDER BY largo_mm DESC, id_pmt          
+  `, [ids_asociados.map(Number)]);
+
+          // 2) Convertir barras en "capacidad" de mm y cubrir piezas según sus largos
+          let capacidadMM = Math.floor(Number(cantidad) * 6000); // 6m por barra
+          for (const r of pendRows) {
+            if (capacidadMM <= 0) break;
+            const largo = Number(r.largo_mm) || 0;
+            let pendPzas = Number(r.pendiente_piezas) || 0;
+            if (largo <= 0 || pendPzas <= 0) continue;
+
+            // ¿cuántas piezas de este PMT puedo cubrir con la capacidad restante?
+            const cubre = Math.min(pendPzas, Math.floor(capacidadMM / largo));
+            if (cubre > 0) {
+              distrib.push({ id_item: Number(r.id_pmt), cantidad: cubre });
+              capacidadMM -= cubre * largo; // consumir capacidad en mm
+            }
+          }
+
+          // Nota: si queda capacidadMM < largo del siguiente, se desperdicia (offcut); está bien.
+
+        } else if (tipo === 'pmt' && Number.isFinite(Number(idItemForLine))) {
+          // (B) PMT individual (no agrupado)
+          distrib.push({ id_item: Number(idItemForLine), cantidad: Number(cantidad) });
+
+        } else if (tipo === 'componente' && Number.isFinite(Number(idItemForLine))) {
+          distrib.push({ id_item: Number(idItemForLine), cantidad: Number(cantidad) });
+
+        } else if (tipo === 'perno' && Number.isFinite(Number(idItemForLine))) {
+          distrib.push({ id_item: Number(idItemForLine), cantidad: Number(cantidad) });
+        }
+
+        // 3) Persistir distribución y recomputar estados (deja este bloque como lo tenías)
+        for (const part of distrib) {
+          await client.query(
+            `INSERT INTO oc_detalle_item (id_detalle, tipo, id_item, cantidad)
+             VALUES ($1, $2::item_tipo, $3::int, $4)`,
+            [id_detalle, tipo, part.id_item, part.cantidad]
+          );
+          await client.query(`SELECT recompute_estado_compra($1::text, $2::int)`, [tipo, part.id_item]);
+        }
+
       }
 
-      if (ref_cotiz_plancha) {
-        await client.query(
-          `UPDATE cotiz_plancha
-              SET estado='cerrada', cerrada_por_oc_id=$2
-            WHERE id_cotiz_plancha=$1`,
-          [ref_cotiz_plancha, oc.id_oc]
-        );
-      }
 
+      // acumular el neto de la línea
       sumNeto += roundCLP(qty * pu);
+
+
     }
 
-    await updateEstadoMasivo(client, 'pmt', Array.from(toUpdate.pmt), 'Comprado');
-    await updateEstadoMasivo(client, 'perno', Array.from(toUpdate.perno), 'Comprado');
-    await updateEstadoMasivo(client, 'componente', Array.from(toUpdate.componente), 'Comprado');
+    // --- Recompute por cada plancha tocada --- //
+    for (const idCP of Array.from(planchasTocadas)) {
+      // requeridos + ids_pmt
+      const { rows: base } = await client.query(
+        `SELECT cantidad, ids_pmt FROM cotiz_plancha WHERE id_cotiz_plancha = $1`,
+        [idCP]
+      );
+      if (!base.length) continue;
+      const req = Number(base[0].cantidad || 0);
+      const idsPMT = (base[0].ids_pmt || []).map(Number);
+
+      // comprado total (todas las OC no anuladas)
+      const { rows: tot } = await client.query(
+        `SELECT COALESCE(SUM(d.cantidad),0) AS comprado
+       FROM oc_detalle d
+       JOIN oc o ON o.id_oc = d.id_oc AND COALESCE(o.estado,'') <> 'Anulada'
+      WHERE d.unidad='plancha' AND d.id_item::int =$1::int`,
+        [idCP]
+      );
+      const comprado = Number(tot[0]?.comprado || 0);
+
+      // cerrar sólo si se completó
+      if (comprado >= req && req > 0) {
+        await client.query(
+          `UPDATE cotiz_plancha
+          SET estado='cerrada', cerrada_por_oc_id=$2, updated_at=NOW()
+        WHERE id_cotiz_plancha=$1`,
+          [idCP, oc.id_oc]
+        );
+      } else {
+        // mantener abierta si queda pendiente
+        await client.query(
+          `UPDATE cotiz_plancha
+          SET estado='abierta', cerrada_por_oc_id=NULL, updated_at=NOW()
+        WHERE id_cotiz_plancha=$1`,
+          [idCP]
+        );
+      }
+
+      // Propagar estado a los PMT L involucrados
+      if (idsPMT.length) {
+        const nuevo = (comprado >= req && req > 0)
+          ? 'Comprado'
+          : (comprado > 0 ? 'Compra Incompleta' : 'En cotización');
+
+        await client.query(
+          `UPDATE pmt
+          SET estado_compra = $2
+        WHERE id_pmt = ANY($1::int[])`,
+          [idsPMT, nuevo]
+        );
+      }
+    }
+
+
 
     const iva_rate = 0.19;
     const iva_monto = roundCLP(sumNeto * iva_rate);
@@ -234,10 +384,10 @@ map AS (
   SELECT DISTINCT det.id_detalle, l.id_equipo, det.costo_linea
   FROM det
   JOIN oc_detalle_item di ON di.id_detalle = det.id_detalle
-  LEFT JOIN pmt        p  ON (di.tipo = 'pmt'        AND p.id_pmt        = di.id_item)
-  LEFT JOIN componente c  ON (di.tipo = 'componente' AND c.id_componente = di.id_item)
-  LEFT JOIN pernos     pr ON (di.tipo = 'perno'      AND pr.id_pernos    = di.id_item)
-  JOIN listado l ON l.id_listado = COALESCE(p.id_listado, c.id_listado, pr.id_listado)
+  LEFT JOIN pmt        p  ON (di.tipo = 'pmt'::item_tipo        AND p.id_pmt        = di.id_item::int)
+  LEFT JOIN componente c  ON (di.tipo = 'componente'::item_tipo AND c.id_componente = di.id_item::int)
+  LEFT JOIN pernos     pr ON (di.tipo = 'perno'::item_tipo      AND pr.id_pernos    = di.id_item::int)  
+  JOIN listado l ON l.id_listado = COALESCE(p.id_listado::int, c.id_listado::int, pr.id_listado::int)
 ),
 sumas_equipo AS (
   SELECT id_equipo, CEIL(SUM(costo_linea))::numeric(18,0) AS delta
@@ -674,10 +824,10 @@ map AS (
   SELECT DISTINCT det.id_detalle, l.id_equipo, det.costo_linea
   FROM det
   JOIN oc_detalle_item di ON di.id_detalle = det.id_detalle
-  LEFT JOIN pmt        p  ON (di.tipo = 'pmt'        AND p.id_pmt        = di.id_item)
-  LEFT JOIN componente c  ON (di.tipo = 'componente' AND c.id_componente = di.id_item)
-  LEFT JOIN pernos     pr ON (di.tipo = 'perno'      AND pr.id_pernos    = di.id_item)
-  JOIN listado l ON l.id_listado = COALESCE(p.id_listado, c.id_listado, pr.id_listado)
+  LEFT JOIN pmt        p  ON (di.tipo = 'pmt'::item_tipo        AND p.id_pmt        = di.id_item)
+  LEFT JOIN componente c  ON (di.tipo = 'componente'::item_tipo AND c.id_componente = di.id_item)
+  LEFT JOIN pernos     pr ON (di.tipo = 'perno'::item_tipo      AND pr.id_pernos    = di.id_item)  
+  JOIN listado l ON l.id_listado = COALESCE(p.id_listado::int, c.id_listado::int, pr.id_listado::int)
 ),
 sumas_equipo AS (
   SELECT id_equipo, CEIL(SUM(costo_linea))::numeric(18,0) AS delta
@@ -758,5 +908,57 @@ export async function detalleOC(req, res) {
     res.status(500).send("No se pudo obtener el detalle de la OC");
   } finally {
     client.release();
+  }
+}
+
+// GET /oc/comprado-por-pmt?id_equipo=123
+export const compradoPorPmt = async (req, res) => {
+  try {
+    const id_equipo = req.query.id_equipo ? Number(req.query.id_equipo) : null;
+
+    const q = `
+      SELECT di.id_item AS id_pmt,
+             COALESCE(SUM(di.cantidad),0)::int AS comprado
+      FROM oc_detalle_item di
+      JOIN oc_detalle d ON d.id_detalle = di.id_detalle
+      JOIN oc        o ON o.id_oc      = d.id_oc AND COALESCE(o.estado,'') <> 'Anulada'
+      LEFT JOIN pmt p ON (di.tipo = 'pmt'::item_tipo AND p.id_pmt = di.id_item::int)
+      LEFT JOIN listado l ON l.id_listado = p.id_listado
+      WHERE di.tipo = 'pmt'::item_tipo
+        AND ($1::int IS NULL OR l.id_equipo = $1::int)
+      GROUP BY di.id_item
+    `;
+    const { rows } = await pool.query(q, [id_equipo]);
+    const map = Object.fromEntries(rows.map(r => [String(r.id_pmt), Number(r.comprado || 0)]));
+    res.json(map);
+  } catch (e) {
+    console.error(e);
+    res.status(500).send('Error en compradoPorPmt');
+  }
+};
+
+
+
+// === Cantidad comprada por cotiz_plancha (PL) ===============================
+export async function compradoPorPlancha(req, res) {
+  try {
+    const id_equipo = req.query.id_equipo ? Number(req.query.id_equipo) : null;
+
+    const q = `
+      SELECT d.id_item AS id_cotiz_plancha,
+             COALESCE(SUM(d.cantidad),0)::int AS comprado
+      FROM oc_detalle d
+      JOIN oc o ON o.id_oc = d.id_oc AND COALESCE(o.estado,'') <> 'Anulada'
+      LEFT JOIN cotiz_plancha cp ON cp.id_cotiz_plancha = d.id_item::int
+      WHERE d.unidad = 'plancha'
+        AND ($1::int IS NULL OR cp.id_equipo = $1)
+      GROUP BY d.id_item
+    `;
+    const { rows } = await pool.query(q, [id_equipo]);
+    // => { "18": 2, "19": 1, ... }
+    res.json(Object.fromEntries(rows.map(r => [String(r.id_cotiz_plancha), Number(r.comprado)])));
+  } catch (e) {
+    console.error(e);
+    res.status(500).send('Error en compradoPorPlancha');
   }
 }

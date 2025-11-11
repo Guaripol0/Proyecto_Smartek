@@ -9,9 +9,9 @@ const fmtCL = (v) =>
 const TablaOrdenesCompra = ({
   rows,
   loading,
-  selectedKeys,              
-  onSelectionChange,         
-  onFieldChange,             
+  selectedKeys,
+  onSelectionChange,
+  onFieldChange,
   totalSeleccion,
 }) => {
   const allChecked = useMemo(
@@ -69,7 +69,9 @@ const TablaOrdenesCompra = ({
             <tr><td colSpan={13} className="text-center">Sin datos</td></tr>
           ) : (
             rows.map((r, i) => {
-              const checked = selectedKeys.has(r.key);
+              const checked   = selectedKeys.has(r.key);
+              const maxStable = Number(r.cantidad_original ?? r.cantidad) || 1;
+              const value     = Number(r.cantidad) || 1;
               return (
                 <tr key={r.key ?? `ROW|${i}`}>
                   <td className="text-center">
@@ -82,7 +84,18 @@ const TablaOrdenesCompra = ({
                   <td>{r.ot}</td>
                   <td>{r.equipo}</td>
                   <td>{r.mat_o_caract}</td>
-                  <td className="text-end">{fmtCL(r.cantidad)}</td>
+                  <td style={{ width: 120 }}>
+                    <input
+                      type="number"
+                      className="form-control form-control-sm text-end"
+                      min={1}
+                      max={maxStable}
+                      value={value}
+                      onChange={(e) => onFieldChange(r.key, "cantidad", e.target.value)}
+                    />
+                    <div className="form-text">máx: {maxStable}</div>
+                  </td>
+
                   <td>{r.unidad}</td>
 
                   {/* --- NUEVO: inputs plancha (solo si _isPlancha) --- */}

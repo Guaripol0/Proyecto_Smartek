@@ -6,8 +6,6 @@ import ModalProveedor from "./ModalProveedor";
 import Swal from "sweetalert2";
 import HistorialOC from "./HistorialOC";
 
-
-
 const toNumberSafe = (v) => {
   if (v === "" || v === null || v === undefined) return null;
   const n = Number(String(v).replace(/\./g, "").replace(",", "."));
@@ -43,20 +41,11 @@ const OrdenesCompra = () => {
   const [dirKey, setDirKey] = useState("taller_1");
   const [tab, setTab] = useState("generar");
 
-
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState([]);
   const [selectedKeys, setSelectedKeys] = useState(new Set());
   const [error, setError] = useState(""); const IVA_RATE = 0.19;
 
-
-  const fmtCLP = (n) => (Number(n) || 0).toLocaleString("es-CL");
-  const fmtCLPRightDollar = (n) => `${fmtCLP(n)}$`;
-  const toDDMMYYYY = (iso) => {
-    if (!iso) return "-";
-    const [y, m, d] = iso.split("-");
-    return `${d}-${m}-${y}`;
-  };
 
 
   useEffect(() => {
@@ -123,54 +112,107 @@ const OrdenesCompra = () => {
     try {
       const equiposSel = combinaciones.map(c => c?.equipo?.value).filter(Boolean);
       if (equiposSel.length === 0) { setRows([]); setLoading(false); return; }
-
+  
+      const firstId = (o, cands) => {
+        for (const k of cands) {
+          const v = o?.[k];
+          if (v !== undefined && v !== null && v !== "") return v;
+        }
+        return null;
+      };
+      const mapCategoriaPMT = (m) => {
+        const mm = String(m ?? "").trim().toUpperCase();
+        if (mm === "F") return "Perfil Acero";
+        if (mm === "M") return "Acero Redondo";
+        if (mm === "L") return "Plancha Acero";
+        return "Acero";
+      };
+      const ensureUniqueRowKeys = (arr) => {
+        const seen = new Map();
+        return arr.map((r, idx) => {
+          const base = r.key ?? `ROW|${idx}`;
+          const n = (seen.get(base) ?? 0) + 1;
+          seen.set(base, n);
+          return n === 1 ? r : { ...r, key: `${base}#${n}` };
+        });
+      };
+      const fetchPaged = async (endpoint) => {
+        let page = 1, all = [];
+        const limit = 1000;
+        for (let i = 0; i < 80; i++) {
+          const { data } = await api.get(endpoint, { params: { page, limit } });
+          const chunk = data?.data ?? [];
+          all = all.concat(chunk);
+          const totalPages = Number(data?.totalPages ?? 1);
+          if (!totalPages || page >= totalPages) break;
+          page++;
+        }
+        return all;
+      };
+  
       const resultados = [];
+      // acumulamos mapas {id_pmt: comprado} y {id_cotiz_plancha: comprado} por equipo
+      const compradoPmtPorEquipo = new Map();
+      const compradoPlanchaPorEquipo = new Map();
+  
       for (const id_equipo of equiposSel) {
         const combo = combinaciones.find(c => c?.equipo?.value === id_equipo);
         const otObj = combo?.ot; const equipoObj = combo?.equipo;
-        const { data: dataPl } = await api.get("/cotizacion/planchas", {
-          params: { id_ot: otObj?.value ?? null, id_equipo, estado: "abierta" }
-        });
-        const planchas = dataPl?.data ?? [];
-
+  
         const [pmt, componentes, pernos] = await Promise.all([
           fetchPaged(`/listado/pmt/${id_equipo}/paged`),
           fetchPaged(`/listado/componentes/${id_equipo}/paged`),
           fetchPaged(`/listado/pernos/${id_equipo}/paged`),
         ]);
-
-        const pmtCot = (pmt || []).filter(x => x?.estado_compra === "En cotización");
-        const compCot = (componentes || []).filter(x => x?.estado_compra === "En cotización");
-        const pernosCot = (pernos || []).filter(x => x?.estado_compra === "En cotización");
-
+  
+        // comprado por PMT (excluye planchas) y por plancha
+        const [mapCompradoPmt, mapCompradoPlancha] = await Promise.all([
+          api.get("/oc/comprado-por-pmt", { params: { id_equipo } }).then(r => r.data).catch(() => ({})),
+          api.get("/oc/comprado-por-plancha", { params: { id_equipo } }).then(r => r.data).catch(() => ({})),
+        ]);
+        compradoPmtPorEquipo.set(id_equipo, mapCompradoPmt);
+        compradoPlanchaPorEquipo.set(id_equipo, mapCompradoPlancha);
+  
         resultados.push({
           ot: otObj?.label ?? "", id_ot: otObj?.value ?? null,
           equipo: equipoObj?.label ?? "", id_equipo,
-          pmt: pmtCot, componentes: compCot, pernos: pernosCot,
+          pmt, componentes, pernos,
         });
       }
-
+  
       const grupos = new Map();
       for (const r of resultados) {
+        const mapComprado = compradoPmtPorEquipo.get(r.id_equipo) || {};
+        const elegible = (s) => s === 'En cotización' || s === 'Compra Incompleta';
+      
         for (const p of r.pmt) {
-          const mat = String(p?.material ?? "").trim().toUpperCase();
+          if (!elegible(String(p?.estado_compra ?? ''))) continue;
+      
+          const mat  = String(p?.material ?? "").trim().toUpperCase();
           if (mat !== "F" && mat !== "M") continue;
-          const car = String(p?.caracteristicas ?? "").trim();
+      
+          const car   = String(p?.caracteristicas ?? "").trim();
           const largo = Number(p?.largo ?? 0) || 0;
-          const req = Number(p?.requerido ?? 1) || 1;
-          const pmtId = firstId(p, ["id", "id_pmt", "id_listado_pmt", "id_pmt_mh", "id_material", "id_listado"]);
-
+          const req   = Number(p?.requerido ?? 1) || 1;
+      
+          const pmtId    = firstId(p, ["id","id_pmt","id_listado_pmt","id_pmt_mh","id_material","id_listado"]);
+          const comprado = Number(mapComprado[String(pmtId)] || 0);
+          const pendiente = Math.max(0, req - comprado);
+          if (pendiente <= 0) continue;
+      
           const key = `${r.id_equipo}||${mat}||${car}`;
           const prev = grupos.get(key) ?? {
             id_equipo: r.id_equipo, id_ot: r.id_ot,
             ot: r.ot, equipo: r.equipo, material: mat, caracteristicas: car,
             largo_total_mm: 0, ids: new Set(),
           };
-          prev.largo_total_mm += largo * req;
-          if (pmtId) prev.ids.add(pmtId);
+          prev.largo_total_mm += largo * pendiente; // ← usar PENDIENTE
+          if (pmtId) prev.ids.add(Number(pmtId));
           grupos.set(key, prev);
         }
       }
+      
+
       const pmtFMRows = Array.from(grupos.values()).map(g => {
         const barras_6m = Math.ceil(g.largo_total_mm / 6000);
         return {
@@ -190,112 +232,154 @@ const OrdenesCompra = () => {
           _isPMTGroup: true,
         };
       });
-
+  
+      // === PMT NO F/M (excluye L) con sugerencia según estado ===
       const pmtsOtros = [];
       for (const r of resultados) {
-        r.pmt.forEach((p, i) => {
+        const mapComprado = compradoPmtPorEquipo.get(r.id_equipo) || {};
+        // elegibles = en cotización o compra incompleta
+        const elegible = (s) => s === 'En cotización' || s === 'Compra Incompleta';
+        const pmtCot = (r.pmt || []).filter(x => elegible(x?.estado_compra));
+      
+        pmtCot.forEach((p, i) => {
           const mat = String(p?.material ?? "").trim().toUpperCase();
-          if (mat === "F" || mat === "M") return;
-          const anyId = firstId(p, ["id", "id_pmt", "id_listado_pmt", "id_pmt_mh", "id_material"]) ?? `${r.id_equipo}-L-${i}`;
+          if (mat === "F" || mat === "M" || mat === "L") return; // ← “otros” = no F/M ni L
+      
+          // >>> AQUÍ el cálculo explícito que pediste <<<
+          const cantidadRequerida = Number(p?.requerido ?? 1);
+          const idPMT = firstId(p, ["id","id_pmt","id_listado_pmt","id_pmt_mh","id_material"]);
+          const yaComprado = Number(mapComprado[String(idPMT)] || 0);
+          const pendiente = Math.max(0, cantidadRequerida - yaComprado);
+      
           const listIdPmt = firstId(p, ["id_listado", "id_listado_pmt"]);
+          const cantidadSug =
+            (String(p?.estado_compra ?? '') === 'Compra Incompleta')
+              ? Math.min(1, pendiente || 1)
+              : (pendiente || 0);
+      
           pmtsOtros.push({
-            key: `OC-PMT|${r.id_equipo}|${anyId}${listIdPmt ? `|L${listIdPmt}` : ""}`,
+            key: `OC-PMT|${r.id_equipo}|${idPMT}${listIdPmt ? `|L${listIdPmt}` : ""}`,
             ot: r.ot, equipo: r.equipo,
             tipo: "Acero",
             categoria: mapCategoriaPMT(mat),
             mat_o_caract: p?.caracteristicas ?? "",
-            cantidad: p?.requerido ?? "",
+            cantidad: cantidadSug,           // sugerida según pendiente/estado
             unidad: "",
             precio_unit: "",
             precio_total: "",
             kg_total: "",
             precio_kg: "",
-            ops: [{ table: "pmt", id: anyId }],
+            ops: [{ table: "pmt", id: idPMT }],
+            cantidad_original: pendiente,    // tope del input = PENDIENTE REAL
           });
         });
       }
-
+      
+  
+      // === Componentes ===
       const compRows = [];
       for (const r of resultados) {
-        r.componentes.forEach((c, i) => {
-          const anyId = firstId(c, ["id", "id_componente", "id_listado_componente"]) ?? `${r.id_equipo}-COMP-${i}`;
-          const listIdComp = firstId(c, ["id_listado", "id_listado_componente"]);
-          compRows.push({
-            key: `OC-COMP|${r.id_equipo}|${anyId}${listIdComp ? `|L${listIdComp}` : ""}`,
-            ot: r.ot, equipo: r.equipo,
-            tipo: "Componente",
-            categoria: c?.categoria ?? c?.uso ?? "",
-            mat_o_caract: `${c?.material ?? ""} / ${c?.caracteristica ?? c?.especificacion ?? ""}`.replace(/ \/ $/, ""),
-            cantidad: c?.cantidad ?? "",
-            unidad: c?.unidad ?? "",
-            precio_unit: "",
-            precio_total: "",
-            kg_total: "",
-            precio_kg: "",
-            ops: [{ table: "componente", id: anyId }],
+        const elegible = (s) => s === 'En cotización' || s === 'Compra Incompleta';
+        (r.componentes || []).filter(x => elegible(x?.estado_compra))
+          .forEach((c, i) => {
+            const anyId = firstId(c, ["id", "id_componente", "id_listado_componente"]) ?? `${r.id_equipo}-COMP-${i}`;
+            const listIdComp = firstId(c, ["id_listado", "id_listado_componente"]);
+            compRows.push({
+              key: `OC-COMP|${r.id_equipo}|${anyId}${listIdComp ? `|L${listIdComp}` : ""}`,
+              ot: r.ot, equipo: r.equipo,
+              tipo: "Componente",
+              categoria: c?.categoria ?? c?.uso ?? "",
+              mat_o_caract: `${c?.material ?? ""} / ${c?.caracteristica ?? c?.especificacion ?? ""}`.replace(/ \/ $/, ""),
+              cantidad: c?.cantidad ?? "",
+              unidad: c?.unidad ?? "",
+              precio_unit: "",
+              precio_total: "",
+              kg_total: "",
+              precio_kg: "",
+              ops: [{ table: "componente", id: anyId }],
+            });
           });
-        });
       }
-
+  
+      // === Pernos ===
       const pernosRows = [];
       for (const r of resultados) {
-        r.pernos.forEach((pe, i) => {
-          const anyId = firstId(pe, ["id", "id_perno", "id_listado_perno"]) ?? `${r.id_equipo}-PERN-${i}`;
-          const listIdPerno = firstId(pe, ["id_listado", "id_listado_perno"]);
-          pernosRows.push({
-            key: `OC-PERN|${r.id_equipo}|${anyId}${listIdPerno ? `|L${listIdPerno}` : ""}`,
-            ot: r.ot, equipo: r.equipo,
-            tipo: "Perno",
-            categoria: "Pernos",
-            mat_o_caract: pe?.descripcion ?? pe?.calidad ?? "",
-            cantidad: pe?.cantidad ?? "",
-            unidad: "",
-            precio_unit: "",
-            precio_total: "",
-            kg_total: "",
-            precio_kg: "",
-            ops: [{ table: "perno", id: anyId }],
+        const elegible = (s) => s === 'En cotización' || s === 'Compra Incompleta';
+        (r.pernos || []).filter(x => elegible(x?.estado_compra))
+          .forEach((pe, i) => {
+            const anyId = firstId(pe, ["id", "id_perno", "id_listado_perno"]) ?? `${r.id_equipo}-PERN-${i}`;
+            const listIdPerno = firstId(pe, ["id_listado", "id_listado_perno"]);
+            pernosRows.push({
+              key: `OC-PERN|${r.id_equipo}|${anyId}${listIdPerno ? `|L${listIdPerno}` : ""}`,
+              ot: r.ot, equipo: r.equipo,
+              tipo: "Perno",
+              categoria: "Pernos",
+              mat_o_caract: pe?.descripcion ?? pe?.calidad ?? "",
+              cantidad: pe?.cantidad ?? "",
+              unidad: "",
+              precio_unit: "",
+              precio_total: "",
+              kg_total: "",
+              precio_kg: "",
+              ops: [{ table: "perno", id: anyId }],
+            });
           });
-        });
       }
-
+  
+      // === Planchas: usar PENDIENTE (comprado-por-plancha) ===
       const planchasRows = [];
-      for (const combo of combinaciones) {
-        const otObj = combo?.ot; 
-        const equipoObj = combo?.equipo;
-        if (!otObj?.value || !equipoObj?.value) continue;
-      
+      for (const r of resultados) {
         const { data: dataPl } = await api.get("/cotizacion/planchas", {
-          params: { id_ot: otObj.value, id_equipo: equipoObj.value, estado: "abierta" }
+          params: { id_ot: r.id_ot, id_equipo: r.id_equipo, estado: "abierta" },
         });
         const planchas = dataPl?.data ?? [];
-      
+        const mapCompradoPlancha = compradoPlanchaPorEquipo.get(r.id_equipo) || {};
+  
         for (const p of planchas) {
+          const compradoPl = Number(mapCompradoPlancha[String(p.id_cotiz_plancha)] || 0);
+          const pendientePl = Math.max(0, Number(p.cantidad) - compradoPl);
+          if (pendientePl <= 0) continue;
+  
           planchasRows.push({
             key: `OC-PLANCHA|${p.id_cotiz_plancha}`,
-            ot: otObj.label,
-            equipo: equipoObj.label,
+            ot: r.ot,
+            equipo: r.equipo,
             tipo: "Acero",
             categoria: "Plancha Acero",
             mat_o_caract: `${p.espesor_label} — ${p.ancho_mm} x ${p.alto_mm} mm`,
-            cantidad: p.cantidad,
+            cantidad: pendientePl,
             unidad: "plancha",
             precio_unit: "",
             precio_total: "",
             kg_total: "",
             precio_kg: "",
-            ops: (p.ids_pmt || []).map(id => ({ table: "pmt", id })), // para marcar Comprado
+            ops: (p.ids_pmt || []).map(id => ({ table: "pmt", id })),
             _isPlancha: true,
-            // campos editables/nuevos:
             ancho_mm: p.ancho_mm,
             alto_mm: p.alto_mm,
             espesor_label: p.espesor_label,
-            ref_cotiz_plancha: p.id_cotiz_plancha
+            ref_cotiz_plancha: p.id_cotiz_plancha,
+            cantidad_original: pendientePl,
           });
         }
       }
-
-      setRows(ensureUniqueRowKeys([...pmtFMRows, ...pmtsOtros, ...compRows, ...pernosRows, ...planchasRows]));
+  
+      const addMaxOriginal = (arr) => arr.map(r => ({
+        ...r,
+        cantidad_original: Number(r.cantidad) || 1,
+      }));
+  
+      setRows(
+        ensureUniqueRowKeys(
+          addMaxOriginal([
+            ...pmtFMRows,
+            ...pmtsOtros,
+            ...compRows,
+            ...pernosRows,
+            ...planchasRows,
+          ])
+        )
+      );
     } catch (e) {
       console.error(e);
       setError("No se pudo cargar los materiales en 'En cotización'.");
@@ -303,44 +387,30 @@ const OrdenesCompra = () => {
       setLoading(false);
     }
   };
+  
+  
 
   const setRowField = (key, field, rawValue) => {
     setRows(prev => prev.map(r => {
       if (r.key !== key) return r;
-      let next = { ...r, [field]: rawValue };
 
-      const isPMT = r.tipo === "Acero";
-      const precioUnit = toNumberSafe(field === "precio_unit" ? rawValue : r.precio_unit);
-      const precioTotal = toNumberSafe(field === "precio_total" ? rawValue : r.precio_total);
-      const kgTotal = toNumberSafe(field === "kg_total" ? rawValue : r.kg_total);
-      const precioKg = toNumberSafe(field === "precio_kg" ? rawValue : r.precio_kg);
-      const cantidad = toNumberSafe(r.cantidad) ?? 0;
-
-      if (field === "precio_unit" && precioUnit != null) {
-        next.precio_total = precioUnit * cantidad;
+      if (field === "cantidad") {
+        const n = Number(rawValue);
+        const max = Number(r.cantidad_original ?? r.cantidad ?? 0);
+        const cantidad = Number.isFinite(n) ? Math.max(1, Math.min(n, max || n)) : "";
+        const next = { ...r, cantidad };
+        const q = Number(next.cantidad) || 0;
+        const pu = Number(next.precio_unit) || 0;
+        return { ...next, precio_total: q * pu };
       }
-      if (field === "precio_total" && precioTotal != null && cantidad > 0) {
-        next.precio_unit = precioTotal / cantidad;
+
+      if (field === "precio_unit") {
+        const pu = Number(rawValue) || 0;
+        const q = Number(r.cantidad) || 0;
+        return { ...r, precio_unit: pu, precio_total: q * pu };
       }
-      if (isPMT && field === "kg_total" && kgTotal != null && kgTotal > 0) {
-       const total = toNumberSafe(next.precio_total);
-       if (total != null) next.precio_kg = Math.ceil(total / kgTotal); // entero hacia arriba
-     }
-     if (isPMT && field === "precio_kg" && precioKg != null && kgTotal != null) {
-       const precioKgInt = Math.ceil(precioKg);     // fuerza CLP entero
-       next.precio_kg = precioKgInt;
-       next.precio_total = precioKgInt * kgTotal;
-       if (cantidad > 0) next.precio_unit = next.precio_total / cantidad;
-     }
 
-     if (r._isPlancha && (field === "ancho_mm" || field === "alto_mm" || field === "espesor_label")) {
-      const ancho = field === "ancho_mm" ? rawValue : r.ancho_mm;
-      const alto  = field === "alto_mm"  ? rawValue : r.alto_mm;
-      const esp   = field === "espesor_label" ? rawValue : r.espesor_label;
-      next.mat_o_caract = `${esp || ""} — ${ancho || ""} x ${alto || ""} mm`;
-    }
-
-      return next;
+      return { ...r, [field]: rawValue };
     }));
   };
 
@@ -375,7 +445,7 @@ const OrdenesCompra = () => {
       }
       if (r._isPlancha) {
         const ancho = toNumberSafe(r.ancho_mm);
-        const alto  = toNumberSafe(r.alto_mm);
+        const alto = toNumberSafe(r.alto_mm);
         if (ancho == null || alto == null) {
           setError("Plancha sin dimensiones válidas (Ancho/Alto).");
           return;
@@ -386,25 +456,24 @@ const OrdenesCompra = () => {
         }
       }
     }
-    
 
     const norm = (v) => (toNumberSafe(v) ?? 0);
 
     const items = seleccionadas.map(r => {
       const esPlancha = !!r._isPlancha;
-          const tipoPayload =
+      const tipoPayload =
         r.tipo === "Perno" ? "perno" :
-        r.tipo === "Componente" ? "componente" :
-        "pmt";
-    
+          r.tipo === "Componente" ? "componente" :
+            "pmt";
+
       const idsAsociados =
         r._isPMTGroup ? (r.ops || []).map(op => Number(op.id)) :
-        esPlancha      ? (r.ops || []).map(op => Number(op.id)) :
-        undefined;
-    
+          esPlancha ? (r.ops || []).map(op => Number(op.id)) :
+            undefined;
+
       const idItem =
         (r._isPMTGroup || esPlancha) ? null : (r.ops?.[0]?.id ?? null);
-    
+
       return {
         tipo: tipoPayload,
         id_item: idItem != null ? Number(idItem) : null,
@@ -489,7 +558,6 @@ const OrdenesCompra = () => {
         text: msg,
       });
     }
-
   };
 
   const onProveedorCreado = (prov) => {
@@ -560,7 +628,6 @@ const OrdenesCompra = () => {
                   </select>
                 </div>
 
-
                 <div className="col-12 col-md-3 col-lg-3">
                   <label className="form-label mb-1">N° cotización (proveedor)</label>
                   <input
@@ -582,8 +649,6 @@ const OrdenesCompra = () => {
                   />
                 </div>
               </div>
-
-
 
               {combinaciones.length > 0 && (
                 <SelectCotizaciones
@@ -661,7 +726,7 @@ const OrdenesCompra = () => {
               </div>
             </>) : (
             <>
-              <HistorialOC proveedores ={proveedores}/>
+              <HistorialOC proveedores={proveedores} />
             </>
           )}
         </div>

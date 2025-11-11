@@ -255,10 +255,13 @@ function ModalOC({ data, onClose }) {
 													<td className="text-end">{fmt(it.precio_unit)}</td>
 													<td className="text-end">{fmt(it.precio_total)}</td>
 													<td className="text-end">{it.kg_unitario != null ? fmt2(it.kg_unitario) : "—"}</td>
-													<td className="text-end">{it.precio_kg != null ? fmt(Math.ceil(it.precio_kg)) : "—"}</td>												</tr>
+													<td className="text-end">{it.precio_kg != null ? fmt(Math.ceil(it.precio_kg)) : "—"}</td>
+												</tr>
 											);
 										}) : (
-											<tr><td colSpan={11} className="text-center">Sin ítems</td></tr>
+											<tr>
+												<td colSpan={11} className="text-center">Sin ítems</td>
+											</tr>
 										)}
 									</tbody>
 								</table>
