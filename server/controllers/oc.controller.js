@@ -132,6 +132,15 @@ export const crearOC = async (req, res) => {
         idItemForLine = Number(ref_cotiz_plancha);
       }
 
+      if (isPlancha) {
+        const a = Number(ancho_mm), b = Number(alto_mm);
+        if (!Number.isFinite(a) || !Number.isFinite(b) || a <= 0 || b <= 0) {
+          await client.query("ROLLBACK");
+          return res.status(400).send("Dimensiones de plancha inválidas (deben ser > 0).");
+        }
+      }
+      
+
 
       if (!validTipos.has(tipo)) throw new Error(`Tipo inválido: ${tipo}`);
 
@@ -533,10 +542,12 @@ export async function exportarOcPdf(req, res) {
 
     // 2) Ítems
     const { rows: det } = await client.query(
-      `SELECT id_detalle, tipo, ot, equipo, categoria, mat_o_caract, unidad, cantidad, precio_unit, kg_unitario
-       FROM oc_detalle
-       WHERE id_oc = $1
-       ORDER BY id_detalle`,
+      ` SELECT id_detalle, tipo, ot, equipo, categoria, mat_o_caract, unidad, cantidad,
+          precio_unit, kg_unitario,
+          ancho_mm, alto_mm, espesor_label
+        FROM oc_detalle
+        WHERE id_oc = $1
+        ORDER BY id_detalle`,
       [id]
     );
 
@@ -606,8 +617,11 @@ export async function exportarOcPdf(req, res) {
     // 3) Rellenar tabla CLONANDO el estilo en cada fila
     let row = START_ROW;
     det.forEach((it, idx) => {
-      const desc = `${it.categoria ? it.categoria + " " : ""}${it.mat_o_caract || ""}`.trim();
-      const qty = Number(it.cantidad) || 0;
+      const isPlancha = (it.unidad || "").toLowerCase().includes("plancha");
+      const desc = (isPlancha && (it.ancho_mm || it.alto_mm || it.espesor_label))
+        ? `${(it.espesor_label || "").trim()} — ${Number(it.ancho_mm) || 0} x ${Number(it.alto_mm) || 0} mm`
+        : `${it.categoria ? it.categoria + " " : ""}${it.mat_o_caract || ""}`.trim();
+            const qty = Number(it.cantidad) || 0;
       const pu = Number(it.precio_unit) || 0;
       const pt = qty * pu;
 

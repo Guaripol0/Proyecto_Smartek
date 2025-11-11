@@ -358,6 +358,8 @@ const OrdenesCompra = () => {
             ancho_mm: p.ancho_mm,
             alto_mm: p.alto_mm,
             espesor_label: p.espesor_label,
+            ancho_mm_original: p.ancho_mm,
+            alto_mm_original: p.alto_mm,
             ref_cotiz_plancha: p.id_cotiz_plancha,
             cantidad_original: pendientePl,
           });
@@ -389,30 +391,77 @@ const OrdenesCompra = () => {
   };
   
   
-
   const setRowField = (key, field, rawValue) => {
     setRows(prev => prev.map(r => {
       if (r.key !== key) return r;
-
+  
+      const dimsUnchanged = r._isPlancha &&
+        Number(r.ancho_mm) === Number(r.ancho_mm_original) &&
+        Number(r.alto_mm)  === Number(r.alto_mm_original);
+  
+      // 1) Cantidad
       if (field === "cantidad") {
         const n = Number(rawValue);
-        const max = Number(r.cantidad_original ?? r.cantidad ?? 0);
-        const cantidad = Number.isFinite(n) ? Math.max(1, Math.min(n, max || n)) : "";
+        let cantidad;
+        if (r._isPlancha) {
+          if (dimsUnchanged) {
+            const max = Number(r.cantidad_original ?? r.cantidad ?? 0);
+            cantidad = Number.isFinite(n) ? Math.max(1, Math.min(n, max || n)) : "";
+          } else {
+            cantidad = Number.isFinite(n) ? Math.max(1, n) : "";
+          }
+        } else {
+          const max = Number(r.cantidad_original ?? r.cantidad ?? 0);
+          cantidad = Number.isFinite(n) ? Math.max(1, Math.min(n, max || n)) : "";
+        }
         const next = { ...r, cantidad };
         const q = Number(next.cantidad) || 0;
         const pu = Number(next.precio_unit) || 0;
         return { ...next, precio_total: q * pu };
       }
+  
+      // 2) Cambia Ancho/Alto de plancha → actualiza descripción
+      if (field === "ancho_mm" || field === "alto_mm") {
+        const next = { ...r, [field]: Number(rawValue) || "" };
+        if (next._isPlancha) {
+          const a = Number(next.ancho_mm) || 0;
+          const b = Number(next.alto_mm) || 0;
+          const esp = String(next.espesor_label || "").trim();
+          next.mat_o_caract = `${esp} — ${a} x ${b} mm`;
+  
+          // si NO cambió (volvió al original) y cantidad supera el máx, recorta
+          const nowUnchanged =
+            Number(next.ancho_mm) === Number(next.ancho_mm_original) &&
+            Number(next.alto_mm)  === Number(next.alto_mm_original);
+          if (nowUnchanged) {
+            const max = Number(next.cantidad_original ?? next.cantidad ?? 0);
+            if (Number(next.cantidad) > max) next.cantidad = max;
+          }
+        }
 
+
+        return next;
+      }
+  
+      // 3) Precio unitario recalcula total
       if (field === "precio_unit") {
         const pu = Number(rawValue) || 0;
         const q = Number(r.cantidad) || 0;
         return { ...r, precio_unit: pu, precio_total: q * pu };
       }
 
+      if (field === "ancho_mm" || field === "alto_mm") {
+        const n = toNumberSafe(rawValue);
+        // vacía si no es número; fuerza a 1 si es <= 0
+        return { ...r, [field]: (n == null ? "" : (n <= 0 ? 1 : Math.floor(n))) };
+      }
+      
+  
       return { ...r, [field]: rawValue };
     }));
   };
+  
+  
 
   const clearSelection = () => setSelectedKeys(new Set());
 
@@ -446,7 +495,7 @@ const OrdenesCompra = () => {
       if (r._isPlancha) {
         const ancho = toNumberSafe(r.ancho_mm);
         const alto = toNumberSafe(r.alto_mm);
-        if (ancho == null || alto == null) {
+        if (ancho == null || alto == null || ancho <= 0 || alto <= 0) {
           setError("Plancha sin dimensiones válidas (Ancho/Alto).");
           return;
         }
