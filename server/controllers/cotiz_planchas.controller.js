@@ -62,6 +62,14 @@ export const listarPlanchas = async (req, res) => {
   try {
     const { rows } = await pool.query(
       `
+      WITH d_valid AS (
+        SELECT d.*
+        FROM oc_detalle d
+        JOIN oc o
+          ON o.id_oc = d.id_oc
+         AND COALESCE(o.estado,'') <> 'Anulada'  -- solo OCs vigentes
+        WHERE d.unidad = 'plancha'
+      )
       SELECT
         cp.id_cotiz_plancha,
         cp.id_ot,
@@ -72,20 +80,16 @@ export const listarPlanchas = async (req, res) => {
         cp.cantidad,                      -- cantidad requerida original
         cp.ids_pmt,
         cp.estado,                        -- 'abierta' | 'cerrada'
-        COALESCE(SUM(d.cantidad), 0) AS comprado,
-        GREATEST(cp.cantidad - COALESCE(SUM(d.cantidad),0), 0) AS pendiente
+        COALESCE(SUM(dv.cantidad), 0) AS comprado,
+        GREATEST(cp.cantidad - COALESCE(SUM(dv.cantidad),0), 0) AS pendiente
       FROM cotiz_plancha cp
-      LEFT JOIN oc_detalle d
-        ON d.unidad = 'plancha'
-       AND d.id_item = cp.id_cotiz_plancha
-      LEFT JOIN oc o
-        ON o.id_oc = d.id_oc
-       AND COALESCE(o.estado,'') <> 'Anulada'
+      LEFT JOIN d_valid dv
+        ON dv.id_item = cp.id_cotiz_plancha
       WHERE ($1::int  IS NULL OR cp.id_ot     = $1::int)
         AND ($2::int  IS NULL OR cp.id_equipo = $2::int)
         AND ($3::text IS NULL OR cp.estado    = $3::text)
       GROUP BY cp.id_cotiz_plancha
-      HAVING GREATEST(cp.cantidad - COALESCE(SUM(d.cantidad),0), 0) > 0
+      HAVING GREATEST(cp.cantidad - COALESCE(SUM(dv.cantidad),0), 0) > 0
       ORDER BY cp.id_cotiz_plancha ASC
       `,
       [id_ot || null, id_equipo || null, estado || null]
@@ -96,6 +100,7 @@ export const listarPlanchas = async (req, res) => {
     res.status(500).send('Error al obtener planchas');
   }
 };
+
 
 // PUT /cotizacion/planchas/:id
 export const actualizarPlancha = async (req, res) => {
