@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, use } from "react";
 import { api } from "../../../context/api";
 import Swal from "sweetalert2";
 
 const HistorialOC = ({ proveedores }) => {
 	const [provId, setProvId] = useState("");
 	const [search, setSearch] = useState("");
-	const [estado, setEstado] = useState(""); // '', 'Emitida', 'Anulada'
+	const [estado, setEstado] = useState("");
 	const [page, setPage] = useState(1);
 	const [rows, setRows] = useState([]);
 	const [totalPages, setTotalPages] = useState(1);
@@ -13,27 +13,50 @@ const HistorialOC = ({ proveedores }) => {
 
 	const [showOC, setShowOC] = useState(false);
 	const [modalOC, setModalOC] = useState({ oc: null, items: [], pdfUrl: null });
+	const [loadingOC, setLoadingOC] = useState(false);
+
+	const cerrarOC = () => {
+		try {
+			if (modalOC.pdfUrl) URL.revokeObjectURL(modalOC.pdfUrl);
+		} catch { }
+		setModalOC({ oc: null, items: [], pdfUrl: null });
+		setShowOC(false);
+		setLoadingOC(false);
+	};
 
 	const abrirOC = async (oc) => {
+		setLoadingOC(true);
+
+		setModalOC({ oc, items: [], pdfUrl: null });
+		setShowOC(true);
+
 		try {
 			const [pdfResp, detResp] = await Promise.all([
 				api.get(`/oc/${oc.id_oc}/pdf`, { responseType: "blob" }),
 				api.get(`/oc/${oc.id_oc}/detalle`)
 			]);
-			const pdfUrl = URL.createObjectURL(new Blob([pdfResp.data], { type: "application/pdf" }));
-			setModalOC({ oc: detResp.data.oc, items: detResp.data.items, pdfUrl });
-			setShowOC(true);
+
+			const pdfUrl = URL.createObjectURL(
+				new Blob([pdfResp.data], { type: "application/pdf" })
+			);
+
+			setModalOC({
+				oc: detResp.data.oc,
+				items: detResp.data.items,
+				pdfUrl
+			});
 		} catch (e) {
 			console.error(e);
-			Swal.fire({ icon: "error", title: "No se pudo cargar el PDF/detalle de la OC" });
+			Swal.fire({
+				icon: "error",
+				title: "No se pudo cargar el PDF/detalle de la OC"
+			});
+			cerrarOC();
+		} finally {
+			setLoadingOC(false);
 		}
 	};
 
-	const cerrarOC = () => {
-		try { if (modalOC.pdfUrl) URL.revokeObjectURL(modalOC.pdfUrl); } catch { }
-		setModalOC({ oc: null, items: [], pdfUrl: null });
-		setShowOC(false);
-	};
 
 
 	const load = async () => {
@@ -161,7 +184,7 @@ const HistorialOC = ({ proveedores }) => {
 				</div>
 			</div>
 			{showOC && (
-				<ModalOC data={modalOC} onClose={cerrarOC} />
+				<ModalOC data={modalOC} onClose={cerrarOC} loading={loadingOC} />
 			)}
 
 		</>
@@ -170,7 +193,7 @@ const HistorialOC = ({ proveedores }) => {
 
 export default HistorialOC;
 
-function ModalOC({ data, onClose }) {
+function ModalOC({ data, onClose, loading }) {
 	const { oc, items, pdfUrl } = data || {};
 	const [tab, setTab] = React.useState("pdf"); // 'pdf' | 'items'
 
@@ -199,76 +222,100 @@ function ModalOC({ data, onClose }) {
 					</div>
 
 					<div className="modal-body">
-						<ul className="nav nav-tabs mb-3">
-							<li className="nav-item">
-								<button className={`nav-link ${tab === 'pdf' ? 'active' : ''}`} onClick={() => setTab('pdf')}>PDF</button>
-							</li>
-							<li className="nav-item">
-								<button className={`nav-link ${tab === 'items' ? 'active' : ''}`} onClick={() => setTab('items')}>Ítems</button>
-							</li>
-						</ul>
-
-						{tab === 'pdf' ? (
-							pdfUrl ? (
-								<div style={{ height: "80vh" }}>
-									<object data={pdfUrl} type="application/pdf" width="100%" height="100%">
-										<p className="text-center mt-3">
-											No se pudo previsualizar el PDF en el navegador.{" "}
-											<a href={pdfUrl} download>Descargar</a>
-										</p>
-									</object>
+						{loading ? (
+							// Vista mientras se cargan PDF + ítems
+							<div
+								className="d-flex flex-column align-items-center justify-content-center"
+								style={{ minHeight: "200px" }}
+							>
+								<div className="spinner-border" role="status">
+									<span className="visually-hidden">Cargando...</span>
 								</div>
-							) : (
-								<div className="text-center">Cargando PDF…</div>
-							)
-						) : (
-							<div className="table-responsive">
-								<table className="table table-sm table-bordered align-middle">
-									<thead>
-										<tr>
-											<th>#</th>
-											<th>OT/Equipo</th>
-											<th>Descripción</th>
-											<th>Unidad</th>
-											<th className="text-end">Cant.</th>
-											<th className="text-end">Recibido</th>
-											<th className="text-end">Pendiente</th>
-											<th className="text-end">P.Unit</th>
-											<th className="text-end">P.Total</th>
-											<th className="text-end">Kg/Unit</th>
-											<th className="text-end">$ / Kg</th>
-										</tr>
-									</thead>
-									<tbody>
-										{items?.length ? items.map((it, i) => {
-											const otEq = [it.ot, it.equipo].filter(Boolean).join(" / ");
-											const desc = `${it.categoria ? it.categoria + " " : ""}${it.mat_o_caract || ""}`.trim();
-											return (
-												<tr key={it.id_detalle || i}>
-													<td>{i + 1}</td>
-													<td>{otEq}</td>
-													<td>{desc}</td>
-													<td>{it.unidad}</td>
-													<td className="text-end">{fmt(it.cantidad)}</td>
-													<td className="text-end">{fmt(it.recepcionado)}</td>
-													<td className="text-end">{fmt(it.pendiente)}</td>
-													<td className="text-end">{fmt(it.precio_unit)}</td>
-													<td className="text-end">{fmt(it.precio_total)}</td>
-													<td className="text-end">{it.kg_unitario != null ? fmt2(it.kg_unitario) : "—"}</td>
-													<td className="text-end">{it.precio_kg != null ? fmt(Math.ceil(it.precio_kg)) : "—"}</td>
-												</tr>
-											);
-										}) : (
-											<tr>
-												<td colSpan={11} className="text-center">Sin ítems</td>
-											</tr>
-										)}
-									</tbody>
-								</table>
+								<div className="mt-2">Cargando detalle de la OC…</div>
 							</div>
+						) : (
+							<>
+								<ul className="nav nav-tabs mb-3">
+									<li className="nav-item">
+										<button
+											className={`nav-link ${tab === 'pdf' ? 'active' : ''}`}
+											onClick={() => setTab('pdf')}
+										>
+											PDF
+										</button>
+									</li>
+									<li className="nav-item">
+										<button
+											className={`nav-link ${tab === 'items' ? 'active' : ''}`}
+											onClick={() => setTab('items')}
+										>
+											Ítems
+										</button>
+									</li>
+								</ul>
+
+								{tab === 'pdf' ? (
+									pdfUrl ? (
+										<div style={{ height: "80vh" }}>
+											<object data={pdfUrl} type="application/pdf" width="100%" height="100%">
+												<p className="text-center mt-3">
+													No se pudo previsualizar el PDF en el navegador.{" "}
+													<a href={pdfUrl} download>Descargar</a>
+												</p>
+											</object>
+										</div>
+									) : (
+										<div className="text-center">Cargando PDF…</div>
+									)
+								) : (
+									<div className="table-responsive">
+										<table className="table table-sm table-bordered align-middle">
+											<thead>
+												<tr>
+													<th>#</th>
+													<th>OT/Equipo</th>
+													<th>Descripción</th>
+													<th>Unidad</th>
+													<th className="text-end">Cant.</th>
+													<th className="text-end">Recibido</th>
+													<th className="text-end">Pendiente</th>
+													<th className="text-end">P.Unit</th>
+													<th className="text-end">P.Total</th>
+													<th className="text-end">Kg/Unit</th>
+													<th className="text-end">$ / Kg</th>
+												</tr>
+											</thead>
+											<tbody>
+												{items?.length ? items.map((it, i) => {
+													const otEq = [it.ot, it.equipo].filter(Boolean).join(" / ");
+													const desc = `${it.categoria ? it.categoria + " " : ""}${it.mat_o_caract || ""}`.trim();
+													return (
+														<tr key={it.id_detalle || i}>
+															<td>{i + 1}</td>
+															<td>{otEq}</td>
+															<td>{desc}</td>
+															<td>{it.unidad}</td>
+															<td className="text-end">{fmt(it.cantidad)}</td>
+															<td className="text-end">{fmt(it.recepcionado)}</td>
+															<td className="text-end">{fmt(it.pendiente)}</td>
+															<td className="text-end">{fmt(it.precio_unit)}</td>
+															<td className="text-end">{fmt(it.precio_total)}</td>
+															<td className="text-end">{it.kg_unitario != null ? fmt2(it.kg_unitario) : "—"}</td>
+															<td className="text-end">{it.precio_kg != null ? fmt(Math.ceil(it.precio_kg)) : "—"}</td>
+														</tr>
+													);
+												}) : (
+													<tr>
+														<td colSpan={11} className="text-center">Sin ítems</td>
+													</tr>
+												)}
+											</tbody>
+										</table>
+									</div>
+								)}
+							</>
 						)}
 					</div>
-
 					<div className="modal-footer">
 						<div className="me-auto">
 							{oc?.total != null && <><b>Total OC:</b> {fmt(oc.total)}</>}

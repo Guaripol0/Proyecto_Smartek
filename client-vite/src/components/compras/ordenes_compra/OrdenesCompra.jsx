@@ -11,22 +11,7 @@ const toNumberSafe = (v) => {
   const n = Number(String(v).replace(/\./g, "").replace(",", "."));
   return Number.isFinite(n) ? n : null;
 };
-const firstId = (o, candidates) => {
-  for (const k of candidates) {
-    const v = o?.[k];
-    if (v !== undefined && v !== null && v !== "") return String(v);
-  }
-  return null;
-};
-const ensureUniqueRowKeys = (arr) => {
-  const seen = new Map();
-  return arr.map((r, idx) => {
-    const base = r.key ?? `ROW|${idx}`;
-    const n = (seen.get(base) ?? 0) + 1;
-    seen.set(base, n);
-    return n === 1 ? r : { ...r, key: `${base}#${n}` };
-  });
-};
+
 
 const OrdenesCompra = () => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
@@ -42,6 +27,7 @@ const OrdenesCompra = () => {
   const [tab, setTab] = useState("generar");
 
   const [loading, setLoading] = useState(false);
+  const [generatingOC, setGeneratingOC] = useState(false);
   const [rows, setRows] = useState([]);
   const [selectedKeys, setSelectedKeys] = useState(new Set());
   const [error, setError] = useState(""); const IVA_RATE = 0.19;
@@ -112,7 +98,7 @@ const OrdenesCompra = () => {
     try {
       const equiposSel = combinaciones.map(c => c?.equipo?.value).filter(Boolean);
       if (equiposSel.length === 0) { setRows([]); setLoading(false); return; }
-  
+
       const firstId = (o, cands) => {
         for (const k of cands) {
           const v = o?.[k];
@@ -149,22 +135,22 @@ const OrdenesCompra = () => {
         }
         return all;
       };
-  
+
       const resultados = [];
       // acumulamos mapas {id_pmt: comprado} y {id_cotiz_plancha: comprado} por equipo
       const compradoPmtPorEquipo = new Map();
       const compradoPlanchaPorEquipo = new Map();
-  
+
       for (const id_equipo of equiposSel) {
         const combo = combinaciones.find(c => c?.equipo?.value === id_equipo);
         const otObj = combo?.ot; const equipoObj = combo?.equipo;
-  
+
         const [pmt, componentes, pernos] = await Promise.all([
           fetchPaged(`/listado/pmt/${id_equipo}/paged`),
           fetchPaged(`/listado/componentes/${id_equipo}/paged`),
           fetchPaged(`/listado/pernos/${id_equipo}/paged`),
         ]);
-  
+
         // comprado por PMT (excluye planchas) y por plancha
         const [mapCompradoPmt, mapCompradoPlancha] = await Promise.all([
           api.get("/oc/comprado-por-pmt", { params: { id_equipo } }).then(r => r.data).catch(() => ({})),
@@ -172,34 +158,34 @@ const OrdenesCompra = () => {
         ]);
         compradoPmtPorEquipo.set(id_equipo, mapCompradoPmt);
         compradoPlanchaPorEquipo.set(id_equipo, mapCompradoPlancha);
-  
+
         resultados.push({
           ot: otObj?.label ?? "", id_ot: otObj?.value ?? null,
           equipo: equipoObj?.label ?? "", id_equipo,
           pmt, componentes, pernos,
         });
       }
-  
+
       const grupos = new Map();
       for (const r of resultados) {
         const mapComprado = compradoPmtPorEquipo.get(r.id_equipo) || {};
         const elegible = (s) => s === 'En cotización' || s === 'Compra Incompleta';
-      
+
         for (const p of r.pmt) {
           if (!elegible(String(p?.estado_compra ?? ''))) continue;
-      
-          const mat  = String(p?.material ?? "").trim().toUpperCase();
+
+          const mat = String(p?.material ?? "").trim().toUpperCase();
           if (mat !== "F" && mat !== "M") continue;
-      
-          const car   = String(p?.caracteristicas ?? "").trim();
+
+          const car = String(p?.caracteristicas ?? "").trim();
           const largo = Number(p?.largo ?? 0) || 0;
-          const req   = Number(p?.requerido ?? 1) || 1;
-      
-          const pmtId    = firstId(p, ["id","id_pmt","id_listado_pmt","id_pmt_mh","id_material","id_listado"]);
+          const req = Number(p?.requerido ?? 1) || 1;
+
+          const pmtId = firstId(p, ["id", "id_pmt", "id_listado_pmt", "id_pmt_mh", "id_material", "id_listado"]);
           const comprado = Number(mapComprado[String(pmtId)] || 0);
           const pendiente = Math.max(0, req - comprado);
           if (pendiente <= 0) continue;
-      
+
           const key = `${r.id_equipo}||${mat}||${car}`;
           const prev = grupos.get(key) ?? {
             id_equipo: r.id_equipo, id_ot: r.id_ot,
@@ -211,7 +197,7 @@ const OrdenesCompra = () => {
           grupos.set(key, prev);
         }
       }
-      
+
 
       const pmtFMRows = Array.from(grupos.values()).map(g => {
         const barras_6m = Math.ceil(g.largo_total_mm / 6000);
@@ -232,7 +218,7 @@ const OrdenesCompra = () => {
           _isPMTGroup: true,
         };
       });
-  
+
       // === PMT NO F/M (excluye L) con sugerencia según estado ===
       const pmtsOtros = [];
       for (const r of resultados) {
@@ -240,23 +226,23 @@ const OrdenesCompra = () => {
         // elegibles = en cotización o compra incompleta
         const elegible = (s) => s === 'En cotización' || s === 'Compra Incompleta';
         const pmtCot = (r.pmt || []).filter(x => elegible(x?.estado_compra));
-      
+
         pmtCot.forEach((p, i) => {
           const mat = String(p?.material ?? "").trim().toUpperCase();
           if (mat === "F" || mat === "M" || mat === "L") return; // ← “otros” = no F/M ni L
-      
+
           // >>> AQUÍ el cálculo explícito que pediste <<<
           const cantidadRequerida = Number(p?.requerido ?? 1);
-          const idPMT = firstId(p, ["id","id_pmt","id_listado_pmt","id_pmt_mh","id_material"]);
+          const idPMT = firstId(p, ["id", "id_pmt", "id_listado_pmt", "id_pmt_mh", "id_material"]);
           const yaComprado = Number(mapComprado[String(idPMT)] || 0);
           const pendiente = Math.max(0, cantidadRequerida - yaComprado);
-      
+
           const listIdPmt = firstId(p, ["id_listado", "id_listado_pmt"]);
           const cantidadSug =
             (String(p?.estado_compra ?? '') === 'Compra Incompleta')
               ? Math.min(1, pendiente || 1)
               : (pendiente || 0);
-      
+
           pmtsOtros.push({
             key: `OC-PMT|${r.id_equipo}|${idPMT}${listIdPmt ? `|L${listIdPmt}` : ""}`,
             ot: r.ot, equipo: r.equipo,
@@ -274,8 +260,8 @@ const OrdenesCompra = () => {
           });
         });
       }
-      
-  
+
+
       // === Componentes ===
       const compRows = [];
       for (const r of resultados) {
@@ -300,7 +286,7 @@ const OrdenesCompra = () => {
             });
           });
       }
-  
+
       // === Pernos ===
       const pernosRows = [];
       for (const r of resultados) {
@@ -325,7 +311,7 @@ const OrdenesCompra = () => {
             });
           });
       }
-  
+
       // === Planchas: usar PENDIENTE (comprado-por-plancha) ===
       const planchasRows = [];
       for (const r of resultados) {
@@ -334,12 +320,12 @@ const OrdenesCompra = () => {
         });
         const planchas = dataPl?.data ?? [];
         const mapCompradoPlancha = compradoPlanchaPorEquipo.get(r.id_equipo) || {};
-  
+
         for (const p of planchas) {
           const compradoPl = Number(mapCompradoPlancha[String(p.id_cotiz_plancha)] || 0);
           const pendientePl = Math.max(0, Number(p.cantidad) - compradoPl);
           if (pendientePl <= 0) continue;
-  
+
           planchasRows.push({
             key: `OC-PLANCHA|${p.id_cotiz_plancha}`,
             ot: r.ot,
@@ -365,12 +351,12 @@ const OrdenesCompra = () => {
           });
         }
       }
-  
+
       const addMaxOriginal = (arr) => arr.map(r => ({
         ...r,
         cantidad_original: Number(r.cantidad) || 1,
       }));
-  
+
       setRows(
         ensureUniqueRowKeys(
           addMaxOriginal([
@@ -389,16 +375,16 @@ const OrdenesCompra = () => {
       setLoading(false);
     }
   };
-  
-  
+
+
   const setRowField = (key, field, rawValue) => {
     setRows(prev => prev.map(r => {
       if (r.key !== key) return r;
-  
+
       const dimsUnchanged = r._isPlancha &&
         Number(r.ancho_mm) === Number(r.ancho_mm_original) &&
-        Number(r.alto_mm)  === Number(r.alto_mm_original);
-  
+        Number(r.alto_mm) === Number(r.alto_mm_original);
+
       // 1) Cantidad
       if (field === "cantidad") {
         const n = Number(rawValue);
@@ -419,7 +405,7 @@ const OrdenesCompra = () => {
         const pu = Number(next.precio_unit) || 0;
         return { ...next, precio_total: q * pu };
       }
-  
+
       // 2) Cambia Ancho/Alto de plancha → actualiza descripción
       if (field === "ancho_mm" || field === "alto_mm") {
         const next = { ...r, [field]: Number(rawValue) || "" };
@@ -428,11 +414,11 @@ const OrdenesCompra = () => {
           const b = Number(next.alto_mm) || 0;
           const esp = String(next.espesor_label || "").trim();
           next.mat_o_caract = `${esp} — ${a} x ${b} mm`;
-  
+
           // si NO cambió (volvió al original) y cantidad supera el máx, recorta
           const nowUnchanged =
             Number(next.ancho_mm) === Number(next.ancho_mm_original) &&
-            Number(next.alto_mm)  === Number(next.alto_mm_original);
+            Number(next.alto_mm) === Number(next.alto_mm_original);
           if (nowUnchanged) {
             const max = Number(next.cantidad_original ?? next.cantidad ?? 0);
             if (Number(next.cantidad) > max) next.cantidad = max;
@@ -442,7 +428,7 @@ const OrdenesCompra = () => {
 
         return next;
       }
-  
+
       // 3) Precio unitario recalcula total
       if (field === "precio_unit") {
         const pu = Number(rawValue) || 0;
@@ -455,13 +441,13 @@ const OrdenesCompra = () => {
         // vacía si no es número; fuerza a 1 si es <= 0
         return { ...r, [field]: (n == null ? "" : (n <= 0 ? 1 : Math.floor(n))) };
       }
-      
-  
+
+
       return { ...r, [field]: rawValue };
     }));
   };
-  
-  
+
+
 
   const clearSelection = () => setSelectedKeys(new Set());
 
@@ -476,6 +462,8 @@ const OrdenesCompra = () => {
   const totalSel = netoSel + ivaSel;
 
   const generarOC = async () => {
+    if (generatingOC) return;
+
     setError("");
     if (!proveedorSel) { setError("Debes seleccionar un proveedor."); return; }
     if (seleccionadas.length === 0) { setError("Selecciona al menos un ítem."); return; }
@@ -552,6 +540,8 @@ const OrdenesCompra = () => {
       items,
     };
 
+    setGeneratingOC(true);
+
     try {
       const { data } = await api.post("/oc/create", payload);
 
@@ -606,6 +596,8 @@ const OrdenesCompra = () => {
         title: "No se pudo crear la OC",
         text: msg,
       });
+    } finally {
+      setGeneratingOC(false);
     }
   };
 
@@ -768,9 +760,9 @@ const OrdenesCompra = () => {
                 <button
                   className="btn btn-success"
                   onClick={generarOC}
-                  disabled={selectedKeys.size === 0}
+                  disabled={selectedKeys.size === 0 || generatingOC}
                 >
-                  Generar Orden de Compra
+                  {generatingOC ? "Generando Orden" : "Generar Orden de Compra"}
                 </button>
               </div>
             </>) : (

@@ -784,10 +784,15 @@ export async function anularOC(req, res) {
       "SELECT id_oc, estado FROM oc WHERE id_oc=$1 FOR UPDATE",
       [id]
     );
-    if (!ocRows.length) { await client.query("ROLLBACK"); return res.status(404).send("OC no encontrada"); }
-    if (ocRows[0].estado === "Anulada") { await client.query("ROLLBACK"); return res.status(200).json({ ok: true, msg: "Ya estaba anulada" }); }
+    if (!ocRows.length) { 
+      await client.query("ROLLBACK"); 
+      return res.status(404).send("OC no encontrada"); 
+    }
+    if (ocRows[0].estado === "Anulada") { 
+      await client.query("ROLLBACK");
+      return res.status(200).json({ ok: true, msg: "Ya estaba anulada" }); 
+    }
 
-    // ¿tiene recepciones?
     const { rows: [r] } = await client.query(
       `SELECT COUNT(*)::int AS cnt
        FROM oc_recepcion r
@@ -800,7 +805,15 @@ export async function anularOC(req, res) {
       return res.status(409).send("No se puede anular: la OC ya tiene recepciones registradas.");
     }
 
-    // Juntar ítems asociados a esta OC
+    const { rows: planchas } = await client.query(
+      `SELECT DISTINCT d.id_item::int AS id_cotiz_plancha
+      FROM oc_detalle d
+      WHERE d.id_oc = $1
+      AND d.unidad = 'plancha'`,
+      [id]
+    );
+
+
     const { rows: items } = await client.query(
       `SELECT di.tipo, di.id_item
        FROM oc_detalle_item di
@@ -812,12 +825,10 @@ export async function anularOC(req, res) {
     const byTipo = { pmt: [], perno: [], componente: [] };
     for (const it of items) if (byTipo[it.tipo]) byTipo[it.tipo].push(Number(it.id_item));
 
-    // Revertir estados a "En cotización"
     await updateEstadoMasivo(client, 'pmt', byTipo.pmt, 'En cotización');
     await updateEstadoMasivo(client, 'perno', byTipo.perno, 'En cotización');
     await updateEstadoMasivo(client, 'componente', byTipo.componente, 'En cotización');
 
-    // Marcar OC como Anulada + guardar motivo
     await client.query(`UPDATE oc SET estado='Anulada' WHERE id_oc=$1`, [id]);
     if (motivo || anulada_por) {
       await client.query(
@@ -826,45 +837,107 @@ export async function anularOC(req, res) {
       );
     }
 
-    // === Revertir costo en equipos por esta OC anulada ===
+    for (const row of planchas) {
+      const idCP = Number(row.id_cotiz_plancha);
+      if (!idCP) continue;
+
+      // Requerido e ids_pmt desde cotiz_plancha
+      const { rows: base } = await client.query(
+        `SELECT cantidad, ids_pmt
+           FROM cotiz_plancha
+          WHERE id_cotiz_plancha = $1`,
+        [idCP]
+      );
+      if (!base.length) continue;
+
+      const req = Number(base[0].cantidad || 0);
+      const idsPMT = (base[0].ids_pmt || [])
+        .map(Number)
+        .filter(Number.isFinite);
+
+      // Comprado total de esa plancha en OCs NO anuladas
+      const { rows: tot } = await client.query(
+        `SELECT COALESCE(SUM(d.cantidad),0) AS comprado
+           FROM oc_detalle d
+           JOIN oc o ON o.id_oc = d.id_oc
+          WHERE d.unidad = 'plancha'
+            AND d.id_item::int = $1::int
+            AND COALESCE(o.estado,'') <> 'Anulada'`,
+        [idCP]
+      );
+      const comprado = Number(tot[0]?.comprado || 0);
+
+      // Estado de la plancha: cerrada si se completó con OCs vigentes, si no, abierta
+      let estadoCP = 'abierta';
+      if (req > 0 && comprado >= req) estadoCP = 'cerrada';
+
+      await client.query(
+        `UPDATE cotiz_plancha
+            SET estado = $2,
+                -- si se abre, limpiamos el vínculo; si sigue cerrada, no tocamos cerrada_por_oc_id
+                cerrada_por_oc_id = CASE WHEN $2 = 'abierta' THEN NULL ELSE cerrada_por_oc_id END,
+                updated_at = NOW()
+          WHERE id_cotiz_plancha = $1`,
+        [idCP, estadoCP]
+      );
+
+      // Propagar a los PMT tipo L asociados
+      if (idsPMT.length) {
+        let nuevoEstadoPMT = 'En cotización';
+        if (req > 0 && comprado >= req) {
+          nuevoEstadoPMT = 'Comprado';
+        } else if (comprado > 0) {
+          nuevoEstadoPMT = 'Compra Incompleta';
+        }
+
+        await client.query(
+          `UPDATE pmt
+              SET estado_compra = $2
+            WHERE id_pmt = ANY($1::int[])`,
+          [idsPMT, nuevoEstadoPMT]
+        );
+      }
+    }
+
     await client.query(`
-WITH det AS (
-  SELECT d.id_detalle,
-         (d.cantidad * d.precio_unit)::numeric AS costo_linea
-  FROM oc_detalle d
-  WHERE d.id_oc = $1
-),
-map AS (
-  SELECT DISTINCT det.id_detalle, l.id_equipo, det.costo_linea
-  FROM det
-  JOIN oc_detalle_item di ON di.id_detalle = det.id_detalle
-  LEFT JOIN pmt        p  ON (di.tipo = 'pmt'::item_tipo        AND p.id_pmt        = di.id_item)
-  LEFT JOIN componente c  ON (di.tipo = 'componente'::item_tipo AND c.id_componente = di.id_item)
-  LEFT JOIN pernos     pr ON (di.tipo = 'perno'::item_tipo      AND pr.id_pernos    = di.id_item)  
-  JOIN listado l ON l.id_listado = COALESCE(p.id_listado::int, c.id_listado::int, pr.id_listado::int)
-),
-sumas_equipo AS (
-  SELECT id_equipo, CEIL(SUM(costo_linea))::numeric(18,0) AS delta
-  FROM map
-  GROUP BY id_equipo
-),
-upd_equipo AS (
-  UPDATE equipo e
-  SET costo = GREATEST(0, COALESCE(e.costo,0) - s.delta)
-  FROM sumas_equipo s
-  WHERE e.id_equipo = s.id_equipo
-  RETURNING e.id_equipo, e.id_ot, s.delta
-),
-sumas_ot AS (
-  SELECT u.id_ot, SUM(u.delta)::numeric(18,0) AS delta_ot
-  FROM upd_equipo u
-  GROUP BY u.id_ot
-)
-UPDATE ot o
-SET coste_ot = GREATEST(0, COALESCE(o.coste_ot,0) - s.delta_ot)
-FROM sumas_ot s
-WHERE o.id_ot = s.id_ot;
-`, [id]);
+      WITH det AS (
+        SELECT d.id_detalle,
+              (d.cantidad * d.precio_unit)::numeric AS costo_linea
+        FROM oc_detalle d
+        WHERE d.id_oc = $1
+      ),
+      map AS (
+        SELECT DISTINCT det.id_detalle, l.id_equipo, det.costo_linea
+        FROM det
+        JOIN oc_detalle_item di ON di.id_detalle = det.id_detalle
+        LEFT JOIN pmt        p  ON (di.tipo = 'pmt'::item_tipo        AND p.id_pmt        = di.id_item)
+        LEFT JOIN componente c  ON (di.tipo = 'componente'::item_tipo AND c.id_componente = di.id_item)
+        LEFT JOIN pernos     pr ON (di.tipo = 'perno'::item_tipo      AND pr.id_pernos    = di.id_item)  
+        JOIN listado l ON l.id_listado = COALESCE(p.id_listado::int, c.id_listado::int, pr.id_listado::int)
+      ),
+      sumas_equipo AS (
+        SELECT id_equipo, CEIL(SUM(costo_linea))::numeric(18,0) AS delta
+        FROM map
+        GROUP BY id_equipo
+      ),
+      upd_equipo AS (
+        UPDATE equipo e
+        SET costo = GREATEST(0, COALESCE(e.costo,0) - s.delta)
+        FROM sumas_equipo s
+        WHERE e.id_equipo = s.id_equipo
+        RETURNING e.id_equipo, e.id_ot, s.delta
+      ),
+      sumas_ot AS (
+        SELECT u.id_ot, SUM(u.delta)::numeric(18,0) AS delta_ot
+        FROM upd_equipo u
+        GROUP BY u.id_ot
+      )
+      UPDATE ot o
+      SET coste_ot = GREATEST(0, COALESCE(o.coste_ot,0) - s.delta_ot)
+      FROM sumas_ot s
+      WHERE o.id_ot = s.id_ot;
+      `, [id]
+    );
 
 
     await client.query("COMMIT");
