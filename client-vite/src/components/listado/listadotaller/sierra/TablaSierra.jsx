@@ -1,7 +1,14 @@
 import React, { useState } from "react";
 import { api } from "../../../../context/api";
 
-const TablaSierra = ({ pmtData = [], onLocalUpdate, getOtLabel, getEquipoLabel }) => {
+const TablaSierra = ({ 
+  pmtData = [], 
+  onLocalUpdate, 
+  getOtLabel, 
+  getEquipoLabel, 
+  esTaller, 
+  estadoTrabajo,
+}) => {
   const rows = Array.isArray(pmtData) ? pmtData : [];
   const [ordenDescendentePrincipal, setOrdenDescendentePrincipal] = useState(false);
   const [columnaSecundaria, setColumnaSecundaria] = useState(null);
@@ -53,6 +60,8 @@ const TablaSierra = ({ pmtData = [], onLocalUpdate, getOtLabel, getEquipoLabel }
     return 0;
   });
 
+  const botonesDeshabilitados = esTaller && estadoTrabajo === 'completado';
+
   return (
     <div className="table-wrap">
       <table className="table table-bordered table-sm table-wide">
@@ -96,11 +105,13 @@ const TablaSierra = ({ pmtData = [], onLocalUpdate, getOtLabel, getEquipoLabel }
                     <button
                       className="btn btn-outline-secondary btn-sm bi bi-arrow-down"
                       onClick={() => actualizarCortado(pmt, Math.max(0, pmt.cortado - 1))}
+                      disabled={botonesDeshabilitados}
                     />
                     <span>{pmt.cortado}</span>
                     <button
                       className="btn btn-outline-secondary btn-sm bi bi-arrow-up"
                       onClick={() => actualizarCortado(pmt, pmt.cortado + 1)}
+                      disabled={botonesDeshabilitados}
                     />
                   </div>
                 </td>

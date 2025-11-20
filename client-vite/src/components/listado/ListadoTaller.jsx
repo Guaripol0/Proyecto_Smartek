@@ -44,6 +44,8 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
   const sierraState = estadoTallerPMT;
 
   const crearBase = () => ({
+    trabajoId: null,
+    estadoTrabajo: 'pendiente',
     combinaciones: [{ ot: null, equipo: null, conjuntos: null }],
     equiposPorOt: {},
     pmtData: [],
@@ -94,6 +96,8 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       if (ordenados.length) {
         destino.combinaciones = ordenados;
         destino.trabajoDefinido = true;
+        destino.trabajoId = pack.trabajo.id_trabajo;
+        destino.estadoTrabajo = pack.trabajo.estado;
       }
     }
     return base;
@@ -105,12 +109,14 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       ...prev,
       sierra1: {
         ...prev.sierra1,
+        trabajoId:null,
         combinaciones: [{ ot: null, equipo: null, conjuntos: null }],
         pmtData: [],
         trabajoDefinido: false
       },
       sierra2: {
         ...prev.sierra2,
+        trabajoId: null,
         combinaciones: [{ ot: null, equipo: null, conjuntos: null }],
         pmtData: [],
         trabajoDefinido: false
@@ -194,7 +200,9 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
           for (const key of Object.keys(next)) {
             const prevComb = prev[key]?.combinaciones ?? [];
             const nextComb = next[key]?.combinaciones ?? [];
-            if (!sameCombos(prevComb, nextComb)) {
+            const prevEstado = prev[key]?.estadoTrabajo;
+            const nextEstado = next[key]?.estadoTrabajo;
+            if (!sameCombos(prevComb, nextComb) || prevEstado !== nextEstado) {
               out[key] = { ...prev[key], ...next[key] };
               changed = true;
             }
@@ -442,6 +450,9 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
                   setConjuntosDisponibles={(val) => updateCampoSierra(pestanaActiva, "conjuntosDisponibles", val)}
                   puedeVer={esTaller || puedeVerSupervisor}
                   seleccionadoId={operarioId}
+                  trabajoId={sierraState[pestanaActiva].trabajoId}
+                  estadoTrabajo={sierraState[pestanaActiva].estadoTrabajo}
+                  setEstadoTrabajo={val => updateCampoSierra(pestanaActiva, "estadoTrabajo", val)}
                 />
               )}
 

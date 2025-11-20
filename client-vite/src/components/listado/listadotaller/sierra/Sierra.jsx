@@ -23,6 +23,9 @@ const Sierra = ({
   reverseSecundario,
   setReverseSecundario,
   puedeVer = false,
+  trabajoId,
+  estadoTrabajo,
+  setEstadoTrabajo,
 }) => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [conjuntosPorEquipo, setConjuntosPorEquipo] = useState({});
@@ -31,6 +34,11 @@ const Sierra = ({
   const { hasRole } = useAuth();
   const esTaller = hasRole && hasRole("taller");
   const [localRows, setLocalRows] = useState(Array.isArray(pmtData) ? pmtData : []);
+
+  const todosListos = React.useMemo(
+    () => localRows.length > 0 && localRows.every(r => r.listo),
+    [localRows]
+  );
 
   const aliveRef = useRef(true);
   const areaRef = useRef(areaKey);
@@ -273,10 +281,35 @@ const Sierra = ({
     cargarEquiposFaltantes();
   }, [combinaciones, equiposPorOt, setEquiposPorOt]);
 
+  const handleTerminarTrabajo = async () => {
+    if (!trabajoId) return;
+
+    const confirmar = window.confirm(
+      "¿Marcar este trabajo como terminado? No se podrá modificar."
+    );
+
+    if (!confirmar) return;
+
+    try {
+      await api.patch(`/trabajo-taller/${trabajoId}/estado`, { estado: "completado" });
+
+      setEstadoTrabajo("completado");
+    } catch (err) {
+      console.error(err);
+      alert("No se pudo terminar el trabajo");
+    }
+  };
+
   return (
     <div className="border rounded">
       <div className="p-3 bg-light border rounded">
-        <h5 className="fw-bold mb-1">{titulo}</h5>
+        <h5 className="fw-bold mb-0">{titulo}</h5>
+        {estadoTrabajo === 'completado' && (
+          <span className="badge bg-success">Trabajo Completado</span>
+        )}
+        {estadoTrabajo === 'en_progreso' && (
+          <span className="badge bg-primary">En Progreso</span>
+        )}
       </div>
 
       <div className="rounded-bottom mt-3">
@@ -348,6 +381,7 @@ const Sierra = ({
                   setReverseSecundario={setReverseSecundario}
                   getOtLabel={getOtLabel}
                   getEquipoLabel={getEquipoLabel}
+                  estadoTrabajo={estadoTrabajo}
                 />
 
               ) : (
@@ -381,7 +415,19 @@ const Sierra = ({
                   setReverseSecundario={setReverseSecundario}
                   getOtLabel={getOtLabel}
                   getEquipoLabel={getEquipoLabel}
+                  estadoTrabajo={estadoTrabajo}
                 />
+
+                <div className="mt-3 d-flex justify-content-end">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={!todosListos || estadoTrabajo === 'completado'}
+                    onClick={handleTerminarTrabajo}
+                  >
+                    {estadoTrabajo === 'completado' ? 'Trabajo Completado' : 'Terminar trabajo'}
+                  </button>
+                </div>
 
               </>
             ) : (

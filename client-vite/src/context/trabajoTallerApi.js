@@ -11,8 +11,16 @@ export const eliminarItems = (trabajoId, { ot_id, equipo_id, conjunto }) =>
       params: { ot_id, equipo_id, conjunto }   // sin token
     });
 
-	export const obtenerActivas = ({ usuario, area } = {}) =>
-  api.get("/trabajo-taller/activas", { params: { usuario, area } });
+export const obtenerActivas = ({ usuario, incluirCompletados, area } = {}) => {
+  const params = new URLSearchParams();
+  if (usuario !== undefined) params.append('usuario', usuario === 'me' ? 'me' : usuario);
+  if (area) params.append('area', area);
+  if (incluirCompletados !== undefined) {
+    params.append('incluirCompletados', incluirCompletados ? 'true' : 'false');
+  }
+  return api.get(`/trabajo-taller/activas?${params.toString()}`);
+};
+
 
 export const listarOperariosTaller = () =>
 	api.get("/usuarios/taller");

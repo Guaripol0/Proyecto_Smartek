@@ -98,7 +98,6 @@ async function upsertItems(client, { trabajo_id, items, mode = 'replace' }) {
 }
 
 
-// POST /trabajos (upsert cabecera + items)
 
 export const upsertTrabajo = async (req, res) => {
 	const client = await pool.connect();
@@ -148,38 +147,39 @@ export const upsertTrabajo = async (req, res) => {
 	}
 };
 
-//PATCH /trabajos/:id/estado body: {estado}
 export const cambiarEstadoTrabajo = async (req, res) => {
 	const { id } = req.params;
 	const { estado } = req.body;
-	if(!ESTADOS_TRABAJO.has(estado)) return res.status(400).send('Estado no válido');
 
+	if(!ESTADOS_TRABAJO.has(estado)){ 
+    return res.status(400).send('Estado no válido');
+  }
+    
 	try{
 		const r = await pool.query(
 			`UPDATE trabajo_taller
-			SET estado = $2
+			    SET estado = $2,
+              updated_at = now()
 			WHERE id_trabajo = $1
-      RETURNING id_trabajo_item, trabajo_id, estado`,
+      RETURNING id_trabajo, usuario_taller_id, area, estado, created_at, updated_at`,
 			[id, estado]
 		);
 
 		if(!r.rowCount) return res.status(404).send('Trabajo no encontrado');
 
-		await pool.query(
-			`UPDATE trabajo_taller
-			SET updated_at = now()
-			WHERE id_trabajo = (SELECT trabajo_id FROM trabajo_taller_item WHERE id_trabajo_item = $1)`,
-			[id]
-		);
+    const trabajo = r.rows[0];
 
-		res.json(r.rows[0]);
-	} catch (err){
-		console.error(err);
-		res.status(500).send('Error interno del servidor');
-	}
+    if (req.io){
+      re.io.to(`area:${trabajo.area}`).emit('trabajo.update', { area: trabajo.area});
+    }
+
+    return res.json({ trabajo });
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Error interno del servidor');
+  }
 };
 
-//PATCH /trabajos/items/:id body: {estado} (cambia estado de un item)
 
 export const cambiarEstadoItem = async (req, res) =>{
 	const { id } = req.params;
@@ -202,7 +202,6 @@ export const cambiarEstadoItem = async (req, res) =>{
 	}
 };
 
-// POST /trabajos/:id/items (agregar combinaciones: modo merge)
 
 export const agregarItems = async (req, res) => {
 	const { id } = req.params;
@@ -243,7 +242,6 @@ export const agregarItems = async (req, res) => {
 	}
 };
 
-// DELETE /trabajos/:id/items (borrar por filtro) query: ot_id, equipo_id, conjunto?
 
 export const eliminarItems = async (req, res) => {
 	const { id } = req.params; //trabajo_id
@@ -271,9 +269,7 @@ export const eliminarItems = async (req, res) => {
 	}
 };
 
-// GET /trabajos/activas?usuarios=me|<id>&area?=sierra1|sierra2|CNC
 
-// controllers/trabajoTaller.controller.js
 export const obtenerActivas = async (req, res) => {
   try {
     const uParam = req.query.usuario; // "me" o id
@@ -290,12 +286,14 @@ export const obtenerActivas = async (req, res) => {
 
     const area = req.query.area;
 
-    const incluirCompletados = String(req.query.incluirCompletados || '').toLowerCase() === 'true';
-    const estados = incluirCompletados
-    ? ['pendiente','en_progreso','completado']
-    : ['pendiente','en_progreso'];
+    const incluirCompletados = String(
+      req.query.incluirCompletados ?? 'true'   
+    ).toLowerCase() === 'true';
 
-    // 1) Cabeceras activas del operario (y opcionalmente por área)
+    const estados = incluirCompletados
+      ? ['pendiente', 'en_progreso', 'pausado', 'completado']
+      : ['pendiente', 'en_progreso', 'pausado'];
+
     const cab = await pool.query(
       `SELECT id_trabajo, usuario_taller_id, area, estado, created_at, updated_at
          FROM trabajo_taller
@@ -308,7 +306,6 @@ export const obtenerActivas = async (req, res) => {
 
     if (!cab.rowCount) return res.json({ trabajos: [] });
 
-    // 2) Ítems de esas cabeceras
     const ids = cab.rows.map(r => r.id_trabajo);
     const placeholders = ids.map((_, i) => `$${i + 1}`).join(',');
     const det = await pool.query(
@@ -319,7 +316,6 @@ export const obtenerActivas = async (req, res) => {
       ids
     );
 
-    // 3) Agrupar por trabajo
     const porTrabajo = new Map();
     for (const c of cab.rows) porTrabajo.set(c.id_trabajo, { trabajo: c, items: [] });
     for (const it of det.rows) porTrabajo.get(it.trabajo_id)?.items.push(it);
@@ -331,7 +327,7 @@ export const obtenerActivas = async (req, res) => {
   }
 };
 
-// controllers/trabajoTaller.controller.js
+
 export async function recalcularEstadosPorCambioPMT({ ot_id, equipo_id, conjunto = null }) {
   const client = await pool.connect();
   try {
@@ -411,12 +407,16 @@ export async function recalcularEstadosPorCambioPMT({ ot_id, equipo_id, conjunto
       );
       const { total, comp, pend } = cab.rows[0];
       let estadoCab = 'en_progreso';
-      if (Number(comp) === Number(total) && Number(total) > 0) estadoCab = 'completado';
-      else if (Number(pend) === Number(total))                 estadoCab = 'pendiente';
+      if (Number(pend) === Number(total)) estadoCab = 'pendiente';
+
 
       await client.query(
         `UPDATE trabajo_taller
-            SET estado = CASE WHEN estado IN ('pausado','cancelado') THEN estado ELSE $2 END,
+            SET estado = CASE 
+              WHEN estado IN ('pausado','cancelado') THEN estado 
+              WHEN estado = 'completado' THEN 'en_progreso'  -- Si supervisor modifica, vuelve a en_progreso
+              ELSE $2 
+            END,
                 updated_at = now()
           WHERE id_trabajo = $1`,
         [trabajoId, estadoCab]
