@@ -1,7 +1,9 @@
-import React, { useState, useEffect} from 'react'
+import React, { useState, useEffect } from 'react'
 import { useAuth } from '../../context/AuthContext';
 import RegistroListado from '../listado/RegistroListado';
 import ListadoTaller from '../listado/ListadoTaller';
+import TrabajosCompletados from '../listado/TrabajosCompletados';
+
 
 const ListadoMaterial = () => {
 
@@ -30,17 +32,19 @@ const ListadoMaterial = () => {
     filtroConjunto: "",
     conjuntosDisponibles: []
   });
-  
+
 
   const breadcrumbMap =
-  esTaller ? {
-    listado_taller_pmt: 'Listado Taller - PMT'}:
-    esIngenieria?{ registro: 'Registro de Material',}:
-   {
-    registro: 'Registro de Material',
-    listado_taller_pmt: 'Listado Taller - PMT',
-    listado_taller_mh: 'Control Avance PMT - M&H'
-  };
+    esTaller ? {
+      listado_taller_pmt: 'Listado Taller - PMT'
+    } :
+      esIngenieria ? { registro: 'Registro de Material', } :
+        {
+          registro: 'Registro de Material',
+          listado_taller_pmt: 'Listado Taller - PMT',
+          listado_taller_mh: 'Control Avance PMT - M&H',
+          historial_trabajos: 'Historial Trabajos'
+        };
 
   const [estadoRegistro, setEstadoRegistro] = useState({
     otSeleccionada: null,
@@ -49,8 +53,8 @@ const ListadoMaterial = () => {
 
   const [estadoTallerPMT, setEstadoTallerPMT] = useState(
     esTaller
-    ? {sierra1: crearSierraBase(), sierra2: crearSierraBase()}
-    : {sierra1: crearSierraBase(), sierra2: crearSierraBase(), CNC: crearSierraBase()}
+      ? { sierra1: crearSierraBase(), sierra2: crearSierraBase() }
+      : { sierra1: crearSierraBase(), sierra2: crearSierraBase(), CNC: crearSierraBase() }
   );
 
 
@@ -64,6 +68,9 @@ const ListadoMaterial = () => {
     } else if (clave === 'listado_taller_mh') {
       setSeccionActiva('listado_taller');
       setSubSeccionTaller('mh');
+    } else if (clave === 'historial_trabajos') {
+      setSeccionActiva('historial_trabajos');
+      setSubSeccionTaller('historial');
     }
   }
 
@@ -77,12 +84,12 @@ const ListadoMaterial = () => {
               {Object.entries(breadcrumbMap).map(([clave, label]) => (
                 <button
                   key={clave}
-                  className={`btn btn-link p-0 m-0 ${
-                    (seccionActiva === 'registro' && clave === 'registro') ||
-                    (seccionActiva === 'listado_taller' && `listado_taller_${subSeccionTaller}` === clave)
+                  className={`btn btn-link p-0 m-0 ${(seccionActiva === 'registro' && clave === 'registro') ||
+                      (seccionActiva === 'listado_taller' && `listado_taller_${subSeccionTaller}` === clave) ||
+                      (seccionActiva === 'historial_trabajos' && clave === 'historial_trabajos')  // AGREGADO
                       ? "fw-bold text-decoration-underline"
                       : ""
-                  }`}
+                    }`}
                   onClick={() => cambiarSeccion(clave)}
                 >
                   {label}
@@ -94,20 +101,25 @@ const ListadoMaterial = () => {
       </nav>
 
       <div className="mt-4">
-      {seccionActiva === 'registro' && !esTaller &&(
-        <RegistroListado
-          estadoRegistro={estadoRegistro}
-          setEstadoRegistro={setEstadoRegistro}
-        />
-      )}
+        {seccionActiva === 'registro' && !esTaller && (
+          <RegistroListado
+            estadoRegistro={estadoRegistro}
+            setEstadoRegistro={setEstadoRegistro}
+          />
+        )}
 
-      {seccionActiva === 'listado_taller' && (
-        <ListadoTaller
-          subSeccionTaller={subSeccionTaller}
-          estadoTallerPMT={estadoTallerPMT}
-          setEstadoTallerPMT={setEstadoTallerPMT}
-        />
-      )}
+        {seccionActiva === 'listado_taller' && (
+          <ListadoTaller
+            subSeccionTaller={subSeccionTaller}
+            estadoTallerPMT={estadoTallerPMT}
+            setEstadoTallerPMT={setEstadoTallerPMT}
+          />
+        )}
+
+        {seccionActiva === 'historial_trabajos' && (
+          <TrabajosCompletados />
+        )}
+
       </div>
     </div>
   );

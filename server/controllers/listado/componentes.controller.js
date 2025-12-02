@@ -72,9 +72,21 @@ export const get_componentesByEquipoIdPaged = async (req, res) => {
     const totalPages = Math.ceil(total.rows[0].count / limit);
 
     const result = await pool.query(
-      `SELECT c.*, l.id_equipo
+      `SELECT 
+       c.*, 
+       l.id_equipo,
+       COALESCE(
+        UPPER(
+          CONCAT(
+            SUBSTRING(SPLIT_PART(u.nombre_usuario, ' ', 1), 1, 1),
+            SUBSTRING(SPLIT_PART(u.nombre_usuario, ' ', 2), 1, 1)
+          )
+        ),
+        'N/A'
+       ) AS ingresa_iniciales
        FROM componente c
        JOIN listado l ON c.id_listado = l.id_listado
+       LEFT JOIN usuario u ON u.id_usuario = c.ingresa
        WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}
        ORDER BY c.id_componente ASC
        LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,

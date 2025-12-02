@@ -30,7 +30,7 @@ const TablaPernos = ({ pernosPaginados, editarDatos, eliminarPernos, onDeleteSuc
 							<td>{perno.cantidad}</td>
 							<td>{perno.calidad}</td>
 							<td>{perno.fecha_ingreso?.split("T")[0]}</td>
-							<td>{perno.ingresa}</td>
+							<td>{perno.ingresa_iniciales || perno.ingresa}</td>
 							<td style={{ width: "150px", whiteSpace: "nowrap" }}>
 									<button className="btn btn-info btn-sm me-1" onClick={() => editarDatos(perno)}>Editar</button>
 									<button className="btn btn-danger btn-sm" onClick={() => eliminarPernos(perno.id_pernos, onDeleteSuccess)}>Eliminar</button>

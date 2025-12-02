@@ -3,6 +3,7 @@ import { api } from "../../../../context/api";
 import SelectTriple from "../SelectTriple";
 import TablaSierra from "./TablaSierra";
 import { useAuth } from "../../../../context/AuthContext";
+import Swal from "sweetalert2";
 
 const Sierra = ({
   areaKey,
@@ -284,31 +285,71 @@ const Sierra = ({
   const handleTerminarTrabajo = async () => {
     if (!trabajoId) return;
 
-    const confirmar = window.confirm(
-      "¿Marcar este trabajo como terminado? No se podrá modificar."
-    );
+    const result = await Swal.fire({
+      title: esTaller ? '¿Enviar a revisión?' : '¿Terminar trabajo?',
+      text: esTaller 
+            ? "El trabajo será enviado a revisión y los botones se bloquearán."
+            : "El trabajo será marcado como completado.",
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#3085d6',
+      cancelButtonColor: '#d33',
+      confirmButtonText: esTaller ? 'Enviar a revisión' : 'Sí, completar',
+      cancelButtonText: 'Cancelar'
+    });
 
-    if (!confirmar) return;
+    if (!result.isConfirmed) return;
 
     try {
-      await api.patch(`/trabajo-taller/${trabajoId}/estado`, { estado: "completado" });
 
-      setEstadoTrabajo("completado");
+      const nuevoEstado = esTaller ? 'en_revision' : 'completado';
+
+      await api.patch(`/trabajo-taller/${trabajoId}/estado`, { estado: nuevoEstado });
+
+      setEstadoTrabajo(nuevoEstado);
+
+      Swal.fire({
+        icon: 'success',
+        title: esTaller ? '¡Enviado a Revisión!' : '¡Trabajo Completado!',
+        text: esTaller 
+          ? 'El trabajo ha sido enviado a revisión' 
+          : 'El trabajo ha sido completado',
+        timer: 2000,
+        showConfirmButton: false
+      });
     } catch (err) {
       console.error(err);
-      alert("No se pudo terminar el trabajo");
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: `No se pudo ${esTaller ? 'enviar a revisión' : 'completar'} el trabajo`,
+        confirmButtonText: 'Entendido'
+      })
     }
   };
+
+  const botonesDeshabilitados = esTaller && ['completado', 'en_revision'].includes(estadoTrabajo);
+
 
   return (
     <div className="border rounded">
       <div className="p-3 bg-light border rounded">
         <h5 className="fw-bold mb-0">{titulo}</h5>
-        {estadoTrabajo === 'completado' && (
-          <span className="badge bg-success">Trabajo Completado</span>
-        )}
-        {estadoTrabajo === 'en_progreso' && (
-          <span className="badge bg-primary">En Progreso</span>
+        {trabajoDefinido && estadoTrabajo && (
+          <>
+            {estadoTrabajo === 'completado' && (
+              <span className="badge bg-success">Trabajo Completado</span>
+            )}
+            {estadoTrabajo === 'en_revision' &&(
+              <span className="badge bg-warning text-dark">En revisión</span>
+            )}
+            {estadoTrabajo === 'en_progreso' && (
+              <span className="badge bg-primary">En Progreso</span>
+            )}
+            {estadoTrabajo === 'pendiente' && (
+              <span className="badge bg-secondary">Pendiente</span>
+            )}
+          </>
         )}
       </div>
 
@@ -363,6 +404,7 @@ const Sierra = ({
 
             <div className="p-3 bg-light border rounded">
               {trabajoDefinido ? (
+              <>
                 <TablaSierra
                   pmtData={localRows}
                   onLocalUpdate={(id, cortado, listo) => {
@@ -383,6 +425,46 @@ const Sierra = ({
                   getEquipoLabel={getEquipoLabel}
                   estadoTrabajo={estadoTrabajo}
                 />
+
+                {estadoTrabajo === 'en_revision' &&(
+                  <div className="mt-3 d-flex justify-content-end gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-warning"
+                      onClick={async ()=>{
+                        try {
+                          await api.patch(`/trabajo-taller/${trabajoId}/estado`, {estado: 'en_progreso'});
+                          setEstadoTrabajo('en_progreso');
+                          Swal.fire({
+                            icon: 'info',
+                            title: 'Trabajo Devuelto',
+                            text: 'El trabajo ha sido devuelto a "En progreso"',
+                            timer: 2000,
+                            showConfirmButton: false
+                          });
+                        } catch (err){
+                          console.error(err);
+                          Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'No se pudo devolver el trabajo',
+                            confirmButtonText: 'Entendido'
+                          });
+                        }
+                      }}
+                      >
+                      Devolver a Taller
+                    </button>
+                    <button
+                      type= "button"
+                      className="btn btn-success"
+                      onClick={handleTerminarTrabajo}
+                    >
+                      Confirmar Completado
+                    </button>
+                  </div>
+                )}              
+              </>
 
               ) : (
                 <span className="text-muted">
@@ -422,13 +504,14 @@ const Sierra = ({
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={!todosListos || estadoTrabajo === 'completado'}
+                    disabled={!todosListos || estadoTrabajo === 'completado' || estadoTrabajo === 'en_revision'}
                     onClick={handleTerminarTrabajo}
                   >
-                    {estadoTrabajo === 'completado' ? 'Trabajo Completado' : 'Terminar trabajo'}
+                    {estadoTrabajo === 'en_revision' ? 'En Revisión':
+                     estadoTrabajo === 'completado' ? 'Trabajo Completado':
+                     'Enviar a Revisión'}
                   </button>
                 </div>
-
               </>
             ) : (
               <div className="text-muted">Aún no hay trabajo asignado para esta sección.</div>

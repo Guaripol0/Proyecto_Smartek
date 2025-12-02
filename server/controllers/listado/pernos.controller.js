@@ -62,9 +62,21 @@ export const get_pernosByEquipoIdPaged = async (req, res) => {
     const totalPages = Math.ceil(total.rows[0].count / limit);
 
     const result = await pool.query(
-      `SELECT p.*, l.id_equipo
+      `SELECT 
+       p.*, 
+       l.id_equipo,
+       COALESCE(
+        UPPER(
+          CONCAT(
+            SUBSTRING(SPLIT_PART(u.nombre_usuario, ' ', 1), 1, 1),
+            SUBSTRING(SPLIT_PART(u.nombre_usuario, ' ', 2), 1, 1)
+          )
+        ),
+        'N/A'
+       ) AS ingresa_iniciales
        FROM pernos p
        JOIN listado l ON p.id_listado = l.id_listado
+       LEFT JOIN usuario u ON u.id_usuario = p.ingresa
        WHERE l.id_equipo = $1 AND l.tipo = $2
        ORDER BY p.id_pernos ASC
        LIMIT $3 OFFSET $4`,

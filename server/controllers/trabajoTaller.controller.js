@@ -1,46 +1,20 @@
 import pool from "../db.js";
-const ESTADOS_TRABAJO = new Set(['pendiente', 'en_progreso', 'pausado', 'completado', 'cancelado']);
+const ESTADOS_TRABAJO = new Set(['pendiente', 'en_progreso', 'pausado', 'en_revision', 'completado', 'cancelado']);
 const ESTADOS_ITEMS = new Set(['pendiente', 'en_progreso', 'completado', 'cancelado']);
 
-//Obtiene o crea si no existe la cabecera activa del operario/area
 async function ensureTrabajoActivo(client, { usuario_taller_id, area, creado_por}){
-	const sel = await client.query(
-		`SELECT id_trabajo
-			FROM trabajo_taller
-		 WHERE usuario_taller_id = $1
-		   AND area = $2
-		   AND estado IN ('pendiente', 'en_progreso')
-		 LIMIT 1`,
-		[usuario_taller_id, area]
-	);
-	if (sel.rowCount) return sel.rows[0].id_trabajo;
-
-	try{
-		const ins = await client.query(
-			`INSERT INTO trabajo_taller (usuario_taller_id, area, estado, creado_por)
-			VALUES ($1, $2, 'pendiente', $3)
-			RETURNING id_trabajo`,
-			[usuario_taller_id, area, creado_por]
-		);
-		return ins.rows[0].id_trabajo;
-	} catch (err){
-		if(err.code === '23505'){
-			const again = await client.query(
-				`SELECT id_trabajo
-				FROM trabajo_taller
-				WHERE usuario_taller_id = $1
-				AND area = $2
-				AND estado IN ('pendiente', 'en_progreso')
-				LIMIT 1`,
-				[usuario_taller_id, area]
-			);
-			if (again.rowCount) return again.rows[0].id_trabajo;
-		}
-		throw err;
-	}
+  try{
+    const ins = await client.query(
+      `INSERT INTO trabajo_taller (usuario_taller_id, area, estado, creado_por)
+      VALUES ($1, $2, 'pendiente', $3)
+      RETURNING id_trabajo`,
+      [usuario_taller_id, area, creado_por]
+    );
+    return ins.rows[0].id_trabajo;
+  } catch (err){
+    throw err;
+  }
 }
-
-//Inserta items. Si mode=='replace', borra antes los existentes; si 'merge agrega evitando duplicados
 
 async function upsertItems(client, { trabajo_id, items, mode = 'replace' }) {
   if (!Array.isArray(items)) return;
@@ -102,20 +76,110 @@ async function upsertItems(client, { trabajo_id, items, mode = 'replace' }) {
 export const upsertTrabajo = async (req, res) => {
 	const client = await pool.connect();
 	try{
-		const { usuario_taller_id, area, items = [], mode = 'replace'}
-			= req.body;
+		const { usuario_taller_id, area, items = [], mode = 'replace'} = req.body;
 		
 		if (!usuario_taller_id || !area) return res.status(400).send('usuario_taller_id y area son obligatorios');
 
 		await client.query('BEGIN');
 
+    const itemsFiltrados = [];
+    const itemsCompletados = [];
+
+    for (const item of items){
+      const {ot_id, equipo_id, todos_conjuntos, conjuntos} =item;
+      if(!ot_id || !equipo_id) continue;
+
+      let query, params;
+      if(todos_conjuntos){
+        query = `
+          SELECT COUNT(*) as count
+          FROM trabajo_taller_item tti
+          JOIN trabajo_taller tt ON tt.id_trabajo = tti.trabajo_id
+          WHERE tt.usuario_taller_id = $1
+          AND tt.area = $2
+          AND tt.estado = 'completado'
+          AND tti.ot_id = $3
+          AND tti.equipo_id = $4
+          AND tti.todos_conjuntos = TRUE
+        `;
+        params = [usuario_taller_id, area, ot_id, equipo_id];
+      } else {
+        const conjuntosArr = Array.isArray(conjuntos) ? conjuntos.filter(Boolean) : [];
+        if (conjuntosArr.length === 0) continue;
+
+        const conjuntosNoCompletados = [];
+        for (const cj of conjuntosArr){
+          const check = await client.query(
+            `SELECT COUNT(*) as count
+            FROM trabajo_taller_item tti
+            JOIN trabajo_taller tt ON tt.id_trabajo = ttu.trabajo_id
+            WHERE tt.usuario_taller_id = $1
+            AND tt.area = $2
+            AND tt.estado = 'completado
+            AND tti.ot_id = $3
+            AND tti.equipo_id = $4
+            AND (tti.todos_conjuntos = TRUE OR tti.conjunto = $5)`,
+            [usuario_taller_id, area, ot_id, equipo_id, cj]
+          );
+
+          if(Number(check.rows[0].count) === 0){
+            conjuntosNoCompletados.push(cj);
+          } else {
+            itemsCompletados.push(`OT ${ot_id} - Equipo ${equipo_id} - Conjunto ${cj}`);
+          }
+        }
+
+        if(conjuntosNoCompletados.length > 0){
+          itemsFiltrados.push({
+            ot_id,
+            equipo_id,
+            todos_conjuntos: false,
+            conjuntos: conjuntosNoCompletados
+          });
+        }
+        continue;
+      }
+
+      const check = await client.query(query, params);
+      if (Number(check.rows[0].count) === 0){
+        itemsFiltrados.push(item);
+      } else {
+        itemsCompletados.push(
+          `OT ${ot_id} - Equipo ${equipo_id}${todos_conjuntos ? ' - Todos los conjuntos' : ''}`
+        );
+      }
+    }
+
+    if (itemsFiltrados.length === 0){
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        error: 'TODOS_ITEMS_COMPLETADOS',
+        message: 'Todos los items ya están en trabajos completados',
+        itemsCompletados
+      });
+    }
+
+    await client.query(
+      `UPDATE trabajo_taller
+      SET estado = 'cancelado', updated_at = now()
+      WHERE usuario_taller_id = $1
+      AND area = $2
+      AND estado IN ('pendiente', 'en_progreso')`,
+      [usuario_taller_id, area]
+    );
+
 		const creado_por = req.usuario?.id ?? req.usuario?.sub ?? req.body.creado_por ?? usuario_taller_id;
-
 		const trabajo_id = await ensureTrabajoActivo(client, {
-			usuario_taller_id, area, creado_por});
+			usuario_taller_id, area, creado_por
+    });
 
-		await upsertItems(client, {trabajo_id, items, mode});
-		await client.query(`UPDATE trabajo_taller SET updated_at = now() WHERE id_trabajo = $1`, [trabajo_id]);
+		await upsertItems(client, {trabajo_id, items: itemsFiltrados, mode});
+		await client.query(
+      `UPDATE trabajo_taller 
+       SET updated_at = now() 
+       WHERE id_trabajo = $1`, 
+       [trabajo_id]
+    );
 
 		const result = await client.query(
 			`SELECT t.id_trabajo, t.usuario_taller_id, t.area, t.estado, t.created_at, t.updated_at
@@ -136,7 +200,11 @@ export const upsertTrabajo = async (req, res) => {
 
 		res.status(201).json({
 			trabajo: result.rows[0],
-			items: itemsRows.rows
+			items: itemsRows.rows,
+      itemsCompletados: itemsCompletados.length > 0 ? itemsCompletados : undefined,
+      mensaje: itemsCompletados.length > 0
+        ? `Trabajo asignado. Se omitieron ${itemsCompletados.length} item(s) ya completado(s).`
+        : undefined
 		});
 	} catch (err) {
 		await client.query('ROLLBACK');
@@ -149,13 +217,44 @@ export const upsertTrabajo = async (req, res) => {
 
 export const cambiarEstadoTrabajo = async (req, res) => {
 	const { id } = req.params;
-	const { estado } = req.body;
+	const { estado, forzar = false } = req.body;
 
 	if(!ESTADOS_TRABAJO.has(estado)){ 
     return res.status(400).send('Estado no válido');
   }
     
 	try{
+    
+    const current = await pool.query(
+      `SELECT estado FROM trabajo_taller WHERE id_trabajo = $1`,
+      [id]
+    );
+
+    if(!current.rowCount){
+      return res.status(404).send('Trabajo no encontrado');
+    }
+
+    const estadoActual = current.rows[0].estado;
+
+    if (!forzar) {
+      const transicionesValidas = {
+        'pendiente': ['en_progreso', 'cancelado'],
+        'en_progreso': ['en_revision', 'pausado', 'cancelado'],
+        'en_revision': ['completado', 'en_progreso'],  
+        'pausado': ['en_progreso', 'cancelado'],
+        'completado': [], 
+        'cancelado': []
+      };
+
+      if(!transicionesValidas[estadoActual]?.includes(estado)) {
+        return res.status(400).json({
+          error: 'TRANSICION_INVALIDA',
+          message: `No se puede cambiar de "${estadoActual}" a "${estado}"`
+        });
+      }
+    }
+
+
 		const r = await pool.query(
 			`UPDATE trabajo_taller
 			    SET estado = $2,
@@ -164,8 +263,6 @@ export const cambiarEstadoTrabajo = async (req, res) => {
       RETURNING id_trabajo, usuario_taller_id, area, estado, created_at, updated_at`,
 			[id, estado]
 		);
-
-		if(!r.rowCount) return res.status(404).send('Trabajo no encontrado');
 
     const trabajo = r.rows[0];
 
@@ -272,7 +369,7 @@ export const eliminarItems = async (req, res) => {
 
 export const obtenerActivas = async (req, res) => {
   try {
-    const uParam = req.query.usuario; // "me" o id
+    const uParam = req.query.usuario; 
     const authId =
       req.usuario?.id_usuario ??
       req.usuario?.id ??
@@ -287,7 +384,7 @@ export const obtenerActivas = async (req, res) => {
     const area = req.query.area;
 
     const incluirCompletados = String(
-      req.query.incluirCompletados ?? 'true'   
+      req.query.incluirCompletados ?? 'false'   
     ).toLowerCase() === 'true';
 
     const estados = incluirCompletados
@@ -295,7 +392,14 @@ export const obtenerActivas = async (req, res) => {
       : ['pendiente', 'en_progreso', 'pausado'];
 
     const cab = await pool.query(
-      `SELECT id_trabajo, usuario_taller_id, area, estado, created_at, updated_at
+      `SELECT 
+         id_trabajo,
+         usuario_taller_id,
+         area,
+         estado, 
+         created_at, 
+         updated_at,
+         EXTRACT(EPOCH FROM updated_at)::bigint as version
          FROM trabajo_taller
         WHERE usuario_taller_id = $1
           AND estado = ANY($${area ? 3 : 2}::text[])
@@ -334,7 +438,6 @@ export async function recalcularEstadosPorCambioPMT({ ot_id, equipo_id, conjunto
     await client.query('BEGIN');
     const areasAfectadas = new Set();
 
-    // 1) Buscar trabajos afectados por ese equipo/OT y conjunto
     const qTrabajos = await client.query(
       `SELECT DISTINCT tti.trabajo_id
          FROM trabajo_taller_item tti
@@ -346,7 +449,6 @@ export async function recalcularEstadosPorCambioPMT({ ot_id, equipo_id, conjunto
       [equipo_id, ot_id, conjunto]
     );
 
-    // 2) Para cada trabajo, recalcular todos sus items
     for (const row of qTrabajos.rows) {
       const trabajoId = row.trabajo_id;
 
@@ -364,7 +466,6 @@ export async function recalcularEstadosPorCambioPMT({ ot_id, equipo_id, conjunto
       );
 
       for (const it of items.rows) {
-        // Totales REQUERIDO/CORTADO del alcance del item
         const agg = await client.query(
           `SELECT
               COALESCE(SUM(p.requerido),0) AS req,
@@ -465,6 +566,96 @@ export const syncPorPMT = async (req, res) => {
   } catch (e) {
     console.error('[syncPorPMT] error:', e);
     return res.status(500).send('No se pudo sincronizar PMT');
+  }
+};
+
+export const obtenerCompletados = async (req, res) => {
+  try {
+    const { area, fecha_desde, fecha_hasta, limit = 50 } = req.query;
+    
+    const filtros = [];
+    const valores = [];
+
+    filtros.push(`tt.estado = 'completado'`);
+
+    if (area) {
+      filtros.push(`tt.area = $${valores.length + 1}`);
+      valores.push(area);
+    }
+
+    if (fecha_desde){
+      filtros.push(`DATE(tt.updated_at) >= $${valores.length + 1}`);
+      valores.push(fecha_desde);
+    }
+
+    if (fecha_hasta){
+      filtros.push(`DATE(tt.updated_at) <= $${valores.length + 1}`);
+      valores.push(fecha_hasta);
+    }
+
+    const whereSql = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
+
+    const cab = await pool.query(
+      `SELECT
+        tt.id_trabajo,
+        tt.usuario_taller_id,
+        u.nombre_usuario,
+        tt.area,
+        tt.estado,
+        tt.created_at,
+        tt.updated_at
+      FROM trabajo_taller tt
+      JOIN usuario u ON u.id_usuario = tt.usuario_taller_id
+      ${whereSql}
+      ORDER BY tt.updated_at DESC
+      LIMIT $${valores.length + 1}`,
+      [...valores, limit]
+    );
+
+    if (!cab.rowCount) return res.json({ trabajos: [] });
+
+    const ids = cab.rows.map(r => r.id_trabajo);
+    const placeholders = ids.map((_, i) => `$${i + 1}`).join(',');
+
+    const det = await pool.query(
+      `SELECT
+        tti.id_trabajo_item,
+        tti.trabajo_id,
+        tti.ot_id,
+        tti.equipo_id,
+        tti.conjunto,
+        tti.todos_conjuntos,
+        tti.estado,
+        o.ot as ot_numero,
+        e.nro_equipo
+      FROM trabajo_taller_item tti
+      JOIN equipo e ON e.id_equipo = tti.equipo_id
+      JOIN ot o ON o.id_ot = tti.ot_id
+      WHERE tti.trabajo_id IN (${placeholders})
+      ORDER BY tti.trabajo_id, tti.ot_id, tti.equipo_id, tti.conjunto NULLS FIRST`,
+     ids
+    );
+
+    const porTrabajo = new Map();
+    for (const c of cab.rows){
+      porTrabajo.set(c.id_trabajo, {
+        trabajo: { 
+          ...c, 
+          area_legible: c.area === 'sierra1' ? 'Sierra 1':
+                        c.area === 'sierra2' ? 'Sierra 2':
+                        c.area === 'CNC' ? 'CNC': c.area
+        },
+        items: []
+      });
+    }
+    for (const it of det.rows) {
+      porTrabajo.get(it.trabajo_id)?.items.push(it);
+    }
+
+    return res.json({ trabajos: Array.from(porTrabajo.values()) });
+  } catch (err){
+    console.error(err);
+    res.status(500).send('Error al obtener trabajos completados');
   }
 };
 

@@ -34,7 +34,7 @@ const TablaComponentes = ({ componentesPaginados , editarDatos, eliminarComponen
 								<td>{comp.material}</td>
 								<td>{comp.conjunto}</td>
 								<td>{comp.fecha_ingreso?.split("T")[0]}</td>
-								<td>{comp.ingresa}</td>
+								<td>{comp.ingresa_iniciales || comp.ingresa}</td>
 								<td style={{ width: "150px", whiteSpace: "nowrap" }}>
 									<button className="btn btn-info btn-sm me-1" onClick={() => editarDatos(comp)}>Editar</button>
 									<button className="btn btn-danger btn-sm" onClick={() => eliminarComponente(comp.id_componente, onDeleteSuccess)}>Eliminar</button>

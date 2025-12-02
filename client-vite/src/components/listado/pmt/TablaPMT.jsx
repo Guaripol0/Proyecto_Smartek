@@ -39,7 +39,7 @@ const TablaPMT = ({ pmtPaginados, editarDatos, eliminarPMT, onDeleteSuccess }) =
 							<td>{pmt.comentario}</td>
 							<td>{pmt.peso}</td>
 							<td>{pmt.fecha_ingreso?.split("T")[0]}</td>
-							<td>{pmt.ingresa}</td>
+							<td>{pmt.ingresa_iniciales || pmt.ingresa}</td>
 							<td className="text-center">
 								<i className={pmt.listo ? "bi bi-check-lg text-success fw-bold" : "bi bi-x-lg text-danger"}></i>
 							</td>

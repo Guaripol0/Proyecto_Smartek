@@ -5,6 +5,7 @@ import * as ocController from "../controllers/oc.controller.js";
 const router = Router();
 
 router.post("/create", ocController.crearOC);
+router.post("/crear-servicio", ocController.crearOCServicio);
 router.post("/:id_oc/recepciones", ocController.crearRecepciones);
 router.get("/:id/pdf", ocController.exportarOcPdf);
 router.get('/list', ocController.listarOCs);

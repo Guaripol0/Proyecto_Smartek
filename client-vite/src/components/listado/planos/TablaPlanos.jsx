@@ -30,7 +30,7 @@ const TablaPlanos = ({planosPaginados, editarDatos, eliminarPlano, onDeleteSucce
 								<td>{plano.conjunto}</td>
 								<td>{plano.descripcion}</td>
 								<td>{plano.fecha_ingreso?.split("T")[0]}</td>
-								<td>{plano.ingresa}</td>
+								<td>{plano.ingresa_iniciales || plano.ingresa}</td>
 								<td style={{ width: "150px", whiteSpace: "nowrap" }}>
 									<button className="btn btn-info btn-sm me-1" onClick={() => editarDatos(plano)}>Editar</button>
 									<button className="btn btn-danger btn-sm" onClick={() => eliminarPlano(plano.id_plano, onDeleteSuccess)}>Eliminar</button>

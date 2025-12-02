@@ -60,7 +60,7 @@ const TablaSierra = ({
     return 0;
   });
 
-  const botonesDeshabilitados = esTaller && estadoTrabajo === 'completado';
+  const botonesDeshabilitados = esTaller && ['completado', 'en_revision'].includes(estadoTrabajo);
 
   return (
     <div className="table-wrap">

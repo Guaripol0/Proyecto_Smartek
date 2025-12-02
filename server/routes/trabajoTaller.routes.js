@@ -22,5 +22,6 @@ router.post(
   (req, res) => { req.io = io; return ctl.syncPorPMT(req, res); }
 );
 
+router.get('/completados', verificarToken, requireRole(['supervisor', 'administrador']), ctl.obtenerCompletados);
 
 export default router;

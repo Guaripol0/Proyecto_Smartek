@@ -96,7 +96,7 @@ export default function Cuentas() {
 				icon: 'success',
 				title: 'Usuario actualizado',
 				html: `Se guardaron los cambios de <b>${editUser.nombre_usuario}</b>.`,
-				timer: 900,
+				timer: 2000,
 				timerProgressBar: true,
 				showConfirmButton: false,
 			});
@@ -132,7 +132,6 @@ export default function Cuentas() {
           />
         </div>
 
-        {/* Listado de usuarios */}
         <div className="card-body">
           <h5 className="card-title">Usuarios</h5>
 					<TablaCuentas

@@ -9,13 +9,13 @@ const fmtCL = (v) =>
 const blockSigns = (e) => {
   if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
 };
+
 const positiveOrEmpty = (v) => {
   if (v === '' || v == null) return '';
   const n = Number(v);
   if (!Number.isFinite(n)) return '';
   return n <= 0 ? 1 : Math.floor(n);
 };
-
 
 const TablaOrdenesCompra = ({
   rows,
@@ -44,30 +44,38 @@ const TablaOrdenesCompra = ({
     onSelectionChange(next);
   };
 
+  const calcularPrecioKg = (precioTotal, kgTotal) =>{
+    const pt = Number(precioTotal);
+    const kg = Number(kgTotal);
+    if (Number.isFinite(pt) && Number.isFinite(kg) && kg > 0){
+      return Math.ceil(pt / kg);
+    }
+    return null;
+  }
+
   return (
-    <div className="table-wrap">
-      <table className="table table-sm table-bordered align-middle">
+    <div className="table-responsive">
+      <table className="table table-sm table-bordered">
         <thead>
           <tr>
-            <th style={{ width: 36 }} className="text-center">
+            <th style={{ width: '3%' }} className="text-center">
               <input
                 type="checkbox"
                 checked={allChecked}
                 onChange={(e) => toggleAll(e.target.checked)}
               />
             </th>
-            <th>OT</th>
-            <th>Equipo</th>
-            <th>Material / Característica</th>
-            <th className="text-end">Cantidad</th>
-            <th>Unidad</th>
-            {/* --- NUEVO: columnas para plancha --- */}
-            <th className="text-end">Ancho (mm)</th>
-            <th className="text-end">Alto (mm)</th>
-            <th className="text-end">Precio unitario</th>
-            <th className="text-end">Precio total</th>
-            <th className="text-end">Kg totales (PMT)</th>
-            <th className="text-end">$ / kg (PMT)</th>
+            <th style={{ width: '8%' }}>OT</th>
+            <th style={{ width: '10%' }}>Equipo</th>
+            <th style={{ width: '18%' }}>Material / Característica</th>
+            <th style={{ width: '8%' }}>Cantidad</th>
+            <th style={{ width: '8%' }}>Unidad</th>
+            <th style={{ width: '7%' }}>Ancho (mm)</th>
+            <th style={{ width: '7%' }}>Alto (mm)</th>
+            <th style={{ width: '9%' }}>P. Unit.</th>
+            <th style={{ width: '9%' }}>P. Total</th>
+            <th style={{ width: '7%' }}>Kg Total</th>
+            <th style={{ width: '6%' }}>$ / Kg</th>
           </tr>
         </thead>
 
@@ -84,6 +92,8 @@ const TablaOrdenesCompra = ({
               const dimsUnchanged = r._isPlancha &&
                 Number(r.ancho_mm) === Number(r.ancho_mm_original) &&
                 Number(r.alto_mm) === Number(r.alto_mm_original);
+              const precioKgCalculado = calcularPrecioKg(r.precio_total, r.kg_total);
+
               return (
                 <tr key={r.key ?? `ROW|${i}`}>
                   <td className="text-center">
@@ -96,7 +106,7 @@ const TablaOrdenesCompra = ({
                   <td>{r.ot}</td>
                   <td>{r.equipo}</td>
                   <td>{r.mat_o_caract}</td>
-                  <td style={{ width: 120 }}>
+                  <td>
                     <input
                       type="number"
                       className="form-control form-control-sm text-end"
@@ -106,13 +116,12 @@ const TablaOrdenesCompra = ({
                       onChange={(e) => onFieldChange(r.key, "cantidad", e.target.value)}
                     />
                     {(!r._isPlancha || dimsUnchanged) && (
-                      <div className="form-text">máx: {maxStable}</div>
+                      <small className="form-text text-muted">máx: {maxStable}</small>
                     )}
                   </td>
 
                   <td>{r.unidad}</td>
 
-                  {/* --- NUEVO: inputs plancha (solo si _isPlancha) --- */}
                   <td className="text-end">
                     {r._isPlancha ? (
                       <input
@@ -124,7 +133,6 @@ const TablaOrdenesCompra = ({
                         value={numberOrEmpty(r.ancho_mm)}
                         onChange={(e) => onFieldChange(r.key, "ancho_mm", e.target.value)}
                         onBlur={(e) => onFieldChange(r.key, "ancho_mm", positiveOrEmpty(e.target.value))}
-                        placeholder="Ancho"
                       />
                     ) : null}
                   </td>
@@ -139,47 +147,46 @@ const TablaOrdenesCompra = ({
                         value={numberOrEmpty(r.alto_mm)}
                         onChange={(e) => onFieldChange(r.key, "alto_mm", e.target.value)}
                         onBlur={(e) => onFieldChange(r.key, "alto_mm", positiveOrEmpty(e.target.value))}
-                        placeholder="Alto"
                       />
                     ) : null}
                   </td>
                   <td className="text-end">
                     <input
+                      type="number"
                       className="form-control form-control-sm text-end"
                       value={numberOrEmpty(r.precio_unit)}
-                      onChange={(e) =>
-                        onFieldChange(r.key, "precio_unit", e.target.value)
-                      }
+                      onChange={(e) => onFieldChange(r.key, "precio_unit", e.target.value)}
                     />
                   </td>
 
                   <td className="text-end">
                     <input
+                      type="number"
                       className="form-control form-control-sm text-end"
                       value={numberOrEmpty(r.precio_total)}
-                      onChange={(e) =>
-                        onFieldChange(r.key, "precio_total", e.target.value)
-                      }
+                      onChange={(e) => onFieldChange(r.key, "precio_total", e.target.value)}
                     />
                   </td>
 
                   <td className="text-end">
                     <input
+                      type="number"
                       className="form-control form-control-sm text-end"
                       value={numberOrEmpty(r.kg_total)}
-                      onChange={(e) =>
-                        onFieldChange(r.key, "kg_total", e.target.value)
-                      }
+                      onChange={(e) => onFieldChange(r.key, "kg_total", e.target.value)}
                     />
                   </td>
 
                   <td className="text-end">
                     <input
+                      type="number"
                       className="form-control form-control-sm text-end"
-                      value={numberOrEmpty(r.precio_kg)}
-                      onChange={(e) =>
-                        onFieldChange(r.key, "precio_kg", e.target.value)
-                      }
+                      value={numberOrEmpty(precioKgCalculado ?? r.precio_kg)}
+                      onChange={(e) => onFieldChange(r.key, "precio_kg", e.target.value)}
+                      style={{ 
+                        backgroundColor: precioKgCalculado ? '#e9ecef' : 'white'
+                      }}
+                      title={precioKgCalculado ? 'Calculado automáticamente' : 'Manual'}
                     />
                   </td>
                 </tr>
@@ -190,12 +197,8 @@ const TablaOrdenesCompra = ({
 
         <tfoot>
           <tr>
-            {/* colSpan para alinear bajo "Precio total" con las nuevas 3 columnas */}
-            <td colSpan={10} />
-            <th className="text-end">Total seleccionado</th>
-            <th className="text-end">{fmtCL(totalSeleccion)}</th>
-            <td />
-            <td />
+            <td colSpan="10" className="text-end"><strong>Total seleccionado:</strong></td>
+            <td colSpan="2" className="text-end"><strong>{fmtCL(totalSeleccion)}</strong></td>
           </tr>
         </tfoot>
       </table>

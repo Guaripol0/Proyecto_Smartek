@@ -14,6 +14,7 @@ const HistorialOC = ({ proveedores }) => {
 	const [showOC, setShowOC] = useState(false);
 	const [modalOC, setModalOC] = useState({ oc: null, items: [], pdfUrl: null });
 	const [loadingOC, setLoadingOC] = useState(false);
+	const [tipoOC, setTipoOC] = useState("");
 
 	const cerrarOC = () => {
 		try {
@@ -67,6 +68,7 @@ const HistorialOC = ({ proveedores }) => {
 					proveedor: provId || undefined,
 					search: search || undefined,
 					estado: estado || undefined,
+					tipo: tipoOC || undefined,
 					page, limit: 25
 				}
 			});
@@ -75,7 +77,7 @@ const HistorialOC = ({ proveedores }) => {
 		} finally { setLoading(false); }
 	};
 
-	useEffect(() => { load(); /* eslint-disable-next-line */ }, [provId, estado, page]);
+	useEffect(() => { load(); }, [provId, estado, tipoOC, page]);
 
 	const anular = async (oc) => {
 		const { value: motivo } = await Swal.fire({
@@ -109,12 +111,20 @@ const HistorialOC = ({ proveedores }) => {
 						{proveedores.map(p => <option key={p.id_proveedor} value={p.id_proveedor}>{p.nombre}</option>)}
 					</select>
 				</div>
-				<div className="col-6 col-md-3">
+				<div className="col-6 col-md-2">
 					<label className="form-label mb-1">Estado</label>
 					<select className="form-select form-select-sm" value={estado} onChange={e => { setEstado(e.target.value); setPage(1); }}>
 						<option value="">— Todos —</option>
 						<option value="Emitida">Emitida</option>
 						<option value="Anulada">Anulada</option>
+					</select>
+				</div>
+				<div className="col-6 col-md-2">
+					<label className="form-label mb-1">Tipo</label>
+					<select className="form-select form-select-sm" value={tipoOC} onChange={e => {setTipoOC(e.target.value); setPage(1); }}>
+						<option value="">— Todos —</option>
+						<option value="material">Material</option>
+						<option value="servicio">Servicio</option>
 					</select>
 				</div>
 				<div className="col-6 col-md-3">
@@ -133,6 +143,7 @@ const HistorialOC = ({ proveedores }) => {
 					<thead>
 						<tr>
 							<th>Nº OC</th><th>Fecha</th><th>Proveedor</th>
+							<th>Tipo</th>
 							<th className="text-end">Total</th>
 							<th>Estado</th>
 							<th>Recepciones</th>
@@ -149,6 +160,11 @@ const HistorialOC = ({ proveedores }) => {
 								<td>{oc.numero_oc}</td>
 								<td>{new Date(oc.fecha_compra).toLocaleDateString("es-CL")}</td>
 								<td>{oc.proveedor}</td>
+								<td>
+									<span className={`badge ${oc.tipo_oc === 'servicio' ? 'bg-info' : 'bg-primary'}`}>
+										{oc.tipo_oc === 'servicio' ? 'Servicio' : 'Material'}
+									</span>
+								</td>
 								<td className="text-end">{(Number(oc.total) || 0).toLocaleString("es-CL")}</td>
 								<td>
 									<span className={`badge ${oc.estado === 'Anulada' ? 'bg-danger' : 'bg-success'}`}>
