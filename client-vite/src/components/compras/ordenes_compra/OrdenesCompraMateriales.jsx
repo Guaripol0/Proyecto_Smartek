@@ -128,6 +128,8 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			const resultados = [];
 			const compradoPmtPorEquipo = new Map();
 			const compradoPlanchaPorEquipo = new Map();
+			const compradoComponentePorEquipo = new Map();
+			const compradoPernoPorEquipo = new Map();
 
 			for (const id_equipo of equiposSel) {
 				const combo = combinaciones.find(c => c?.equipo?.value === id_equipo);
@@ -140,17 +142,25 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					fetchPaged(`/listado/pernos/${id_equipo}/paged`),
 				]);
 
-				const [mapCompradoPmt, mapCompradoPlancha] = await Promise.all([
+				const [mapCompradoPmt, mapCompradoPlancha, mapCompradoComponente, mapCompradoPerno] = await Promise.all([
 					api.get("/oc/comprado-por-pmt", { params: { id_equipo } })
 						.then(r => r.data)
 						.catch(() => ({})),
 					api.get("/oc/comprado-por-plancha", { params: { id_equipo } })
 						.then(r => r.data)
 						.catch(() => ({})),
+					api.get("/oc/comprado-por-componente", { params: { id_equipo } })
+						.then(r => r.data)
+						.catch(() => ({})),
+					api.get("/oc/comprado-por-perno", { params: { id_equipo } })
+						.then(r => r.data)
+						.catch(() => ({})),
 				]);
 
 				compradoPmtPorEquipo.set(id_equipo, mapCompradoPmt);
 				compradoPlanchaPorEquipo.set(id_equipo, mapCompradoPlancha);
+				compradoComponentePorEquipo.set(id_equipo, mapCompradoComponente);
+				compradoPernoPorEquipo.set(id_equipo, mapCompradoPerno);
 
 				resultados.push({
 					ot: otObj?.label ?? "",
@@ -236,9 +246,6 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					const pendiente = Math.max(0, cantidadRequerida - yaComprado);
 
 					const listIdPmt = firstId(p, ["id_listado", "id_listado_pmt"]);
-					const cantidadSug = (String(p?.estado_compra ?? '') === 'Compra Incompleta')
-						? Math.min(1, pendiente || 1)
-						: (pendiente || 0);
 
 					pmtsOtros.push({
 						key: `OC-PMT|${r.id_equipo}|${idPMT}${listIdPmt ? `|L${listIdPmt}` : ""}`,
@@ -247,7 +254,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 						tipo: "Acero",
 						categoria: mapCategoriaPMT(mat),
 						mat_o_caract: p?.caracteristicas ?? "",
-						cantidad: cantidadSug,
+						cantidad: pendiente,
 						unidad: "",
 						precio_unit: "",
 						precio_total: "",
@@ -261,12 +268,20 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 
 			const compRows = [];
 			for (const r of resultados) {
+				const mapComprado = compradoComponentePorEquipo.get(r.id_equipo) || {};
 				const elegible = (s) => s === 'En cotización' || s === 'Compra Incompleta';
 				(r.componentes || [])
 					.filter(x => elegible(x?.estado_compra))
 					.forEach((c, i) => {
 						const anyId = firstId(c, ["id", "id_componente", "id_listado_componente"]) ?? `${r.id_equipo}-COMP-${i}`;
 						const listIdComp = firstId(c, ["id_listado", "id_listado_componente"]);
+						const cantidadRequerida = Number(c?.cantidad ?? 1);
+						const yaComprado = Number(mapComprado[String(anyId)]|| 0);
+						const pendiente = Math.max(0, cantidadRequerida - yaComprado);
+
+						if (pendiente <= 0) return;
+
+
 						compRows.push({
 							key: `OC-COMP|${r.id_equipo}|${anyId}${listIdComp ? `|L${listIdComp}` : ""}`,
 							ot: r.ot,
@@ -274,39 +289,55 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 							tipo: "Componente",
 							categoria: c?.categoria ?? c?.uso ?? "",
 							mat_o_caract: `${c?.material ?? ""} /  ${c?.caracteristicas ?? c?.especificacion ?? ""}`.replace(/\ $/, ""),
-							cantidad: c?.cantidad ?? "",
+							cantidad: pendiente,
 							unidad: c?.unidad ?? "",
 							precio_unit: "",
 							precio_total: "",
 							kg_total: "",
 							precio_kg: "",
 							ops: [{ table: "componente", id: anyId }],
+							cantidad_original: pendiente,
 						});
 					});
 			}
 
 			const pernosRows = [];
 			for (const r of resultados) {
+				const mapComprado = compradoPernoPorEquipo.get(r.id_equipo) || {};
 				const elegible = (s) => s === 'En cotización' || s === 'Compra Incompleta';
 				(r.pernos || [])
 					.filter(x => elegible(x?.estado_compra))
 					.forEach((pe, i) => {
-						const anyId = firstId(pe, ["id", "id_perno", "id_listado_perno"]) ?? `${r.id_equipo}-PERN-${i}`;
+						const pernoId = firstId(pe, ["id_pernos", "id", "id_listado_perno"]);
+						const pernoIdNum = pernoId && !isNaN(Number(pernoId)) ? Number(pernoId) : null;
 						const listIdPerno = firstId(pe, ["id_listado", "id_listado_perno"]);
+						if (!pernoIdNum) {
+							console.warn('⚠️ Perno sin ID:', pe);
+							return;
+						}
+
+						const cantidadRequerida = Number(pe?.cantidad ?? 1);
+						const yaComprado = Number(mapComprado[String(pernoIdNum)] || 0);
+						const pendiente = Math.max(0, cantidadRequerida - yaComprado);
+						if(pendiente <= 0) return;
+
+
 						pernosRows.push({
-							key: `OC-PERN|${r.id_equipo}|${anyId}${listIdPerno ? `|L${listIdPerno}` : ""}`,
+							key: `OC-PERN|${r.id_equipo}|${pernoIdNum ?? `GEN-${i}`}`,
 							ot: r.ot,
 							equipo: r.equipo,
 							tipo: "Perno",
 							categoria: "Pernos",
 							mat_o_caract: pe?.descripcion ?? pe?.calidad ?? "",
-							cantidad: pe?.cantidad ?? "",
+							cantidad: pendiente,
 							unidad: "",
 							precio_unit: "",
 							precio_total: "",
 							kg_total: "",
 							precio_kg: "",
-							ops: [{ table: "perno", id: anyId }],
+							ops: pernoIdNum ? [{ table: "pernos", id: pernoIdNum }] : [],
+							id_pernos: pernoIdNum,
+							cantidad_original: pendiente,
 						});
 					});
 			}
@@ -570,6 +601,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			dir_key: dirKey,
 			items,
 		};
+
 
 		setGeneratingOC(true);
 

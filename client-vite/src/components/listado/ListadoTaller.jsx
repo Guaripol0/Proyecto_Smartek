@@ -294,7 +294,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
     return () => { 
       stopped = true; 
-      clearInterval(id); 
+      clearInterval(intervalId); 
       socket.disconnect(); 
     };
   }, [

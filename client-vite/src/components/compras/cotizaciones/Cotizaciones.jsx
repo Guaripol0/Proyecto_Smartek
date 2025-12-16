@@ -5,6 +5,9 @@ import TablaCotizaciones from "./TablaCotizaciones";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
+const STORAGE_KEY_RECEPCIONES = 'smartek-recepciones-timestamp';
+const STORAGE_KEY_COTIZACIONES = 'smartek-cotizaciones-timestamp';
+
 const norm = (s) => String(s || "").trim().toLowerCase();
 
 function estadoGrupo(estados) {
@@ -12,12 +15,17 @@ function estadoGrupo(estados) {
   if (n.length === 0) return "Sin cotizar";
 
   const allSin = n.every(x => x === "sin cotizar");
+  const allRecComp = n.every(x => x === "recibido completo");
   const allComp = n.every(x => x === "comprado");
+  const anyRecComp = n.includes("recibido completo");
+  const anyRecParc = n.includes("recibido parcial");
   const anyEnCot = n.includes("en cotización");
   const anyCompr = n.includes("comprado");
   const anyIncomp = n.includes("compra incompleta");
 
   if (allSin) return "Sin cotizar";
+  if (allRecComp) return "Recibido Completo";
+  if (anyRecParc || (anyRecComp && !allRecComp)) return "Recibido Parcial";
   if (allComp) return "Comprado";
   if (anyIncomp) return "Compra Incompleta";
   if (anyCompr && !allComp) return "Compra Incompleta";
@@ -326,7 +334,6 @@ const Cotizaciones = () => {
 
 
   useEffect(() => {
-    // toma el primer equipo seleccionado (o nada si no hay)
     const equiposSel = (combinaciones || []).map(c => c?.equipo?.value).filter(Boolean);
     if (equiposSel.length !== 1) {
       setEstadoPlanchasByEsp({});
@@ -387,7 +394,6 @@ const Cotizaciones = () => {
         });
       }
 
-      // ... después de construir `resultados`:
       const compradoMapPorEquipo = new Map();
       for (const r of resultados) {
         const id_equipo = r.id_equipo;
@@ -398,9 +404,8 @@ const Cotizaciones = () => {
         compradoMapPorEquipo.set(id_equipo, mapComprado);
       }
 
-      // --- AGRUPAR F/M: separar "pendiente" (cantidad) de "estado" (todos los PMT) ---
-      const gruposPend = new Map();   // solo lo pendiente (para cantidad)
-      const gruposAll = new Map();   // todos los PMT (para estado)
+      const gruposPend = new Map();   
+      const gruposAll = new Map();   
 
       for (const r of resultados) {
         const mapComprado = compradoMapPorEquipo.get(r.id_equipo) || {};
@@ -419,7 +424,6 @@ const Cotizaciones = () => {
 
           const key = `${r.id_equipo}||${mat}||${car}`;
 
-          // siempre actualizamos el "todo" (para el estado del grupo)
           const ga = gruposAll.get(key) ?? {
             id_equipo: r.id_equipo, id_ot: r.id_ot,
             ot: r.ot, equipo: r.equipo,
@@ -431,7 +435,6 @@ const Cotizaciones = () => {
           ga.estados.add(String(p?.estado_compra ?? "Sin cotizar"));
           gruposAll.set(key, ga);
 
-          // solo si hay pendiente, aportamos a la cantidad
           if (pendiente > 0) {
             const gp = gruposPend.get(key) ?? {
               id_equipo: r.id_equipo, id_ot: r.id_ot,
@@ -440,19 +443,18 @@ const Cotizaciones = () => {
               largo_total_mm: 0,
               ids_pending: new Set(),
             };
-            gp.largo_total_mm += largo * pendiente;   // barras por pendiente
+            gp.largo_total_mm += largo * pendiente;   
             if (pmtId) gp.ids_pending.add(Number(pmtId));
             gruposPend.set(key, gp);
           }
         }
       }
 
-      // union de claves (para que los totalmente comprados también aparezcan)
       const allKeys = new Set([...gruposAll.keys(), ...gruposPend.keys()]);
 
       const resumen = Array.from(allKeys).map(key => {
         const ga = gruposAll.get(key);
-        const gp = gruposPend.get(key); // puede ser undefined si ya está 100% cubierto
+        const gp = gruposPend.get(key); 
         const barras_6m = Math.ceil(((gp?.largo_total_mm || 0) / 6000));
         const sobrante_mm = barras_6m * 6000 - (gp?.largo_total_mm || 0);
         const estados = Array.from(ga?.estados || []);
@@ -480,7 +482,6 @@ const Cotizaciones = () => {
           a.material.localeCompare(b.material)
       );
 
-      // filas para la tabla (nota: si barras_6m = 0, no mandamos ops → no cambia estados al exportar)
       const pmtsCubicadosRows = resumen.map(g => ({
         key: `CUBI|${g.id_equipo}|${g.material}|${g.caracteristicas}`,
         ot: g.ot,
@@ -571,6 +572,7 @@ const Cotizaciones = () => {
           ...pernosRows,
         ])
       );
+      localStorage.setItem(STORAGE_KEY_COTIZACIONES, Date.now().toString());
     } catch (e) {
       console.error(e);
       setError("Ocurrió un problema al generar la cotización.");
@@ -587,7 +589,6 @@ const Cotizaciones = () => {
   };
 
 
-  // --- Armar grupos de PMT tipo L por espesor para crear solicitudes persistentes ---
   useEffect(() => {
     let abort = false;
 
@@ -596,7 +597,7 @@ const Cotizaciones = () => {
         const combos = (combinaciones || []).filter(c => c?.equipo?.value && c?.ot?.value);
         if (combos.length === 0) { setPlanchasGrupos([]); return; }
 
-        const grupos = new Map(); // key = id_equipo|espesor
+        const grupos = new Map();
         for (const combo of combos) {
           const id_equipo = combo.equipo.value;
           const id_ot = combo.ot.value;
@@ -634,7 +635,7 @@ const Cotizaciones = () => {
               ...g,
               incluir: false,
               ids_pmt: Array.from(g.ids_pmt),
-              estado, // << NUEVO: estado agregado del grupo
+              estado, 
             };
           })
           .sort((a, b) =>
@@ -654,12 +655,26 @@ const Cotizaciones = () => {
     return () => { abort = true; }
   }, [combinaciones]);
 
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const lastRecepcion = localStorage.getItem(STORAGE_KEY_RECEPCIONES);
+      const lastCotizacion = localStorage.getItem(STORAGE_KEY_COTIZACIONES);
+
+      if (lastRecepcion && lastCotizacion &&
+          Number(lastRecepcion) > Number(lastCotizacion)){
+          const tieneEquipos = combinaciones.some(c => c?.equipo?.value);
+          if (tieneEquipos && !loading) {
+            generarCotizacion();
+          }
+        }
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [combinaciones, loading]);
 
 
   const canExport = selectedKeys.size > 0 ||
     planchasGrupos.some((p) => p.incluir);
-
-
 
   return (
     <div className="card text-center">

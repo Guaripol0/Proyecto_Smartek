@@ -1,4 +1,4 @@
-import React, { useState, useEffect, use } from "react";
+import React, { useState, useEffect} from "react";
 import { api } from "../../../context/api";
 import Swal from "sweetalert2";
 
@@ -27,7 +27,6 @@ const HistorialOC = ({ proveedores }) => {
 
 	const abrirOC = async (oc) => {
 		setLoadingOC(true);
-
 		setModalOC({ oc, items: [], pdfUrl: null });
 		setShowOC(true);
 
@@ -58,8 +57,6 @@ const HistorialOC = ({ proveedores }) => {
 		}
 	};
 
-
-
 	const load = async () => {
 		setLoading(true);
 		try {
@@ -69,15 +66,20 @@ const HistorialOC = ({ proveedores }) => {
 					search: search || undefined,
 					estado: estado || undefined,
 					tipo: tipoOC || undefined,
-					page, limit: 25
+					page, 
+					limit: 25
 				}
 			});
 			setRows(data?.data || []);
 			setTotalPages(data?.totalPages || 1);
-		} finally { setLoading(false); }
+		} finally { 
+			setLoading(false); 
+		}
 	};
 
-	useEffect(() => { load(); }, [provId, estado, tipoOC, page]);
+	useEffect(() => { 
+		load(); 
+	}, [provId, estado, tipoOC, page]);
 
 	const anular = async (oc) => {
 		const { value: motivo } = await Swal.fire({
@@ -92,12 +94,18 @@ const HistorialOC = ({ proveedores }) => {
 		if (motivo === undefined) return;
 		try {
 			await api.post(`/oc/${oc.id_oc}/anular`, { motivo });
-			await Swal.fire({ icon: "success", title: "OC anulada", timer: 1400, showConfirmButton: false });
+			await Swal.fire({ 
+				icon: "success", 
+				title: "OC anulada", 
+				timer: 1400, 
+				showConfirmButton: false });
 			load();
 		} catch (e) {
 			let msg = "No se pudo anular";
 			if (e?.response?.status === 409) msg = await e.response.data;
-			await Swal.fire({ icon: "error", title: "Error", text: msg });
+			await Swal.fire({ icon: "error", 
+			title: "Error", 
+			text: msg });
 		}
 	};
 
@@ -171,7 +179,21 @@ const HistorialOC = ({ proveedores }) => {
 										{oc.estado}
 									</span>
 								</td>
-								<td>{oc.recepciones}</td>
+								<td>
+									{oc.estado === 'Anulada' ? (
+										<span className="badge bg-secondary">—</span>
+									): oc.tipo_oc ==='servicio' ?(
+										<span className="badge bg-secondary">N/A</span>
+									):(
+										<span className={`badge ${
+											!oc.estado_recepcion || oc.estado_recepcion === 'Sin recibir' ? 'bg-warning text-dark' :
+											oc.estado_recepcion === 'Recibido Parcial' ? 'bg-info' :
+											'bg-success'
+										}`}>
+											{oc.estado_recepcion || 'Sin recibir'}
+										</span>
+									)}
+								</td>
 								<td className="d-flex justify-content-center align-items-center gap-2">
 									<button className="btn btn-outline-secondary btn-sm" onClick={() => abrirOC(oc)}>
 										Detalle
@@ -185,7 +207,6 @@ const HistorialOC = ({ proveedores }) => {
 										Anular
 									</button>
 								</td>
-
 							</tr>
 						))}
 					</tbody>
@@ -239,7 +260,6 @@ function ModalOC({ data, onClose, loading }) {
 
 					<div className="modal-body">
 						{loading ? (
-							// Vista mientras se cargan PDF + ítems
 							<div
 								className="d-flex flex-column align-items-center justify-content-center"
 								style={{ minHeight: "200px" }}

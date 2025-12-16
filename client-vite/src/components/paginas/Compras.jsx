@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import Cotizaciones from "../compras/cotizaciones/Cotizaciones";
 import OrdenesCompra from "../compras/ordenes_compra/OrdenesCompra";
 import CostosAdicionales from "../compras/costos_adicionales/CostosAdicionales";
+import RecepcionMateriales from "../compras/ordenes_compra/RecepcionMateriales";
 
 const Compras = () => {
   const [seccionActiva, setSeccionActiva] = useState("cotizaciones");
@@ -9,6 +10,7 @@ const Compras = () => {
   const breadcrumbMap = {
     cotizaciones: "Cotizaciones",
     ordenes_compra: "Órdenes de Compra",
+    recepcion: "Recepción Materiales",
     costos_adicionales: "Costos Adicionales",
   };
 
@@ -40,6 +42,7 @@ const Compras = () => {
       <div className="mt-4">
         {seccionActiva === "cotizaciones" && <div><Cotizaciones/></div>}
         {seccionActiva === "ordenes_compra" && <div><OrdenesCompra/></div>}
+        {seccionActiva === "recepcion" && <div><RecepcionMateriales/></div>}
         {seccionActiva === "costos_adicionales" && <div><CostosAdicionales/></div>}
       </div>
     </div>
