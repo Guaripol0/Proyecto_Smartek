@@ -49,31 +49,23 @@ export const create_pmt = async (req, res) => {
   }
 };
 
-export const get_pmtByEquipoIdPaged = async (req, res) => {
+export const get_pmtByEquipoIdAll = async (req, res) => {
   const { id_equipo } = req.params;
-  const { page = 1, limit = 10, conjunto = "" } = req.query;
+  const { materiales = "" } = req.query;
   const tipo = "pmt";
-  const offset = (page - 1) * limit;
 
   try {
     const filtros = [];
     const valores = [id_equipo, tipo];
 
-    let queryFiltro = "";
-    if (conjunto) {
-      filtros.push(`LOWER(p.conjunto) LIKE LOWER($${valores.length + 1})`);
-      valores.push(`%${conjunto}%`);
+    if (materiales) {
+      const materialesArray = materiales.split(',').map(m => m.trim().toUpperCase());
+      const placeholders = materialesArray.map((_, i) => `$${valores.length + 1 + i}`).join(',');
+      filtros.push(`UPPER(p.material) IN (${placeholders})`);
+      valores.push(...materialesArray);
     }
-    if (filtros.length > 0) queryFiltro = `AND ${filtros.join(" AND ")}`;
 
-    const total = await pool.query(
-      `SELECT COUNT(*) FROM pmt p
-       JOIN listado l ON p.id_listado = l.id_listado
-       WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}`,
-      valores
-    );
-
-    const totalPages = Math.ceil(total.rows[0].count / limit);
+    const queryFiltro = filtros.length > 0 ? `AND ${filtros.join(" AND ")}` : "";
 
     const result = await pool.query(
       `SELECT 
@@ -92,15 +84,14 @@ export const get_pmtByEquipoIdPaged = async (req, res) => {
        JOIN listado l ON p.id_listado = l.id_listado
        LEFT JOIN usuario u ON u.id_usuario = p.ingresa
        WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}
-       ORDER BY p.id_pmt ASC
-       LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
-      [...valores, limit, offset]
+       ORDER BY p.id_pmt ASC`,
+      valores
     );
 
-    res.status(200).json({ data: result.rows, totalPages });
+    res.status(200).json(result.rows);
   } catch (err) {
     console.error(err);
-    res.status(500).send("Error al obtener PMT paginado");
+    res.status(500).send("Error al obtener PMT");
   }
 };
 

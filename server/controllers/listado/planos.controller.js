@@ -44,33 +44,11 @@ export const create_plano = async (req, res) => {
   }
 };
 
-export const get_planoByEquipoIdPaged = async (req, res) => {
+export const get_planoByEquipoIdAll = async (req, res) => {
   const { id_equipo } = req.params;
-  const { page = 1, limit = 10, conjunto = "" } = req.query;
   const tipo = "plano";
-  const offset = (page - 1) * limit;
 
   try {
-    const filtros = [];
-    const valores = [id_equipo, tipo];
-
-    let queryFiltro = "";
-    if (conjunto) {
-      filtros.push(` LOWER(p.conjunto) LIKE LOWER($${valores.length + 1})`);
-      valores.push(conjunto);
-    }
-    if (filtros.length > 0) queryFiltro = " AND " + filtros.join(" AND ");
-
-    const total = await pool.query(
-      `SELECT COUNT(*)
-       FROM planos p
-       JOIN listado l ON p.id_listado = l.id_listado
-       WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}`,
-      valores
-    );
-
-    const totalPages = Math.ceil(total.rows[0].count / limit);
-
     const result = await pool.query(
       `SELECT
           p.*,
@@ -78,31 +56,20 @@ export const get_planoByEquipoIdPaged = async (req, res) => {
           e.id_equipo,
           e.nro_equipo,
           o.id_ot,
-          o.ot AS nro_ot,
-          COALESCE(
-            UPPER(
-              CONCAT(
-                SUBSTRING(SPLIT_PART(u.nombre_usuario, ' ', 1), 1, 1),
-                SUBSTRING(SPLIT_PART(u.nombre_usuario, ' ', 2), 1, 1)
-              )
-            ),
-            'N/A'
-          ) AS ingresa_iniciales
+          o.ot AS nro_ot
        FROM planos p
        JOIN listado l ON p.id_listado = l.id_listado
        JOIN equipo  e ON l.id_equipo = e.id_equipo
        JOIN ot      o ON e.id_ot = o.id_ot
-       LEFT JOIN usuario u ON u.id_usuario = p.ingresa
-       WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}
-       ORDER BY p.id_plano ASC
-       LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
-      [...valores, limit, offset]
+       WHERE l.id_equipo = $1 AND l.tipo = $2
+       ORDER BY p.id_plano ASC`,
+      [id_equipo, tipo]
     );
 
-    res.status(200).json({ data: result.rows, totalPages });
+    res.status(200).json(result.rows);
   } catch (err) {
     console.error(err);
-    res.status(500).send("Error al obtener Planos paginados");
+    res.status(500).send("Error al obtener Planos");
   }
 };
 

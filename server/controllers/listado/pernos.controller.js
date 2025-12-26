@@ -45,22 +45,11 @@ export const create_pernos = async (req, res) => {
   }
 };
 
-export const get_pernosByEquipoIdPaged = async (req, res) => {
+export const get_pernosByEquipoIdAll = async (req, res) => {
   const { id_equipo } = req.params;
-  const { page = 1, limit = 10 } = req.query;
   const tipo = "perno";
-  const offset = (page - 1) * limit;
 
   try {
-    const total = await pool.query(
-      `SELECT COUNT(*) FROM pernos p
-       JOIN listado l ON p.id_listado = l.id_listado
-       WHERE l.id_equipo = $1 AND l.tipo = $2`,
-      [id_equipo, tipo]
-    );
-
-    const totalPages = Math.ceil(total.rows[0].count / limit);
-
     const result = await pool.query(
       `SELECT 
        p.*, 
@@ -78,15 +67,14 @@ export const get_pernosByEquipoIdPaged = async (req, res) => {
        JOIN listado l ON p.id_listado = l.id_listado
        LEFT JOIN usuario u ON u.id_usuario = p.ingresa
        WHERE l.id_equipo = $1 AND l.tipo = $2
-       ORDER BY p.id_pernos ASC
-       LIMIT $3 OFFSET $4`,
-      [id_equipo, tipo, limit, offset]
+       ORDER BY p.id_pernos ASC`,
+      [id_equipo, tipo]
     );
 
-    res.status(200).json({ data: result.rows, totalPages });
+    res.status(200).json(result.rows);
   } catch (err) {
     console.error(err);
-    res.status(500).send("Error al obtener pernos paginado");
+    res.status(500).send("Error al obtener pernos");
   }
 };
 
