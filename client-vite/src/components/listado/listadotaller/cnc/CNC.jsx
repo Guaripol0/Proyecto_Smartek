@@ -1,185 +1,192 @@
-import React, {useEffect, useState, useCallback} from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { api } from "../../../../context/api";
 import TablaCNC from "./TablaCNC";
 import SelectTriple from "../SelectTriple";
 import { useAuth } from "../../../../context/AuthContext";
 
-
 const CNC = ({
-	combinaciones,
-	setCombinaciones,
-	equiposPorOt,
-	setEquiposPorOt,
-	titulo,
-	trabajoDefinido,
-	setTrabajoDefinido,
-	pmtData,
-	setPmtData
+  combinaciones,
+  setCombinaciones,
+  equiposPorOt,
+  setEquiposPorOt,
+  titulo,
+  trabajoDefinido,
+  setTrabajoDefinido,
+  pmtData,
+  setPmtData
 }) => {
+  const [otsDisponibles, setOtsDisponibles] = useState([]);
+  const [conjuntosPorEquipo, setConjuntosPorEquipo] = useState({});
+  const [opcionesConjuntoPorFila, setOpcionesConjuntoPorFila] = useState({});
 
-	const [otsDisponibles, setOtsDisponibles] = useState([]);
-	const [conjuntosPorEquipo, setConjuntosPorEquipo] = useState({});
-	const [opcionesConjuntoPorFila, setOpcionesConjuntoPorFila] = useState({});
-
-	const { hasRole } = useAuth();
+  const { hasRole } = useAuth();
   const esTaller = hasRole && hasRole("taller");
-	const [localRows, setLocalRows] = useState(Array.isArray(pmtData) ? pmtData : []);
+  const [localRows, setLocalRows] = useState(Array.isArray(pmtData) ? pmtData : []);
 
-	const haySeleccionValida = combinaciones.every((combo, _, arr) => {
-		if(!combo.ot || !combo.equipo) return false;
-		const equipoId = combo.equipo.value;
-		const filasMismoEquipo = arr.filter(c => c.equipo?.value === equipoId);
-		const algunTieneConjunto = filasMismoEquipo.some(c => c.conjuntos);
-		const todasTienenConjunto = filasMismoEquipo.every(c => c.conjuntos);
-		return !algunTieneConjunto || todasTienenConjunto;
-	})
+  const haySeleccionValida = combinaciones.every((combo, _, arr) => {
+    if (!combo.ot || !combo.equipo) return false;
+    const equipoId = combo.equipo.value;
+    const filasMismoEquipo = arr.filter(c => c.equipo?.value === equipoId);
+    const algunTieneConjunto = filasMismoEquipo.some(c => c.conjuntos);
+    const todasTienenConjunto = filasMismoEquipo.every(c => c.conjuntos);
+    return !algunTieneConjunto || todasTienenConjunto;
+  });
 
-	useEffect(() => {
-		setLocalRows(Array.isArray(pmtData) ? pmtData: []);
-	}, [esTaller, pmtData]);
+  useEffect(() => {
+    setLocalRows(Array.isArray(pmtData) ? pmtData : []);
+  }, [esTaller, pmtData]);
 
-	useEffect(()=>{
-		api.get("/ot/activas")
-			.then(res => setOtsDisponibles(res.data))
-			.catch(err => console.error("Error al cargar OTs:", err));
-	}, []);
+  useEffect(() => {
+    api.get("/ot/activas")
+      .then(res => setOtsDisponibles(res.data))
+      .catch(err => console.error("Error al cargar OTs:", err));
+  }, []);
 
-	const handleOtChange = async(index, selectedOt) => {
-		const nuevas = [...combinaciones];
-		nuevas[index].ot = selectedOt;
-		nuevas[index].equipo = null; // Reset equipo cuando cambia OT
-		nuevas[index].conjuntos = null; // Reset conjuntos cuando cambia OT
-		if(!esTaller){
-			setTrabajoDefinido(false);
-			setPmtData([]);
-		}
-		setCombinaciones(nuevas);
+  const handleOtChange = async (index, selectedOt) => {
+    const nuevas = [...combinaciones];
+    nuevas[index].ot = selectedOt;
+    nuevas[index].equipo = null;
+    nuevas[index].conjuntos = null;
+    if (!esTaller) {
+      setTrabajoDefinido(false);
+      setPmtData([]);
+    }
+    setCombinaciones(nuevas);
 
-		if(!Array.isArray(equiposPorOt[selectedOt.value]) || equiposPorOt[selectedOt.value].length === 0) {
-			try {
-				const res = await api.get(`/equipo/ot/${selectedOt.value}`);
-				setEquiposPorOt(prev => ({
-					...prev,
-					[selectedOt.value]: res.data
-				}));
-			}catch (err){
-				console.error("Error al cargar equipos", err);
-			}
-		}
-	};
+    if (!Array.isArray(equiposPorOt[selectedOt.value]) || equiposPorOt[selectedOt.value].length === 0) {
+      try {
+        const res = await api.get(`/equipo/ot/${selectedOt.value}`);
+        setEquiposPorOt(prev => ({
+          ...prev,
+          [selectedOt.value]: res.data
+        }));
+      } catch (err) {
+        console.error("Error al cargar equipos", err);
+      }
+    }
+  };
 
-	const handleEquipoChange = (index, selectedEquipo) => {
-		const nuevas = [...combinaciones];
-		nuevas[index].equipo = selectedEquipo;
-		nuevas[index].conjuntos = null;
-		if(!esTaller && trabajoDefinido){
-			setTrabajoDefinido(false);
-			setPmtData([]);
-		}
-		setCombinaciones(nuevas);
-	};
+  const handleEquipoChange = (index, selectedEquipo) => {
+    const nuevas = [...combinaciones];
+    nuevas[index].equipo = selectedEquipo;
+    nuevas[index].conjuntos = null;
+    if (!esTaller && trabajoDefinido) {
+      setTrabajoDefinido(false);
+      setPmtData([]);
+    }
+    setCombinaciones(nuevas);
+  };
 
-	const handleConjuntoChange = (index, selectedConjunto) => {
-		const nuevas = [...combinaciones];
-		nuevas[index].conjuntos = selectedConjunto?.value === "_ALL_" ? null : selectedConjunto;
-		if(!esTaller && trabajoDefinido){
-			setTrabajoDefinido(false);
-			setPmtData([]);
-		}
-		setCombinaciones(nuevas);
-	};
+  const handleConjuntoChange = (index, selectedConjunto) => {
+    const nuevas = [...combinaciones];
+    nuevas[index].conjuntos = selectedConjunto?.value === "_ALL_" ? null : selectedConjunto;
+    if (!esTaller && trabajoDefinido) {
+      setTrabajoDefinido(false);
+      setPmtData([]);
+    }
+    setCombinaciones(nuevas);
+  };
 
-	const agregarFila = () => {
-		const nuevas = [...combinaciones, { ot: null, equipo: null, conjuntos: null}];
-		setCombinaciones(nuevas);
-		if(!esTaller){
-			setTrabajoDefinido(false);
-			setPmtData([]);
-		}
-	};
+  const agregarFila = () => {
+    const nuevas = [...combinaciones, { ot: null, equipo: null, conjuntos: null }];
+    setCombinaciones(nuevas);
+    if (!esTaller) {
+      setTrabajoDefinido(false);
+      setPmtData([]);
+    }
+  };
 
-	const eliminarFila = (index) => {
-		const nuevas = combinaciones.filter((_, i) => i !== index);
-		setCombinaciones(nuevas);
-		if(!esTaller){
-			setTrabajoDefinido(false);
-			setPmtData([]);
-		}
-	}
+  const eliminarFila = (index) => {
+    const nuevas = combinaciones.filter((_, i) => i !== index);
+    setCombinaciones(nuevas);
+    if (!esTaller) {
+      setTrabajoDefinido(false);
+      setPmtData([]);
+    }
+  };
 
-	const opcionesOt = otsDisponibles.map(ot => ({
-		value: ot.id_ot,
-		label: `OT ${ot.ot}`,
-		raw: ot
-	}));
+  const opcionesOt = otsDisponibles.map(ot => ({
+    value: ot.id_ot,
+    label: `OT ${ot.ot}`,
+    raw: ot
+  }));
 
-	const getOtLabel = useCallback((otId) => {
-		const rec = otsDisponibles.find(ot => ot.id_ot === otId);
-		return rec ? `OT ${rec.ot}`: `OT ${otId}`;
-	}, [otsDisponibles]);
+  const getOtLabel = useCallback((otId) => {
+    const rec = otsDisponibles.find(ot => ot.id_ot === otId);
+    return rec ? `OT ${rec.ot}` : `OT ${otId}`;
+  }, [otsDisponibles]);
 
-	const obtenerOpcionesEquipoFiltradas = (index, otId) => {
-		if (!otId) return [];
+  const obtenerOpcionesEquipoFiltradas = (index, otId) => {
+    if (!otId) return [];
 
-		return (equiposPorOt[otId] || []
-			).filter(eq => {
-				const equipoId = eq.id_equipo;
-				const conjuntosReales = (conjuntosPorEquipo[equipoId] || []).filter(cj => cj !== "_ALL_");
-				if(!conjuntosPorEquipo[equipoId]) return true;
-				if(conjuntosReales.length === 0) return false;
-				const otraFila = combinaciones.find((combo, i) => i !== index && combo.equipo?.value === equipoId);
-				if(!otraFila) return true;
-				if(!otraFila.conjuntos) return false;
-				const conjuntosUsados = combinaciones
-					.filter((combo, i) => i !== index && combo.equipo?.value === equipoId && combo.conjuntos)
-					.map(combo => combo.conjuntos.value);
+    return (equiposPorOt[otId] || [])
+      .filter(eq => {
+        const equipoId = eq.id_equipo;
+        const conjuntosReales = (conjuntosPorEquipo[equipoId] || []).filter(cj => cj !== "_ALL_");
+        if (!conjuntosPorEquipo[equipoId]) return true;
+        if (conjuntosReales.length === 0) return false;
+        const otraFila = combinaciones.find((combo, i) => i !== index && combo.equipo?.value === equipoId);
+        if (!otraFila) return true;
+        if (!otraFila.conjuntos) return false;
+        const conjuntosUsados = combinaciones
+          .filter((combo, i) => i !== index && combo.equipo?.value === equipoId && combo.conjuntos)
+          .map(combo => combo.conjuntos.value);
 
-				return conjuntosReales.some(cj => !conjuntosUsados.includes(cj));
-		}).map(eq => ({
-			value: eq.id_equipo,
-			label: `${eq.nro_equipo} - ${eq.nombre_equipo}`,
-			raw: eq
-		}));
-	};
+        return conjuntosReales.some(cj => !conjuntosUsados.includes(cj));
+      }).map(eq => ({
+        value: eq.id_equipo,
+        label: `${eq.nro_equipo} - ${eq.nombre_equipo}`,
+        raw: eq
+      }));
+  };
 
-	useEffect(() => {
-		const fetchOpciones = async () => {
-			const nuevasOpciones = {};
-			for (let index = 0; index < combinaciones.length; index++){
-				const equipoId = combinaciones[index].equipo?.value;
-				if(!equipoId){ nuevasOpciones[index] = []; continue;}
-				const conjuntosExistentes = conjuntosPorEquipo[equipoId] || [];
-				const res = await api.get(`/listado/pmt/${equipoId}/paged?page=1&limit=100`);
-				const conjuntosConDatos = conjuntosExistentes.filter(cj =>
-					res.data.data.some(pmt => (pmt.material === 'L') && pmt.conjunto === cj)
-				);
-				const conjuntosSeleccionados = combinaciones
-					.filter((_, i) => i !== index)
-					.filter(combo => combo.equipo?.value === equipoId && combo.conjuntos)
-					.map(combo => combo.conjuntos.value);
-				const opcionesDisponibles = conjuntosConDatos
-					.filter(cj => ! conjuntosSeleccionados.includes(cj))
-					.map(cj => ({ value: cj, label: cj}));
-				nuevasOpciones[index] = [{ value: "_ALL_", label: "Todos"}, ...opcionesDisponibles];
-			}
-			setOpcionesConjuntoPorFila(nuevasOpciones);
-		};
-		fetchOpciones();
-	}, [combinaciones, conjuntosPorEquipo]);
+  // Obtener opciones de conjunto por fila (usando /all)
+  useEffect(() => {
+    const fetchOpciones = async () => {
+      const nuevasOpciones = {};
+      for (let index = 0; index < combinaciones.length; index++) {
+        const equipoId = combinaciones[index].equipo?.value;
+        if (!equipoId) {
+          nuevasOpciones[index] = [];
+          continue;
+        }
+        const conjuntosExistentes = conjuntosPorEquipo[equipoId] || [];
+        
+        // Usar endpoint /all con filtro de material L
+        const res = await api.get(`/listado/pmt/${equipoId}/all?materiales=L`);
+        const datos = res.data || [];
+        
+        const conjuntosConDatos = conjuntosExistentes.filter(cj =>
+          datos.some(pmt => pmt.conjunto === cj)
+        );
+        const conjuntosSeleccionados = combinaciones
+          .filter((_, i) => i !== index)
+          .filter(combo => combo.equipo?.value === equipoId && combo.conjuntos)
+          .map(combo => combo.conjuntos.value);
+        const opcionesDisponibles = conjuntosConDatos
+          .filter(cj => !conjuntosSeleccionados.includes(cj))
+          .map(cj => ({ value: cj, label: cj }));
+        nuevasOpciones[index] = [{ value: "_ALL_", label: "Todos" }, ...opcionesDisponibles];
+      }
+      setOpcionesConjuntoPorFila(nuevasOpciones);
+    };
+    fetchOpciones();
+  }, [combinaciones, conjuntosPorEquipo]);
 
-
+  // Obtener PMT usando endpoint /all (sin paginación)
   const obtenerPMTData = useCallback(async () => {
     const combosValid = combinaciones.filter(c => c.ot && c.equipo);
     if (!combosValid.length) return;
-      const resps = await Promise.all(
+
+    const resps = await Promise.all(
       combosValid.map(c =>
-        api.get(`/listado/pmt/${c.equipo.value}/paged?page=1&limit=100`)
-          .then(r => ({ datos: r.data.data, otId: c.ot.value, eqId: c.equipo.value }))
+        api.get(`/listado/pmt/${c.equipo.value}/all?materiales=L`)
+          .then(r => ({ datos: r.data, otId: c.ot.value, eqId: c.equipo.value }))
       )
     );
+
     const datos = resps.flatMap(({ datos, otId, eqId }, idx) =>
       datos
-        .filter(p => p.material === 'L')
         .filter(p => {
           const combo = combosValid[idx];
           return !combo.conjuntos || p.conjunto === combo.conjuntos.value;
@@ -188,68 +195,63 @@ const CNC = ({
           ...p,
           ot_id: otId,
           equipo_id: eqId,
-          otNombre: getOtLabel(otId), // siempre "OT {nro_ot}"
+          otNombre: getOtLabel(otId),
         }))
     );
-  
+
     if (esTaller) {
-      setLocalRows(datos);   // sólo estado local en taller
+      setLocalRows(datos);
     } else {
-      setPmtData(datos);     // compartido para supervisor/admin
+      setPmtData(datos);
     }
-  }, [combinaciones, esTaller, getOtLabel]);
+  }, [combinaciones, esTaller, getOtLabel, setPmtData]);
 
-	useEffect(() => {
-		if (trabajoDefinido) obtenerPMTData();
-	}, [ trabajoDefinido, obtenerPMTData]);
+  useEffect(() => {
+    if (trabajoDefinido) obtenerPMTData();
+  }, [trabajoDefinido, obtenerPMTData]);
 
+  useEffect(() => {
+    const fetchConjuntosPorEquipo = async () => {
+      const nuevosConjuntos = {};
+      for (const combo of combinaciones) {
+        const equipoId = combo.equipo?.value;
+        if (equipoId) {
+          try {
+            const res = await api.get(`/listado/pmt/${equipoId}/conjuntos`);
+            nuevosConjuntos[equipoId] = res.data || [];
+          } catch (err) {
+            console.error(`Error al obtener conjuntos para equipo ${equipoId}:`, err);
+            nuevosConjuntos[equipoId] = [];
+          }
+        }
+      }
+      setConjuntosPorEquipo(nuevosConjuntos);
+    };
 
-	useEffect(() => {
-		const fetchConjuntosPorEquipo = async () => {
-			const nuevosConjuntos = {};
-			for (const combo of combinaciones){
-				const equipoId = combo.equipo?.value;
-				if(equipoId){
-					try{
-						const res = await api.get(`/listado/pmt/${equipoId}/conjuntos`);
-						nuevosConjuntos[equipoId] = res.data || [];
-					} catch (err){
-						console.error(`Error al obtener conjuntos para equipo ${equipoId}:`, err);
-						nuevosConjuntos[equipoId] = [];
-					}
-				}
-			}
-			setConjuntosPorEquipo(nuevosConjuntos);
-		};
+    fetchConjuntosPorEquipo();
+  }, [combinaciones]);
 
-		fetchConjuntosPorEquipo();
-	}, [combinaciones]);
+  useEffect(() => {
+    const cargarEquiposFaltantes = async () => {
+      for (const combo of combinaciones) {
+        const otId = combo.ot?.value;
+        if (otId && !equiposPorOt[otId]) {
+          try {
+            const res = await api.get(`/equipo/ot/${otId}`);
+            setEquiposPorOt(prev => ({
+              ...prev,
+              [otId]: res.data
+            }));
+          } catch (error) {
+            console.error(`Error cargando equipos para OT ${otId}:`, error);
+          }
+        }
+      }
+    };
+    cargarEquiposFaltantes();
+  }, [combinaciones, equiposPorOt, setEquiposPorOt]);
 
-	useEffect(()=>{
-		if(trabajoDefinido) obtenerPMTData();
-	}, [trabajoDefinido, obtenerPMTData]);
-
-	useEffect(()=> {
-		const cargarEquiposFaltantes = async() =>{
-			for (const combo of combinaciones){
-				const otId = combo.ot?.value;
-				if (otId && !equiposPorOt[otId]){
-					try{
-						const res = await api.get(`/equipo/ot/${otId}`);
-						setEquiposPorOt(prev => ({
-							...prev,
-							[otId]: res.data
-						}));
-					}catch (error){
-						console.error(`Error cargando equipos para OT ${otId}:`, error);
-					}
-				}
-			}
-		};
-		cargarEquiposFaltantes();
-	}, [combinaciones, equiposPorOt, setEquiposPorOt]);
-
-	return (
+  return (
     <div className="border rounded">
       <div className="p-3 bg-light border rounded">
         <h5 className="fw-bold mb-1">{titulo}</h5>
@@ -309,10 +311,10 @@ const CNC = ({
             <div className="p-3 bg-light border rounder">
               {trabajoDefinido ? (
                 <TablaCNC
-									pmtData={localRows}
-									onLocalUpdate={(id, cortado, listo) =>
-										setLocalRows(prev => prev.map(r => r.id_pmt === id ? { ...r, cortado, listo } : r))
-									}
+                  pmtData={localRows}
+                  onLocalUpdate={(id, cortado, listo) =>
+                    setLocalRows(prev => prev.map(r => r.id_pmt === id ? { ...r, cortado, listo } : r))
+                  }
                   esTaller={false}
                 />
               ) : (

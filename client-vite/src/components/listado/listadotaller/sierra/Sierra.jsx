@@ -3,7 +3,6 @@ import { api } from "../../../../context/api";
 import SelectTriple from "../SelectTriple";
 import TablaSierra from "./TablaSierra";
 import { useAuth } from "../../../../context/AuthContext";
-import Swal from "sweetalert2";
 
 const Sierra = ({
   areaKey,
@@ -24,9 +23,6 @@ const Sierra = ({
   reverseSecundario,
   setReverseSecundario,
   puedeVer = false,
-  trabajoId,
-  estadoTrabajo,
-  setEstadoTrabajo,
 }) => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [conjuntosPorEquipo, setConjuntosPorEquipo] = useState({});
@@ -35,11 +31,6 @@ const Sierra = ({
   const { hasRole } = useAuth();
   const esTaller = hasRole && hasRole("taller");
   const [localRows, setLocalRows] = useState(Array.isArray(pmtData) ? pmtData : []);
-
-  const todosListos = React.useMemo(
-    () => localRows.length > 0 && localRows.every(r => r.listo),
-    [localRows]
-  );
 
   const aliveRef = useRef(true);
   const areaRef = useRef(areaKey);
@@ -179,24 +170,24 @@ const Sierra = ({
       const nuevasOpciones = {};
       for (let index = 0; index < combinaciones.length; index++) {
         const equipoId = combinaciones[index].equipo?.value;
-        if (!equipoId) { 
-          nuevasOpciones[index] = []; 
-          continue; 
+        if (!equipoId) {
+          nuevasOpciones[index] = [];
+          continue;
         }
-        
+
         const conjuntosExistentes = conjuntosPorEquipo[equipoId] || [];
-        
+
         const seleccionados = combinaciones
           .filter((_, i) => i !== index)
           .filter(combo => combo.equipo?.value === equipoId && combo.conjuntos)
           .map(combo => combo.conjuntos.value);
-        
+
         const opcionesDisponibles = conjuntosExistentes
           .filter(cj => !seleccionados.includes(cj))
           .map(cj => ({ value: cj, label: cj }));
-        
+
         nuevasOpciones[index] = [
-          { value: "_ALL_", label: "Todos" }, 
+          { value: "_ALL_", label: "Todos" },
           ...opcionesDisponibles
         ];
       }
@@ -208,6 +199,7 @@ const Sierra = ({
   useEffect(() => { areaRef.current = areaKey; }, [areaKey]);
   useEffect(() => () => { aliveRef.current = false; }, []);
 
+  // Obtener PMT usando endpoint /all (sin paginación)
   const obtenerPMTData = useCallback(async () => {
     const myArea = areaRef.current;
     try {
@@ -242,8 +234,19 @@ const Sierra = ({
     obtenerPMTData();
   }, [trabajoDefinido, obtenerPMTData, refreshToken]);
 
+  // Polling interno para recargar datos cada 5 segundos (fallback si socket no funciona)
+  useEffect(() => {
+    if (!trabajoDefinido) return;
+    
+    const intervalId = setInterval(() => {
+      obtenerPMTData();
+    }, 5000);
+
+    return () => clearInterval(intervalId);
+  }, [trabajoDefinido, obtenerPMTData]);
+
   const actualizarLista = async () => {
-    await obtenerPMTData({ showSpinner: "none" });
+    await obtenerPMTData();
   };
 
   useEffect(() => {
@@ -266,7 +269,6 @@ const Sierra = ({
     fetchConjuntosPorEquipo();
   }, [combinaciones]);
 
-
   useEffect(() => {
     const cargarEquiposFaltantes = async () => {
       for (const combo of combinaciones) {
@@ -287,75 +289,10 @@ const Sierra = ({
     cargarEquiposFaltantes();
   }, [combinaciones, equiposPorOt, setEquiposPorOt]);
 
-  const handleTerminarTrabajo = async () => {
-    if (!trabajoId) return;
-
-    const result = await Swal.fire({
-      title: esTaller ? '¿Enviar a revisión?' : '¿Terminar trabajo?',
-      text: esTaller 
-            ? "El trabajo será enviado a revisión y los botones se bloquearán."
-            : "El trabajo será marcado como completado.",
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonColor: '#3085d6',
-      cancelButtonColor: '#d33',
-      confirmButtonText: esTaller ? 'Enviar a revisión' : 'Sí, completar',
-      cancelButtonText: 'Cancelar'
-    });
-
-    if (!result.isConfirmed) return;
-
-    try {
-
-      const nuevoEstado = esTaller ? 'en_revision' : 'completado';
-
-      await api.patch(`/trabajo-taller/${trabajoId}/estado`, { estado: nuevoEstado });
-
-      setEstadoTrabajo(nuevoEstado);
-
-      Swal.fire({
-        icon: 'success',
-        title: esTaller ? '¡Enviado a Revisión!' : '¡Trabajo Completado!',
-        text: esTaller 
-          ? 'El trabajo ha sido enviado a revisión' 
-          : 'El trabajo ha sido completado',
-        timer: 2000,
-        showConfirmButton: false
-      });
-    } catch (err) {
-      console.error(err);
-      Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: `No se pudo ${esTaller ? 'enviar a revisión' : 'completar'} el trabajo`,
-        confirmButtonText: 'Entendido'
-      })
-    }
-  };
-
-  const botonesDeshabilitados = esTaller && ['completado', 'en_revision'].includes(estadoTrabajo);
-
-
   return (
     <div className="border rounded">
       <div className="p-3 bg-light border rounded">
-        <h5 className="fw-bold mb-0">{titulo}</h5>
-        {trabajoDefinido && estadoTrabajo && (
-          <>
-            {estadoTrabajo === 'completado' && (
-              <span className="badge bg-success">Trabajo Completado</span>
-            )}
-            {estadoTrabajo === 'en_revision' &&(
-              <span className="badge bg-warning text-dark">En revisión</span>
-            )}
-            {estadoTrabajo === 'en_progreso' && (
-              <span className="badge bg-primary">En Progreso</span>
-            )}
-            {estadoTrabajo === 'pendiente' && (
-              <span className="badge bg-secondary">Pendiente</span>
-            )}
-          </>
-        )}
+        <h5 className="fw-bold mb-1">{titulo}</h5>
       </div>
 
       <div className="rounded-bottom mt-3">
@@ -398,7 +335,7 @@ const Sierra = ({
                     disabled={!haySeleccionValida}
                     onClick={() => {
                       setTrabajoDefinido(true);
-                      obtenerPMTData({ showSpinner: "force" });
+                      obtenerPMTData();
                     }}
                   >
                     Previsualizar Trabajo
@@ -409,7 +346,6 @@ const Sierra = ({
 
             <div className="p-3 bg-light border rounded">
               {trabajoDefinido ? (
-              <>
                 <TablaSierra
                   pmtData={localRows}
                   onLocalUpdate={(id, cortado, listo) => {
@@ -428,48 +364,7 @@ const Sierra = ({
                   setReverseSecundario={setReverseSecundario}
                   getOtLabel={getOtLabel}
                   getEquipoLabel={getEquipoLabel}
-                  estadoTrabajo={estadoTrabajo}
                 />
-
-                {estadoTrabajo === 'en_revision' &&(
-                  <div className="mt-3 d-flex justify-content-end gap-2">
-                    <button
-                      type="button"
-                      className="btn btn-warning"
-                      onClick={async ()=>{
-                        try {
-                          await api.patch(`/trabajo-taller/${trabajoId}/estado`, {estado: 'en_progreso'});
-                          setEstadoTrabajo('en_progreso');
-                          Swal.fire({
-                            icon: 'info',
-                            title: 'Trabajo Devuelto',
-                            text: 'El trabajo ha sido devuelto a "En progreso"',
-                            timer: 2000,
-                            showConfirmButton: false
-                          });
-                        } catch (err){
-                          console.error(err);
-                          Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'No se pudo devolver el trabajo',
-                            confirmButtonText: 'Entendido'
-                          });
-                        }
-                      }}
-                      >
-                      Devolver a Taller
-                    </button>
-                    <button
-                      type= "button"
-                      className="btn btn-success"
-                      onClick={handleTerminarTrabajo}
-                    >
-                      Confirmar Completado
-                    </button>
-                  </div>
-                )}              
-              </>
 
               ) : (
                 <span className="text-muted">
@@ -502,21 +397,8 @@ const Sierra = ({
                   setReverseSecundario={setReverseSecundario}
                   getOtLabel={getOtLabel}
                   getEquipoLabel={getEquipoLabel}
-                  estadoTrabajo={estadoTrabajo}
                 />
 
-                <div className="mt-3 d-flex justify-content-end">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={!todosListos || estadoTrabajo === 'completado' || estadoTrabajo === 'en_revision'}
-                    onClick={handleTerminarTrabajo}
-                  >
-                    {estadoTrabajo === 'en_revision' ? 'En Revisión':
-                     estadoTrabajo === 'completado' ? 'Trabajo Completado':
-                     'Enviar a Revisión'}
-                  </button>
-                </div>
               </>
             ) : (
               <div className="text-muted">Aún no hay trabajo asignado para esta sección.</div>

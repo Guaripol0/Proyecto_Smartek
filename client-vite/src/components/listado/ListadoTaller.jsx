@@ -1,14 +1,12 @@
-import React, { useEffect, useMemo, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import Sierra from "./listadotaller/sierra/Sierra";
 import CNC from './listadotaller/cnc/CNC';
 import Pmt_MH from './listadotaller/pmt-mh/Pmt_MH';
-import TrabajosCompletados from './TrabajosCompletados';
 import '../../css/Tables.css';
 import { useAuth } from '../../context/AuthContext';
 import { upsertTrabajo, obtenerActivas } from '../../context/trabajoTallerApi';
 import { api } from '../../context/api';
 import { io } from 'socket.io-client';
-import Swal from 'sweetalert2';
 
 const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }) => {
   const { hasRole, loading, usuario: authUser } = useAuth();
@@ -23,21 +21,33 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
   const puedeVerSupervisor = esSupervisor && !!operarioId;
 
   const lastSigRef = useRef("");
-  const estadoRef = useRef(estadoTallerPMT);
   const [reloadPMT, setReloadPMT] = useState({ sierra1: 0, sierra2: 0 });
-  const [pollInterval, setPollInterval] = useState(6000);
-  const consecutiveNoChangesRef = useRef(0);
 
-  const SOCKET_URL = (import.meta.env.VITE_API_BASE
-    ?? api?.defaults?.baseURL
-    ?? '/api'
-  ).replace(/\/+$/, '');
+  // Socket URL: usar variable específica o construir desde la base
+  // En producción, el socket suele estar en la raíz del dominio, no en /api
+  const getSocketUrl = () => {
+    // 1. Variable específica para socket (recomendado)
+    if (import.meta.env.VITE_SOCKET_URL) {
+      return import.meta.env.VITE_SOCKET_URL;
+    }
+    
+    // 2. Extraer origen de la API base
+    const apiBase = import.meta.env.VITE_API_BASE || api?.defaults?.baseURL || '';
+    
+    // Si es una URL completa, extraer solo el origen (sin /api)
+    try {
+      const url = new URL(apiBase, window.location.origin);
+      return url.origin; // Solo el origen, sin path
+    } catch {
+      // Si es relativa o no parseable, usar el origen actual
+      return window.location.origin;
+    }
+  };
 
-  useEffect(()=>{
-    estadoRef.current = estadoTallerPMT;
-  }, [estadoTallerPMT]);
+  const SOCKET_URL = getSocketUrl();
+  const socketEnabledRef = useRef(true); // Para desactivar si falla mucho
 
-  const signTrabajos = useCallback((trabajos = []) => {
+  const signTrabajos = (trabajos = []) => {
     return trabajos
       .map(t => {
         const head = `${t.trabajo.id_trabajo}|${t.trabajo.area}|${t.trabajo.estado}|${t.trabajo.updated_at}`;
@@ -48,13 +58,11 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       })
       .sort()
       .join(';');
-  },[]);
+  };
 
   const sierraState = estadoTallerPMT;
 
-  const crearBase = useCallback(() => ({
-    trabajoId: null,
-    estadoTrabajo: 'pendiente',
+  const crearBase = () => ({
     combinaciones: [{ ot: null, equipo: null, conjuntos: null }],
     equiposPorOt: {},
     pmtData: [],
@@ -64,10 +72,10 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     reverseSecundario: false,
     filtroConjunto: "",
     conjuntosDisponibles: []
-  }), []);
+  });
 
-  const normalizeCombos = useCallback((combos = []) => {
-    return combos.slice().sort((a, b) => {
+  const normalizeCombos = (combos = []) =>
+    combos.slice().sort((a, b) => {
       const ao = a.ot?.value ?? 0, bo = b.ot?.value ?? 0;
       if (ao !== bo) return ao - bo;
       const ae = a.equipo?.value ?? 0, be = b.equipo?.value ?? 0;
@@ -75,9 +83,8 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       const ac = a.conjuntos?.value ?? '', bc = b.conjuntos?.value ?? '';
       return ac.localeCompare(bc);
     });
-  }, []);
 
-  const sameCombos = useCallback((a = [], b = []) => {
+  const sameCombos = (a = [], b = []) => {
     const na = normalizeCombos(a), nb = normalizeCombos(b);
     if (na.length !== nb.length) return false;
     for (let i = 0; i < na.length; i++) {
@@ -87,9 +94,9 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       if (x.ot?.value !== y.ot?.value || x.equipo?.value !== y.equipo?.value || cx !== cy) return false;
     }
     return true;
-  }, [normalizeCombos]);
+  };
 
-  const mapTrabajosToEstado = useCallback((trabajos) => {
+  const mapTrabajosToEstado = (trabajos) => {
     const base = { sierra1: crearBase(), sierra2: crearBase(), CNC: crearBase() };
     for (const pack of trabajos || []) {
       const area = pack.trabajo.area;
@@ -106,12 +113,10 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       if (ordenados.length) {
         destino.combinaciones = ordenados;
         destino.trabajoDefinido = true;
-        destino.trabajoId = pack.trabajo.id_trabajo;
-        destino.estadoTrabajo = pack.trabajo.estado;
       }
     }
     return base;
-  }, [crearBase, normalizeCombos]);
+  };
 
   useEffect(() => {
     if (!esSupervisor) return;
@@ -119,16 +124,12 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       ...prev,
       sierra1: {
         ...prev.sierra1,
-        trabajoId: null,
-        estadoTrabajo: 'pendiente',
         combinaciones: [{ ot: null, equipo: null, conjuntos: null }],
         pmtData: [],
         trabajoDefinido: false
       },
       sierra2: {
         ...prev.sierra2,
-        trabajoId: null,
-        estadoTrabajo: 'pendiente',
         combinaciones: [{ ot: null, equipo: null, conjuntos: null }],
         pmtData: [],
         trabajoDefinido: false
@@ -138,11 +139,10 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
   }, [esSupervisor, operarioId, setEstadoTallerPMT]);
 
   useEffect(() => {
-    if (!esSupervisor) return;
     let cancelado = false;
-
     const fetchOperarios = async () => {
       try {
+        if (!esSupervisor) return;
         const { data } = await api.get('/usuarios/taller');
         if (!cancelado) setOperarios(data.usuarios || []);
       } catch (err) {
@@ -159,11 +159,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
     const cargar = async () => {
       try {
-        const { data } = await obtenerActivas({
-          usuario: Number(operarioId),
-          incluirCompletados: false 
-        });
-
+        const { data } = await obtenerActivas({ usuario: Number(operarioId), incluirCompletados: true });
         const sig = signTrabajos(data.trabajos);
         if (sig === lastSigRef.current) return;
         lastSigRef.current = sig;
@@ -175,10 +171,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
           for (const k of ['sierra1', 'sierra2']) {
             const prevComb = prev[k]?.combinaciones || [];
             const nextComb = next[k]?.combinaciones || [];
-            const prevEstado = prev[k]?.estadoTrabajo;
-            const nextEstado = next[k]?.estadoTrabajo;
-
-            if (!sameCombos(prevComb, nextComb) || prevEstado !== nextEstado) {
+            if (!sameCombos(prevComb, nextComb)) {
               out[k] = { ...prev[k], ...next[k], trabajoDefinido: nextComb.length > 0 };
               changed = true;
             }
@@ -193,8 +186,9 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     cargar();
     const id = setInterval(() => !stopped && cargar(), 6000);
     return () => { stopped = true; clearInterval(id); };
-  }, [esSupervisor, operarioId, setEstadoTallerPMT, signTrabajos, mapTrabajosToEstado, sameCombos]);
+  }, [esSupervisor, operarioId, setEstadoTallerPMT]);
 
+  // Efecto para cargar datos iniciales del taller (sin socket)
   useEffect(() => {
     if (loading || !esTaller) return;
 
@@ -203,29 +197,14 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
     let stopped = false;
 
-    const tick = async (isInitial = false) => {
+    const cargarDatosIniciales = async () => {
       try {
-        const { data } = await obtenerActivas({ 
-          usuario: userId, 
-          incluirCompletados: false 
-        });
-
+        const { data } = await obtenerActivas({ usuario: userId, incluirCompletados: true });
         const sig = signTrabajos(data.trabajos);
-
         if (sig === lastSigRef.current) {
-          consecutiveNoChangesRef.current++;
-
-          if (consecutiveNoChangesRef.current > 5){
-            setPollInterval(10000);
-          }
-
-          if (!stopped && !asignLoaded) setAsignLoaded(true);
+          if (!stopped) setAsignLoaded(true);
           return;
         }
-
-        consecutiveNoChangesRef.current = 0;
-        setPollInterval(3000);
-
         lastSigRef.current = sig;
         const next = mapTrabajosToEstado(data.trabajos);
 
@@ -235,118 +214,171 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
           for (const key of Object.keys(next)) {
             const prevComb = prev[key]?.combinaciones ?? [];
             const nextComb = next[key]?.combinaciones ?? [];
-            const prevEstado = prev[key]?.estadoTrabajo;
-            const nextEstado = next[key]?.estadoTrabajo;
-            
-            if (!sameCombos(prevComb, nextComb) || prevEstado !== nextEstado) {
+            if (!sameCombos(prevComb, nextComb)) {
               out[key] = { ...prev[key], ...next[key] };
               changed = true;
             }
           }
           return changed ? out : prev;
         });
-      } catch (err){
-        console.error("Error enpolling:", err);
       } finally {
-        if (!stopped && !asignLoaded && isInitial) setAsignLoaded(true);
+        if (!stopped) setAsignLoaded(true);
       }
     };
 
-    const socket = io(SOCKET_URL, {
-      transports: ["websocket", "polling"],
-      withCredentials: true,
-      path: "/socket.io",
-      reconnection: true,
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1000
-    });
+    cargarDatosIniciales();
 
-    socket.emit('join', { userId, areas: ['sierra1', 'sierra2'] });
+    return () => { stopped = true; };
+  }, [loading, esTaller, authUser, setEstadoTallerPMT]);
 
-    socket.on('trabajo.update', ({ area }) => {
-      console.log('[Socket] trabajo.update:', area);
-      setReloadPMT(prev => ({ ...prev, [area]: (prev[area] || 0) + 1 }));
-      tick();
-      consecutiveNoChangesRef.current = 0;
-      setPollInterval(3000);
-    });
-
-    socket.on('pmt.update', ({ area }) => {
-      console.log('[Socket] pmt.update:', area);
-      setReloadPMT(prev => ({ ...prev, [area]: (prev[area] || 0) + 1 }));
-    });
-
-    socket.on('connect', ()=> {
-      console.log('[Socket] Conectado');
-      tick();
-    });
-
-    socket.on('disconnect', () => {
-      console.log('[Socket] Desconectado');
-    });
-
-    socket.on('error', (error) => {
-      console.error('[Socket] Error:', error);
-    });
-
-    tick(true);
-    const intervalId = setInterval(() => !stopped && tick(), pollInterval);
-
-    return () => { 
-      stopped = true; 
-      clearInterval(intervalId); 
-      socket.disconnect(); 
-    };
-  }, [
-    loading, 
-    esTaller, 
-    authUser, 
-    asignLoaded, 
-    setEstadoTallerPMT,
-    pollInterval,
-    signTrabajos,
-    mapTrabajosToEstado,
-    sameCombos
-  ]);
-
+  // Efecto para socket y polling del taller
   useEffect(() => {
-    if (!esSupervisor) return;
+    if (loading || !esTaller || !asignLoaded) return;
 
-    const socket = io(SOCKET_URL, {
-      transports: ["websocket", "polling"],
-      withCredentials: true,
-      path: "/socket.io"
-    });
+    const userId = authUser?.sub || authUser?.id || authUser?.id_usuario;
+    if (!userId) return;
 
-    const handlePmtUpdate = ({ area, ot_id, equipo_id, conjunto }) => {
-      const combos = estadoRef.current?.[area]?.combinaciones || [];
-      const match = combos.some(c => {
-        const sameOT = c.ot?.value === Number(ot_id);
-        const sameEQ = c.equipo?.value === Number(equipo_id);
-        const sameCJ = !c.conjuntos || c.conjuntos.value === conjunto || conjunto == null;
-        return sameOT && sameEQ && sameCJ;
+    let stopped = false;
+    let socket = null;
+    let failCount = 0;
+    const MAX_FAILS = 3;
+
+    const tick = async () => {
+      if (stopped) return;
+      try {
+        const { data } = await obtenerActivas({ usuario: userId, incluirCompletados: true });
+        const sig = signTrabajos(data.trabajos);
+        if (sig === lastSigRef.current) return;
+        lastSigRef.current = sig;
+        const next = mapTrabajosToEstado(data.trabajos);
+
+        setEstadoTallerPMT(prev => {
+          let changed = false;
+          const out = { ...prev };
+          for (const key of Object.keys(next)) {
+            const prevComb = prev[key]?.combinaciones ?? [];
+            const nextComb = next[key]?.combinaciones ?? [];
+            if (!sameCombos(prevComb, nextComb)) {
+              out[key] = { ...prev[key], ...next[key] };
+              changed = true;
+            }
+          }
+          return changed ? out : prev;
+        });
+      } catch (err) {
+        console.error("Error en tick:", err);
+      }
+    };
+
+    // Intentar conectar socket solo si está habilitado
+    if (socketEnabledRef.current) {
+      try {
+        socket = io(SOCKET_URL, {
+          transports: ["websocket", "polling"],
+          withCredentials: true,
+          path: "/socket.io",
+          reconnectionAttempts: 3,
+          reconnectionDelay: 2000,
+          timeout: 5000,
+        });
+
+        socket.on('connect', () => {
+          failCount = 0;
+          socket.emit('join', { userId, areas: ['sierra1', 'sierra2'] });
+        });
+
+        socket.on('connect_error', (err) => {
+          failCount++;
+          if (failCount >= MAX_FAILS) {
+            console.warn('Socket deshabilitado después de múltiples fallos. Usando solo polling.');
+            socketEnabledRef.current = false;
+            socket?.disconnect();
+          }
+        });
+
+        socket.on('trabajo.update', ({ area }) => {
+          setReloadPMT(prev => ({ ...prev, [area]: (prev[area] || 0) + 1 }));
+          tick();
+        });
+
+        socket.on('pmt.update', ({ area }) => {
+          setReloadPMT(prev => ({ ...prev, [area]: (prev[area] || 0) + 1 }));
+        });
+      } catch (err) {
+        console.warn('Error creando socket, usando solo polling:', err);
+        socketEnabledRef.current = false;
+      }
+    }
+
+    // Polling como fallback (siempre activo)
+    const intervalId = setInterval(tick, 6000);
+
+    return () => {
+      stopped = true;
+      clearInterval(intervalId);
+      socket?.disconnect();
+    };
+  }, [loading, esTaller, asignLoaded, authUser, setEstadoTallerPMT, SOCKET_URL]);
+
+  const estadoRef = useRef(estadoTallerPMT);
+  useEffect(() => { estadoRef.current = estadoTallerPMT; }, [estadoTallerPMT]);
+
+  // Socket para supervisor
+  useEffect(() => {
+    if (!esSupervisor || !socketEnabledRef.current) return;
+
+    let socket = null;
+    let failCount = 0;
+    const MAX_FAILS = 3;
+
+    try {
+      socket = io(SOCKET_URL, {
+        transports: ["websocket", "polling"],
+        withCredentials: true,
+        path: "/socket.io",
+        reconnectionAttempts: 3,
+        reconnectionDelay: 2000,
+        timeout: 5000,
       });
 
-      if (!match) return;
-      setReloadPMT(prev => ({ ...prev, [area]: (prev[area] || 0) + 1 }));
-    };
+      socket.on('connect_error', (err) => {
+        failCount++;
+        if (failCount >= MAX_FAILS) {
+          console.warn('Socket supervisor deshabilitado. Usando solo polling.');
+          socketEnabledRef.current = false;
+          socket?.disconnect();
+        }
+      });
 
-    socket.on("pmt.update", handlePmtUpdate);
-    socket.on('connect', () => console.log('[Socket Supervisor] Conectado'));
-    socket.on('disconnect', () => console.log('[Socket Supervisor] Desconectado'));
+      const handlePmtUpdate = ({ area, ot_id, equipo_id, conjunto }) => {
+        const combos = estadoRef.current?.[area]?.combinaciones || [];
+        const match = combos.some(c => {
+          const sameOT = c.ot?.value === Number(ot_id);
+          const sameEQ = c.equipo?.value === Number(equipo_id);
+          const sameCJ = !c.conjuntos || c.conjuntos.value === conjunto || conjunto == null;
+          return sameOT && sameEQ && sameCJ;
+        });
+        if (!match) return;
 
-    return () => { 
-      socket.off("pmt.update", handlePmtUpdate); 
-      socket.disconnect(); 
+        setReloadPMT(prev => ({ ...prev, [area]: (prev[area] || 0) + 1 }));
+      };
+
+      socket.on("pmt.update", handlePmtUpdate);
+    } catch (err) {
+      console.warn('Error creando socket supervisor:', err);
+    }
+
+    return () => {
+      socket?.disconnect();
     };
   }, [esSupervisor, SOCKET_URL]);
 
   const combosActuales = useMemo(() => {
     const key = pestanaActiva === 'CNC' ? 'CNC' : pestanaActiva;
-    return estadoTallerPMT[key]?.combinaciones || [];
-  }, [pestanaActiva, estadoTallerPMT]);
+    return sierraState[key]?.combinaciones || [];
+  }, [pestanaActiva, sierraState]);
 
-  const combosToItems = useCallback((combinaciones) => {
+  const combosToItems = (combinaciones) => {
     const byKey = new Map();
     for (const c of combinaciones) {
       const otId = c.ot?.value;
@@ -354,25 +386,16 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       if (!otId || !eqId) continue;
       const k = `${otId}:${eqId}`;
       const bucket = byKey.get(k) ?? { ot_id: otId, equipo_id: eqId, conjuntos: [], anyAll: false };
-      if (!c.conjuntos) bucket.anyAll = true; 
-      else bucket.conjuntos.push(c.conjuntos.value);
+      if (!c.conjuntos) bucket.anyAll = true; else bucket.conjuntos.push(c.conjuntos.value);
       byKey.set(k, bucket);
     }
     const items = [];
     for (const b of byKey.values()) {
-      if (b.anyAll) {
-        items.push({ ot_id: b.ot_id, equipo_id: b.equipo_id, todos_conjuntos: true });
-      } else { 
-        items.push({ 
-          ot_id: b.ot_id, 
-          equipo_id: b.equipo_id, 
-          todos_conjuntos: false, 
-          conjuntos: [...new Set(b.conjuntos)] 
-        });
-      }
+      if (b.anyAll) items.push({ ot_id: b.ot_id, equipo_id: b.equipo_id, todos_conjuntos: true });
+      else items.push({ ot_id: b.ot_id, equipo_id: b.equipo_id, todos_conjuntos: false, conjuntos: [...new Set(b.conjuntos)] });
     }
     return items;
-  },[]);
+  };
 
   const puedeAsignar = esSupervisor && combosToItems(combosActuales).length > 0 && operarioId;
 
@@ -381,102 +404,33 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       setAsignando(true);
       const items = combosToItems(combosActuales);
       const area = pestanaActiva;
-
-      const response = await upsertTrabajo({
-        usuario_taller_id: Number(operarioId),
-        area,
-        items,
-        mode: "replace"
-      });
-
-      lastSigRef.current = "";
-
-      const { data } = await obtenerActivas({
-        usuario: Number(operarioId),
-        incluirCompletados: false
-      })
-
-      const next = mapTrabajosToEstado(data.trabajos);
-      setEstadoTallerPMT(prev => {
-        const out = { ...prev };
-        for (const k of ['sierra1', 'sierra2']) {
-          out[k] = { 
-            ...prev[k], 
-            ...next[k], 
-            trabajoDefinido: next[k].combinaciones.length > 0 };
-        }
-        return out;
-      });
-
-      if (response.data.itemsCompletados && response.data.itemsCompletados.length > 0) {
-        Swal.fire({
-          icon: 'warning',
-          title: 'Trabajo Asignado con Advertencias',
-          html: `
-            <p>${response.data.mensaje}</p>
-            <hr>
-            <p><strong>Items omitidos:</strong></p>
-            <ul style="text-align: left;">
-              ${response.data.itemsCompletados.map(item => `<li>${item}</li>`).join('')}
-            </ul>  
-          `,
-          confirmButtonText: 'Entendido'
-        });
-      } else {
-        Swal.fire({
-          icon: 'success',
-          title: '¡Trabajo Asignado!',
-          text: `Trabajo asignado existosamente`,
-          timer: 2000,
-          showConfirmButton: false
-        });
-      }
-    } catch (error) {
-      if (error.response?.data?.error === 'TODOS_ITEMS_COMPLETADOS'){
-        Swal.fire({
-          icon: 'error',
-          title: 'No se puede asignar',
-          html: `
-            <p>${error.response.data.message}</p>
-            <hr>
-            <p><strong>Items Completados:</strong></p>
-            <ul style="text-align: left;">
-              ${error.response.data.itemsCompletados.map(item => `<li>${item}</li>`).join('')}
-            </ul>
-          `,
-          confirmButtonText: 'Entendido'
-        });
-      } else {
-        Swal.fire({
-          icon: 'error',
-          title: 'Error',
-          text: 'No se pudo asignar el trabajo',
-          confirmButtonText: 'Entendido'
-        });
-      }
+      await upsertTrabajo({ usuario_taller_id: Number(operarioId), area, items, mode: "replace" });
+      alert(`Trabajo asignado al operario ${operarioId}`);
+    } catch {
+      alert("No se pudo asignar el trabajo");
     } finally {
       setAsignando(false);
     }
   };
 
-  const setEquiposPorOtCNC = useCallback((updater) => {
+  const setEquiposPorOtCNC = (updater) => {
     setEstadoTallerPMT(prev => {
       const anterior = typeof updater === "function" ? updater(prev.CNC.equiposPorOt) : updater;
       return { ...prev, CNC: { ...prev.CNC, equiposPorOt: anterior } };
     });
-  }, [setEstadoTallerPMT]);
+  };
 
-  const updateCampoCNC = useCallback((campo, valor) => {
+  const updateCampoCNC = (campo, valor) => {
     setEstadoTallerPMT(prev => ({ ...prev, CNC: { ...prev.CNC, [campo]: valor } }));
-  }, [setEstadoTallerPMT]);
+  };
 
-  const updateCampoSierra = useCallback((key, campo, valor) => {
+  const updateCampoSierra = (key, campo, valor) => {
     setEstadoTallerPMT(prev => ({ ...prev, [key]: { ...prev[key], [campo]: valor } }));
-  }, [setEstadoTallerPMT]);
+  };
 
-  const obtenerNombreLegible = useCallback((key) => `Sierra ${key.replace("sierra", "")}`, []);
+  const obtenerNombreLegible = (key) => `Sierra ${key.replace("sierra", "")}`;
 
-  const setPmtDataMap = useMemo(() => ({
+  const setPmtDataMap = React.useMemo(() => ({
     sierra1: (updater) => setEstadoTallerPMT(prev => {
       const prevVal = prev.sierra1.pmtData;
       const nextVal = typeof updater === 'function' ? updater(prevVal) : updater;
@@ -552,7 +506,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
           {subSeccionTaller === 'pmt' && (
             <>
               <ul className="nav nav-tabs">
-                {Object.keys(estadoTallerPMT).filter(k => k.startsWith('sierra')).map(key => (
+                {Object.keys(sierraState).filter(k => k.startsWith('sierra')).map(key => (
                   <li className="nav-item" key={key}>
                     <button
                       className={`nav-link ${pestanaActiva === key ? 'active' : ""}`}
@@ -591,48 +545,45 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
                     })
                   }
                   titulo={obtenerNombreLegible(pestanaActiva)}
-                  trabajoDefinido={estadoTallerPMT[pestanaActiva].trabajoDefinido}
+                  trabajoDefinido={sierraState[pestanaActiva].trabajoDefinido}
                   setTrabajoDefinido={val => updateCampoSierra(pestanaActiva, "trabajoDefinido", val)}
-                  pmtData={estadoTallerPMT[pestanaActiva].pmtData}
+                  pmtData={sierraState[pestanaActiva].pmtData}
                   setPmtData={setPmtDataMap[pestanaActiva]}
-                  reverseCaracteristicas={estadoTallerPMT[pestanaActiva].reverseCaracteristicas}
+                  reverseCaracteristicas={sierraState[pestanaActiva].reverseCaracteristicas}
                   setReverseCaracteristicas={val => updateCampoSierra(pestanaActiva, "reverseCaracteristicas", val)}
-                  campoOrdenSecundario={estadoTallerPMT[pestanaActiva].campoOrdenSecundario}
+                  campoOrdenSecundario={sierraState[pestanaActiva].campoOrdenSecundario}
                   setCampoOrdenSecundario={val => updateCampoSierra(pestanaActiva, "campoOrdenSecundario", val)}
-                  reverseSecundario={estadoTallerPMT[pestanaActiva].reverseSecundario}
+                  reverseSecundario={sierraState[pestanaActiva].reverseSecundario}
                   setReverseSecundario={val => updateCampoSierra(pestanaActiva, "reverseSecundario", val)}
-                  filtroConjunto={estadoTallerPMT[pestanaActiva].filtroConjunto}
+                  filtroConjunto={sierraState[pestanaActiva].filtroConjunto}
                   setFiltroConjunto={(val) => updateCampoSierra(pestanaActiva, "filtroConjunto", val)}
-                  conjuntosDisponibles={estadoTallerPMT[pestanaActiva].conjuntosDisponibles}
+                  conjuntosDisponibles={sierraState[pestanaActiva].conjuntosDisponibles}
                   setConjuntosDisponibles={(val) => updateCampoSierra(pestanaActiva, "conjuntosDisponibles", val)}
                   puedeVer={esTaller || puedeVerSupervisor}
                   seleccionadoId={operarioId}
-                  trabajoId={estadoTallerPMT[pestanaActiva].trabajoId}
-                  estadoTrabajo={estadoTallerPMT[pestanaActiva].estadoTrabajo}
-                  setEstadoTrabajo={val => updateCampoSierra(pestanaActiva, "estadoTrabajo", val)}
                 />
               )}
 
               {!esTaller && pestanaActiva === 'CNC' && (
                 <CNC
-                  combinaciones={estadoTallerPMT.CNC.combinaciones}
+                  combinaciones={sierraState.CNC.combinaciones}
                   setCombinaciones={val => updateCampoCNC("combinaciones", val)}
-                  equiposPorOt={estadoTallerPMT.CNC.equiposPorOt}
+                  equiposPorOt={sierraState.CNC.equiposPorOt}
                   setEquiposPorOt={(updater) => setEquiposPorOtCNC(updater)}
                   titulo="CNC"
-                  trabajoDefinido={estadoTallerPMT.CNC.trabajoDefinido}
+                  trabajoDefinido={sierraState.CNC.trabajoDefinido}
                   setTrabajoDefinido={val => updateCampoCNC("trabajoDefinido", val)}
-                  pmtData={estadoTallerPMT.CNC.pmtData}
+                  pmtData={sierraState.CNC.pmtData}
                   setPmtData={val => updateCampoCNC("pmtData", val)}
-                  reverseCaracteristicas={estadoTallerPMT.CNC.reverseCaracteristicas}
+                  reverseCaracteristicas={sierraState.CNC.reverseCaracteristicas}
                   setReverseCaracteristicas={val => updateCampoCNC("reverseCaracteristicas", val)}
-                  campoOrdenSecundario={estadoTallerPMT.CNC.campoOrdenSecundario}
+                  campoOrdenSecundario={sierraState.CNC.campoOrdenSecundario}
                   setCampoOrdenSecundario={val => updateCampoCNC("campoOrdenSecundario", val)}
-                  reverseSecundario={estadoTallerPMT.CNC.reverseSecundario}
+                  reverseSecundario={sierraState.CNC.reverseSecundario}
                   setReverseSecundario={val => updateCampoCNC("reverseSecundario", val)}
-                  filtroConjunto={estadoTallerPMT.CNC.filtroConjunto}
+                  filtroConjunto={sierraState.CNC.filtroConjunto}
                   setFiltroConjunto={(val) => updateCampoCNC("filtroConjunto", val)}
-                  conjuntosDisponibles={estadoTallerPMT.CNC.conjuntosDisponibles}
+                  conjuntosDisponibles={sierraState.CNC.conjuntosDisponibles}
                   setConjuntosDisponibles={(val) => updateCampoCNC("conjuntosDisponibles", val)}
                 />
               )}
@@ -642,11 +593,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
           {subSeccionTaller === 'mh' && esSupervisor && (
             <Pmt_MH />
           )}
-
-          {subSeccionTaller === 'historial' && esSupervisor && (
-            <TrabajosCompletados />
-          )}
-
         </div>
       </div>
     </div>

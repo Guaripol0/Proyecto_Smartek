@@ -68,21 +68,9 @@ export const get_pmtByEquipoIdAll = async (req, res) => {
     const queryFiltro = filtros.length > 0 ? `AND ${filtros.join(" AND ")}` : "";
 
     const result = await pool.query(
-      `SELECT 
-       p.*,
-       l.id_equipo,
-       COALESCE(
-        UPPER(
-          CONCAT(
-            SUBSTRING(SPLIT_PART(u.nombre_usuario, ' ', 1), 1, 1),
-            SUBSTRING(SPLIT_PART(u.nombre_usuario, ' ', 2), 1, 1)
-          )
-        ),
-        'N/A'
-       ) AS ingresa_iniciales
+      `SELECT p.*, l.id_equipo
        FROM pmt p
        JOIN listado l ON p.id_listado = l.id_listado
-       LEFT JOIN usuario u ON u.id_usuario = p.ingresa
        WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}
        ORDER BY p.id_pmt ASC`,
       valores
