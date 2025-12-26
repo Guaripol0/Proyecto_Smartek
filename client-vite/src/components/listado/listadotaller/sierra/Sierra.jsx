@@ -207,8 +207,8 @@ const Sierra = ({
 
       const resps = await Promise.all(
         combosValid.map(c =>
-          api.get(`/listado/pmt/${c.equipo.value}/paged?page=1&limit=100`)
-            .then(r => ({ datos: r.data.data, otId: c.ot.value, eqId: c.equipo.value }))
+          api.get(`/listado/pmt/${c.equipo.value}/all?materiales=F,M`)
+            .then(r => ({ datos: r.data, otId: c.ot.value, eqId: c.equipo.value }))
         )
       );
 
@@ -217,7 +217,6 @@ const Sierra = ({
       const datos = resps.flatMap(({ datos, otId, eqId }, idx) => {
         const combo = combosValid[idx];
         return datos
-          .filter(p => p.material === 'F' || p.material === 'M')
           .filter(p => !combo.conjuntos || p.conjunto === combo.conjuntos.value)
           .map(p => ({ ...p, ot_id: otId, equipo_id: eqId, otNombre: getOtLabel(otId) }));
       });
@@ -227,7 +226,7 @@ const Sierra = ({
     } catch (e) {
       console.error(e);
     }
-  }, [combinaciones, esTaller, getOtLabel]);
+  }, [combinaciones, getOtLabel]);
 
   useEffect(() => {
     if (!trabajoDefinido) return;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { api } from '../../context/api'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import { useParams } from 'react-router-dom'
@@ -15,7 +15,6 @@ import TablaComponentes from './componente/TablaComponentes'
 import TablaPMT from './pmt/TablaPMT'
 import TablaPernos from './pernos/TablaPernos'
 import TablaPlanos from './planos/TablaPlanos'
-import PaginacionListado from './PaginacionListado'
 import '../../css/Tables.css';
 import '../../css/Forms.css';
 
@@ -29,18 +28,17 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
   const [masivo, setMasivo] = useState(false);
   const [registros, setRegistros] = useState([]);
   const [registroEditando, setRegistroEditando] = useState(null);
-  //filtro conjunto
+  // Búsqueda en tiempo real
+  const [busqueda, setBusqueda] = useState("");
+  // Filtro conjunto (para componentes, pmt, planos)
   const [filtroConjunto, setFiltroConjunto] = useState("");
   const permiteFiltrarConjunto = ["componentes", "pmt", "planos"].includes(pestanaActiva);
   const [conjuntosDisponibles, setConjuntosDisponibles] = useState([]);
-  //paginacion
-  const [componentesPaginados, setComponentesPaginados] = useState([]);
-  const [pernosPaginados, setPernosPaginados] = useState([]);
-  const [planosPaginados, setPlanosPaginados] = useState([]);
-  const [pmtPaginados, setPmtPaginados] = useState([]);
-  const [totalPaginasListado, setTotalPaginasListado] = useState(1);
-  const [paginaActual, setPaginaActual] = useState(1);
-  const [limite] = useState(10);
+  // Datos completos (sin paginación)
+  const [componentesTodos, setComponentesTodos] = useState([]);
+  const [pmtTodos, setPmtTodos] = useState([]);
+  const [pernosTodos, setPernosTodos] = useState([]);
+  const [planosTodos, setPlanosTodos] = useState([]);
 
   const acciones =
     pestanaActiva === "componentes"
@@ -108,7 +106,6 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
     setRegistros([acciones.registroVacio]);
     setRegistroEditando(null);
     setMasivo(false);
-    setPaginaActual(1);
   }, [pestanaActiva, acciones.registroVacio]);
 
 
@@ -121,41 +118,31 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
   const fetchData = useCallback(async () => {
     if (!estadoRegistro.equipoSeleccionado) return;
 
-    const endpoint =
-      pestanaActiva === "componentes"
-        ? `componentes/${estadoRegistro.equipoSeleccionado.id_equipo}/paged`
-        : pestanaActiva === "pmt"
-          ? `pmt/${estadoRegistro.equipoSeleccionado.id_equipo}/paged`
-          : pestanaActiva === "pernos"
-            ? `pernos/${estadoRegistro.equipoSeleccionado.id_equipo}/paged`
-            : `planos/${estadoRegistro.equipoSeleccionado.id_equipo}/paged`;
+    const equipoId = estadoRegistro.equipoSeleccionado.id_equipo;
 
     try {
-      const conjuntoParam = filtroConjunto ? `&conjunto=${encodeURIComponent(filtroConjunto)}` : '';
-      const res = await api.get(`/listado/${endpoint}?page=${paginaActual}&limit=${limite}${conjuntoParam}`);
       if (pestanaActiva === "componentes") {
-        setComponentesPaginados(res.data.data);
-        setTotalPaginasListado(res.data.totalPages);
+        const res = await api.get(`/listado/componentes/${equipoId}/all`);
+        setComponentesTodos(res.data);
       } else if (pestanaActiva === "pmt") {
-        setPmtPaginados(res.data.data);
-        setTotalPaginasListado(res.data.totalPages);
+        const res = await api.get(`/listado/pmt/${equipoId}/all`);
+        setPmtTodos(res.data);
       } else if (pestanaActiva === "pernos") {
-        setPernosPaginados(res.data.data);
-        setTotalPaginasListado(res.data.totalPages);
+        const res = await api.get(`/listado/pernos/${equipoId}/all`);
+        setPernosTodos(res.data);
       } else if (pestanaActiva === "planos") {
-        setPlanosPaginados(res.data.data);
-        setTotalPaginasListado(res.data.totalPages);
+        const res = await api.get(`/listado/planos/${equipoId}/all`);
+        setPlanosTodos(res.data);
       }
     } catch (err) {
-      console.error("Error al obtener listado paginado:", err);
+      console.error("Error al obtener listado:", err);
     }
-  }, [estadoRegistro.equipoSeleccionado, pestanaActiva, paginaActual, limite, filtroConjunto]);
-
-
+  }, [estadoRegistro.equipoSeleccionado, pestanaActiva]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
 
   const fetchConjuntos = useCallback(async () => {
     if (!estadoRegistro.equipoSeleccionado || !permiteFiltrarConjunto) {
@@ -179,9 +166,107 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
   
   useEffect(() => { fetchConjuntos(); }, [fetchConjuntos]);
   
+  const componentesFiltrados = useMemo(() => {
+    let datos = componentesTodos;
+    
+    if (filtroConjunto) {
+      datos = datos.filter(c => c.conjunto?.toLowerCase().includes(filtroConjunto.toLowerCase()));
+    }
+    
+    if (busqueda.trim()) {
+      const termino = busqueda.toLowerCase();
+      datos = datos.filter(c =>
+        c.pieza?.toLowerCase().includes(termino) ||
+        c.categoria?.toLowerCase().includes(termino) ||
+        c.uso?.toLowerCase().includes(termino) ||
+        c.material?.toLowerCase().includes(termino) ||
+        c.conjunto?.toLowerCase().includes(termino)
+      );
+    }
+    
+    return datos;
+  }, [componentesTodos, filtroConjunto, busqueda]);
 
 
+  const pmtFiltrados = useMemo(() => {
+    let datos = pmtTodos;
+    
+    if (filtroConjunto) {
+      datos = datos.filter(p => p.conjunto?.toLowerCase().includes(filtroConjunto.toLowerCase()));
+    }
+    
+    if (busqueda.trim()) {
+      const termino = busqueda.toLowerCase();
+      datos = datos.filter(p =>
+        p.marca?.toLowerCase().includes(termino) ||
+        p.conjunto?.toLowerCase().includes(termino) ||
+        p.plano?.toLowerCase().includes(termino) ||
+        p.material?.toLowerCase().includes(termino) ||
+        p.caracteristicas?.toLowerCase().includes(termino) ||
+        p.proceso?.toLowerCase().includes(termino)
+      );
+    }
+    
+    return datos;
+  }, [pmtTodos, filtroConjunto, busqueda]);
 
+  const pernosFiltrados = useMemo(() => {
+    let datos = pernosTodos;
+    
+    if (busqueda.trim()) {
+      const termino = busqueda.toLowerCase();
+      datos = datos.filter(p =>
+        p.descripcion?.toLowerCase().includes(termino) ||
+        p.tipo?.toLowerCase().includes(termino) ||
+        p.calidad?.toLowerCase().includes(termino)
+      );
+    }
+    
+    return datos;
+  }, [pernosTodos, busqueda]);
+
+  const planosFiltrados = useMemo(() => {
+    let datos = planosTodos;
+    
+    if (filtroConjunto) {
+      datos = datos.filter(p => p.conjunto?.toLowerCase().includes(filtroConjunto.toLowerCase()));
+    }
+    
+    if (busqueda.trim()) {
+      const termino = busqueda.toLowerCase();
+      datos = datos.filter(p =>
+        p.plano?.toLowerCase().includes(termino) ||
+        p.area?.toLowerCase().includes(termino) ||
+        p.componente?.toLowerCase().includes(termino) ||
+        p.conjunto?.toLowerCase().includes(termino) ||
+        p.descripcion?.toLowerCase().includes(termino)
+      );
+    }
+    
+    return datos;
+  }, [planosTodos, filtroConjunto, busqueda]);
+
+  // Obtener datos filtrados según pestaña activa
+  const getDatosFiltrados = () => {
+    switch (pestanaActiva) {
+      case "componentes": return componentesFiltrados;
+      case "pmt": return pmtFiltrados;
+      case "pernos": return pernosFiltrados;
+      case "planos": return planosFiltrados;
+      default: return [];
+    }
+  };
+
+  // Obtener total de datos según pestaña activa
+  const getTotalDatos = () => {
+    switch (pestanaActiva) {
+      case "componentes": return componentesTodos.length;
+      case "pmt": return pmtTodos.length;
+      case "pernos": return pernosTodos.length;
+      case "planos": return planosTodos.length;
+      default: return 0;
+    }
+  };
 
 
   return (
@@ -193,6 +278,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
         <div className="card-body">
           <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap">
             <div className="d-flex gap-2">
+              {/* Dropdown OT */}
               <div className="dropdown">
                 <button
                   className="btn btn-secondary dropdown-toggle btn-sm"
@@ -213,6 +299,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                 </ul>
               </div>
 
+              {/* Dropdown Equipo */}
               <div className="dropdown">
                 <button
                   className="btn btn-secondary dropdown-toggle btn-sm"
@@ -238,6 +325,8 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                   ))}
                 </ul>
               </div>
+
+              {/* Dropdown Conjunto */}
               {permiteFiltrarConjunto && (
                 <div className="dropdown">
                   <button
@@ -270,6 +359,8 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
               )}
             </div>
           </div>
+
+          {/* Tabs */}
           <ul className="nav nav-tabs">
             {['componentes', 'pmt', 'pernos', 'planos'].map((key) => (
               <li className="nav-item" key={key}>
@@ -283,6 +374,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
             ))}
           </ul>
 
+          {/* Formularios */}
           {pestanaActiva === "componentes" && (
             <FormularioComponentes {...formularioProps()} />
           )}
@@ -296,20 +388,31 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
             <FormularioPlanos {...formularioProps()} />
           )}
         </div>
+
         <div className="card-footer text-muted">
           <AccionesListado
             masivo={masivo}
             registroEditando={registroEditando}
-            registrar={() => acciones.registrar({ registros, equipoSeleccionado: estadoRegistro.equipoSeleccionado, setRegistros, setMasivo,
-            onRegistroExitoso: async () => {
-              await fetchData();
-              await fetchConjuntos();
-            } })}
-            actualizarDatos={() => acciones.actualizarDatos(registros, setRegistros, setRegistroEditando, registroEditando,
+            registrar={() => acciones.registrar({
+              registros,
+              equipoSeleccionado: estadoRegistro.equipoSeleccionado,
+              setRegistros,
+              setMasivo,
+              onRegistroExitoso: async () => {
+                await fetchData();
+                await fetchConjuntos();
+              }
+            })}
+            actualizarDatos={() => acciones.actualizarDatos(
+              registros,
+              setRegistros,
+              setRegistroEditando,
+              registroEditando,
               async () => {
                 await fetchData();
-                await fetchConjuntos();   
-              })}
+                await fetchConjuntos();
+              }
+            )}
             limpiarCampos={limpiarCampos}
             registros={registros}
             setMasivo={setMasivo}
@@ -319,11 +422,34 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
             equipoSeleccionado={estadoRegistro.equipoSeleccionado}
           />
         </div>
+
+        {/* Contenido de la tabla */}
         {estadoRegistro.equipoSeleccionado ? (
           <>
+            {/* Barra de búsqueda */}
+            <div className="px-3 pb-2">
+              <div className="row align-items-center">
+                <div className="col-md-6">
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    placeholder="Buscar..."
+                    value={busqueda}
+                    onChange={(e) => setBusqueda(e.target.value)}
+                  />
+                </div>
+                <div className="col-md-6 text-md-end mt-2 mt-md-0">
+                  <small className="text-muted">
+                    Mostrando {getDatosFiltrados().length} de {getTotalDatos()} registros
+                  </small>
+                </div>
+              </div>
+            </div>
+
+            {/* Tablas */}
             {pestanaActiva === "componentes" && (
               <TablaComponentes
-                componentesPaginados={componentesPaginados}
+                componentesPaginados={componentesFiltrados}
                 editarDatos={(componente) =>
                   acciones.editarDatos(componente, setMasivo, setRegistroEditando, setRegistros)
                 }
@@ -331,11 +457,12 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                 onDeleteSuccess={async () => {
                   await fetchData();
                   await fetchConjuntos();
-                }}              />
+                }}
+              />
             )}
             {pestanaActiva === "pmt" && (
               <TablaPMT
-                pmtPaginados={pmtPaginados}
+                pmtPaginados={pmtFiltrados}
                 editarDatos={(pmt) =>
                   acciones.editarDatos(pmt, setMasivo, setRegistroEditando, setRegistros)
                 }
@@ -343,11 +470,12 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                 onDeleteSuccess={async () => {
                   await fetchData();
                   await fetchConjuntos();
-                }}              />
+                }}
+              />
             )}
             {pestanaActiva === "pernos" && (
               <TablaPernos
-                pernosPaginados={pernosPaginados}
+                pernosPaginados={pernosFiltrados}
                 editarDatos={(pernos) =>
                   acciones.editarDatos(pernos, setMasivo, setRegistroEditando, setRegistros)
                 }
@@ -357,7 +485,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
             )}
             {pestanaActiva === "planos" && (
               <TablaPlanos
-                planosPaginados={planosPaginados}
+                planosPaginados={planosFiltrados}
                 editarDatos={(planos) =>
                   acciones.editarDatos(planos, setMasivo, setRegistroEditando, setRegistros)
                 }
@@ -365,24 +493,19 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                 onDeleteSuccess={async () => {
                   await fetchData();
                   await fetchConjuntos();
-                }}              />
+                }}
+              />
             )}
-            <PaginacionListado
-              paginaActual={paginaActual}
-              totalPaginas={totalPaginasListado}
-              setPaginaActual={setPaginaActual}
-            />
           </>
         ) : (
           <div className="text-center my-3">
             <span className="text-muted">Seleccione una OT y un Equipo para ver el listado asociado</span>
           </div>
-        )
-        }
-
+        )}
       </div>
     </div>
   );
+
   function formularioProps() {
     return {
       otSeleccionada: estadoRegistro.otSeleccionada,
