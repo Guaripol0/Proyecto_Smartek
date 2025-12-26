@@ -179,20 +179,26 @@ const Sierra = ({
       const nuevasOpciones = {};
       for (let index = 0; index < combinaciones.length; index++) {
         const equipoId = combinaciones[index].equipo?.value;
-        if (!equipoId) { nuevasOpciones[index] = []; continue; }
+        if (!equipoId) { 
+          nuevasOpciones[index] = []; 
+          continue; 
+        }
+        
         const conjuntosExistentes = conjuntosPorEquipo[equipoId] || [];
-        const res = await api.get(`/listado/pmt/${equipoId}/paged?page=1&limit=100`);
-        const conjuntosConDatos = conjuntosExistentes.filter(cj =>
-          res.data.data.some(pmt => (pmt.material === 'F' || pmt.material === 'M') && pmt.conjunto === cj)
-        );
+        
         const seleccionados = combinaciones
           .filter((_, i) => i !== index)
           .filter(combo => combo.equipo?.value === equipoId && combo.conjuntos)
           .map(combo => combo.conjuntos.value);
-        const opcionesDisponibles = conjuntosConDatos
+        
+        const opcionesDisponibles = conjuntosExistentes
           .filter(cj => !seleccionados.includes(cj))
           .map(cj => ({ value: cj, label: cj }));
-        nuevasOpciones[index] = [{ value: "_ALL_", label: "Todos" }, ...opcionesDisponibles];
+        
+        nuevasOpciones[index] = [
+          { value: "_ALL_", label: "Todos" }, 
+          ...opcionesDisponibles
+        ];
       }
       setOpcionesConjuntoPorFila(nuevasOpciones);
     };
@@ -248,7 +254,7 @@ const Sierra = ({
         const equipoId = combo.equipo?.value;
         if (equipoId) {
           try {
-            const res = await api.get(`/listado/pmt/${equipoId}/conjuntos`);
+            const res = await api.get(`/listado/pmt/${equipoId}/conjuntos?materiales=F,M`);
             nuevosConjuntos[equipoId] = res.data || [];
           } catch (err) {
             console.error(`Error al obtener conjuntos para equipo ${equipoId}:`, err);
