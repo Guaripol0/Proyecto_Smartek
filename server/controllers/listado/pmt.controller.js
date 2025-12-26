@@ -163,7 +163,7 @@ export const update_pmt = async (req, res) => {
 
 export const get_conjuntosUnicosByEquipo = async (req, res) => {
   const { id_equipo } = req.params;
-  const { materiales } = res.query;
+  const { materiales } = req.query;
   const tipo = "pmt";
 
   try {
