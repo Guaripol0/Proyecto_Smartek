@@ -170,24 +170,24 @@ const Sierra = ({
       const nuevasOpciones = {};
       for (let index = 0; index < combinaciones.length; index++) {
         const equipoId = combinaciones[index].equipo?.value;
-        if (!equipoId) { 
-          nuevasOpciones[index] = []; 
-          continue; 
+        if (!equipoId) {
+          nuevasOpciones[index] = [];
+          continue;
         }
-        
+
         const conjuntosExistentes = conjuntosPorEquipo[equipoId] || [];
-        
+
         const seleccionados = combinaciones
           .filter((_, i) => i !== index)
           .filter(combo => combo.equipo?.value === equipoId && combo.conjuntos)
           .map(combo => combo.conjuntos.value);
-        
+
         const opcionesDisponibles = conjuntosExistentes
           .filter(cj => !seleccionados.includes(cj))
           .map(cj => ({ value: cj, label: cj }));
-        
+
         nuevasOpciones[index] = [
-          { value: "_ALL_", label: "Todos" }, 
+          { value: "_ALL_", label: "Todos" },
           ...opcionesDisponibles
         ];
       }
@@ -199,6 +199,7 @@ const Sierra = ({
   useEffect(() => { areaRef.current = areaKey; }, [areaKey]);
   useEffect(() => () => { aliveRef.current = false; }, []);
 
+  // Obtener PMT usando endpoint /all (sin paginación)
   const obtenerPMTData = useCallback(async () => {
     const myArea = areaRef.current;
     try {
@@ -233,8 +234,19 @@ const Sierra = ({
     obtenerPMTData();
   }, [trabajoDefinido, obtenerPMTData, refreshToken]);
 
+  // Polling interno para recargar datos cada 5 segundos (fallback si socket no funciona)
+  useEffect(() => {
+    if (!trabajoDefinido) return;
+    
+    const intervalId = setInterval(() => {
+      obtenerPMTData();
+    }, 5000);
+
+    return () => clearInterval(intervalId);
+  }, [trabajoDefinido, obtenerPMTData]);
+
   const actualizarLista = async () => {
-    await obtenerPMTData({ showSpinner: "none" });
+    await obtenerPMTData();
   };
 
   useEffect(() => {
@@ -256,7 +268,6 @@ const Sierra = ({
     };
     fetchConjuntosPorEquipo();
   }, [combinaciones]);
-
 
   useEffect(() => {
     const cargarEquiposFaltantes = async () => {
@@ -324,7 +335,7 @@ const Sierra = ({
                     disabled={!haySeleccionValida}
                     onClick={() => {
                       setTrabajoDefinido(true);
-                      obtenerPMTData({ showSpinner: "force" });
+                      obtenerPMTData();
                     }}
                   >
                     Previsualizar Trabajo
