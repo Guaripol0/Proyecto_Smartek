@@ -82,6 +82,12 @@ const Cotizaciones = () => {
 
   const [selectedKeys, setSelectedKeys] = useState(new Set());
 
+  // Función para obtener todos los datos (reemplaza fetchPaged)
+  const fetchAll = async (endpoint) => {
+    const { data } = await api.get(endpoint);
+    return data || [];
+  };
+
   const exportarPDFSeleccionados = async () => {
     // plancas marcadas en UI
     const inclMarcadas = planchasGrupos.filter(p => p.incluir);
@@ -317,22 +323,6 @@ const Cotizaciones = () => {
     setCombinaciones((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const fetchPaged = async (endpoint) => {
-    let page = 1;
-    const limit = 1000;
-    let all = [];
-    for (let i = 0; i < 80; i++) {
-      const { data } = await api.get(endpoint, { params: { page, limit } });
-      const chunk = data?.data ?? [];
-      all = all.concat(chunk);
-      const totalPages = Number(data?.totalPages ?? 1);
-      if (!totalPages || page >= totalPages) break;
-      page++;
-    }
-    return all;
-  };
-
-
   useEffect(() => {
     const equiposSel = (combinaciones || []).map(c => c?.equipo?.value).filter(Boolean);
     if (equiposSel.length !== 1) {
@@ -377,10 +367,11 @@ const Cotizaciones = () => {
         const otObj = combo?.ot;
         const equipoObj = combo?.equipo;
 
+        // Usar endpoints /all en lugar de /paged
         const [pmt, componentes, pernos] = await Promise.all([
-          fetchPaged(`/listado/pmt/${id_equipo}/paged`),
-          fetchPaged(`/listado/componentes/${id_equipo}/paged`),
-          fetchPaged(`/listado/pernos/${id_equipo}/paged`),
+          fetchAll(`/listado/pmt/${id_equipo}/all`),
+          fetchAll(`/listado/componentes/${id_equipo}/all`),
+          fetchAll(`/listado/pernos/${id_equipo}/all`),
         ]);
 
         resultados.push({
@@ -492,7 +483,7 @@ const Cotizaciones = () => {
         cantidad: g.barras_6m,
         unidad: "barra 6m",
         estado: g.estado ?? "Sin cotizar",
-        ops: g.barras_6m > 0 ? g.ids_pending.map(id => ({ table: "pmt", id })) : [], // ← evita “revivir” Comprados
+        ops: g.barras_6m > 0 ? g.ids_pending.map(id => ({ table: "pmt", id })) : [], // ← evita "revivir" Comprados
       }));
 
       const pmtsNoFMRows = [];
@@ -604,7 +595,8 @@ const Cotizaciones = () => {
           const otLabel = combo.ot.label;
           const eqLabel = combo.equipo.label;
 
-          const pmt = await fetchPaged(`/listado/pmt/${id_equipo}/paged`);
+          // Usar endpoint /all en lugar de /paged
+          const pmt = await fetchAll(`/listado/pmt/${id_equipo}/all`);
 
           for (const p of (pmt || [])) {
             const mat = String(p?.material ?? "").trim().toUpperCase();

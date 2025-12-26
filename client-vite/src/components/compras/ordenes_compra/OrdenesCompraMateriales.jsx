@@ -79,20 +79,10 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 		return "Acero";
 	};
 
-	const fetchPaged = async (endpoint) => {
-		let page = 1;
-		const limit = 1000;
-		let all = [];
-
-		for (let i = 0; i < 80; i++) {
-			const { data } = await api.get(endpoint, { params: { page, limit } });
-			const chunk = data?.data ?? [];
-			all = all.concat(chunk);
-			const totalPages = Number(data?.totalPages ?? 1);
-			if (!totalPages || page >= totalPages) break;
-			page++;
-		}
-		return all;
+	// Función para obtener todos los datos (reemplaza fetchPaged)
+	const fetchAll = async (endpoint) => {
+		const { data } = await api.get(endpoint);
+		return data || [];
 	};
 
 	const firstId = (o, cands) => {
@@ -136,10 +126,11 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 				const otObj = combo?.ot;
 				const equipoObj = combo?.equipo;
 
+				// Usar endpoints /all en lugar de /paged
 				const [pmt, componentes, pernos] = await Promise.all([
-					fetchPaged(`/listado/pmt/${id_equipo}/paged`),
-					fetchPaged(`/listado/componentes/${id_equipo}/paged`),
-					fetchPaged(`/listado/pernos/${id_equipo}/paged`),
+					fetchAll(`/listado/pmt/${id_equipo}/all`),
+					fetchAll(`/listado/componentes/${id_equipo}/all`),
+					fetchAll(`/listado/pernos/${id_equipo}/all`),
 				]);
 
 				const [mapCompradoPmt, mapCompradoPlancha, mapCompradoComponente, mapCompradoPerno] = await Promise.all([
@@ -781,7 +772,6 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					onClick={() => {
 						setRows([]);
 						setSelectedKeys(new Set());
-						setError("");
 					}}
 				>
 					Limpiar
