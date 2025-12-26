@@ -7,6 +7,7 @@ const Pmt_MH = () => {
   const [opcionesArea, setOpcionesArea] = useState([{ value: "_ALL_", label: "Todas" }]);
   const [areaSeleccionada, setAreaSeleccionada] = useState({ value: "_ALL_", label: "Todas" });
   const [defTrabajo, setDefTrabajo] = useState(false);
+  
   // Catálogo común (OTs)
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [combinaciones, setCombinaciones] = useState([{ ot: null, equipo: null, conjuntos: null }]);
@@ -15,6 +16,7 @@ const Pmt_MH = () => {
   const [opcConjuntoFila, setOpcConjuntoFila] = useState({});
   const [planos, setPlanos] = useState([]);
 
+  // Actualizar opciones de área basándose en planos cargados
   useEffect(() => {
     const set = new Set(
       (planos || [])
@@ -23,7 +25,6 @@ const Pmt_MH = () => {
     );
     const opts = [{ value: "_ALL_", label: "Todas" }, ...Array.from(set).map(a => ({ value: a, label: a }))];
     setOpcionesArea(opts);
-    // Si el área actual ya no existe, volver a "Todas"
     if (!areaSeleccionada || !opts.find(o => o.value === areaSeleccionada.value)) {
       setAreaSeleccionada(opts[0] || null);
     }
@@ -47,18 +48,22 @@ const Pmt_MH = () => {
     raw: ot,
   }));
 
+  // Cargar áreas disponibles cuando cambian las combinaciones (usando /all)
   useEffect(() => {
-    if (defTrabajo) return; 
+    if (defTrabajo) return;
     let stop = false;
     (async () => {
       const set = new Set();
       for (const c of combinaciones) {
         const eqId = c.equipo?.value;
         if (!eqId) continue;
-        const qConj = c.conjuntos ? `&conjunto=${encodeURIComponent(c.conjuntos.value)}` : "";
         try {
-          const { data } = await api.get(`/listado/planos/${eqId}/paged?page=1&limit=200${qConj}`);
-          for (const r of data?.data ?? []) {
+          const { data } = await api.get(`/listado/planos/${eqId}/all`);
+          const planosFiltrados = c.conjuntos
+            ? data.filter(r => r.conjunto === c.conjuntos.value)
+            : data;
+          
+          for (const r of planosFiltrados) {
             const a = (r.area ?? "").toString().trim().toUpperCase();
             if (a) set.add(a);
           }
@@ -115,8 +120,12 @@ const Pmt_MH = () => {
     setCombinaciones(nuevas);
   };
 
+  // Cargar planos cuando se define trabajo (usando /all)
   useEffect(() => {
-    if (!defTrabajo) { setPlanos([]); return; }
+    if (!defTrabajo) {
+      setPlanos([]);
+      return;
+    }
     let stop = false;
     (async () => {
       const acumulado = [];
@@ -124,9 +133,14 @@ const Pmt_MH = () => {
         const eqId = c.equipo?.value;
         if (!eqId) continue;
         try {
-          const qConj = c.conjuntos ? `&conjunto=${encodeURIComponent(c.conjuntos.value)}` : "";
-          const { data } = await api.get(`/listado/planos/${eqId}/paged?page=1&limit=200${qConj}`);
-          acumulado.push(...(data?.data ?? []));
+          const { data } = await api.get(`/listado/planos/${eqId}/all`);
+          
+          // Filtrar por conjunto si está seleccionado
+          const planosFiltrados = c.conjuntos
+            ? data.filter(r => r.conjunto === c.conjuntos.value)
+            : data;
+          
+          acumulado.push(...planosFiltrados);
         } catch { }
       }
       if (!stop) setPlanos(acumulado);
@@ -137,8 +151,8 @@ const Pmt_MH = () => {
   const obtenerOpcionesEquipoFiltradas = (_tab, index, otId) => {
     if (!otId) return [];
     const combos = combinaciones;
-    const porOt = equiposPorOt;       
-    const conjuntosPorEq = conjPorEq; 
+    const porOt = equiposPorOt;
+    const conjuntosPorEq = conjPorEq;
 
     return (porOt[otId] || [])
       .filter(eq => {
@@ -148,7 +162,7 @@ const Pmt_MH = () => {
         if (conjuntosReales.length === 0) return false;
         const otraFila = combos.find((c, i) => i !== index && c.equipo?.value === equipoId);
         if (!otraFila) return true;
-        if (!otraFila.conjuntos) return false; // otra fila tomó "Todos"
+        if (!otraFila.conjuntos) return false;
         const usados = combos
           .filter((c, i) => i !== index && c.equipo?.value === equipoId && c.conjuntos)
           .map(c => c.conjuntos.value);
@@ -157,6 +171,7 @@ const Pmt_MH = () => {
       .map(eq => ({ value: eq.id_equipo, label: `${eq.nro_equipo} - ${eq.nombre_equipo}`, raw: eq }));
   };
 
+  // Cargar conjuntos por equipo
   useEffect(() => {
     let stop = false;
     (async () => {
@@ -176,15 +191,18 @@ const Pmt_MH = () => {
     return () => { stop = true; };
   }, [combinaciones]);
 
+  // Opciones de conjunto por fila
   useEffect(() => {
     let stop = false;
     (async () => {
       const out = {};
       for (let index = 0; index < combinaciones.length; index++) {
         const equipoId = combinaciones[index].equipo?.value;
-        if (!equipoId) { out[index] = []; continue; }
+        if (!equipoId) {
+          out[index] = [];
+          continue;
+        }
         const existentes = conjPorEq[equipoId] || [];
-        // descartar los ya tomados por otras filas del mismo equipo
         const usados = combinaciones
           .filter((_, i) => i !== index)
           .filter(c => c.equipo?.value === equipoId && c.conjuntos)
@@ -199,8 +217,6 @@ const Pmt_MH = () => {
     return () => { stop = true; };
   }, [combinaciones, conjPorEq]);
 
-
-
   return (
     <>
       <div className="border rounded">
@@ -208,34 +224,34 @@ const Pmt_MH = () => {
           <h5 className="fw-bold mb-1">Control Avance PMT - M&H</h5>
         </div>
         <div className="p-3 mt-1">
-        {combinaciones.map((c, index) => {
-          const opcionesEquipo = obtenerOpcionesEquipoFiltradas
-            ? obtenerOpcionesEquipoFiltradas("pmt", index, c.ot?.value)
-            : (equiposPorOt[c.ot?.value] || [])
-              .map(eq => ({ value: eq.id_equipo, label: `${eq.nro_equipo} - ${eq.nombre_equipo}`, raw: eq }));
+          {combinaciones.map((c, index) => {
+            const opcionesEquipo = obtenerOpcionesEquipoFiltradas
+              ? obtenerOpcionesEquipoFiltradas("pmt", index, c.ot?.value)
+              : (equiposPorOt[c.ot?.value] || [])
+                .map(eq => ({ value: eq.id_equipo, label: `${eq.nro_equipo} - ${eq.nombre_equipo}`, raw: eq }));
 
-          return (
-            <SelectTriple
-              key={index}
-              index={index}
-              ot={c.ot}
-              equipo={c.equipo}
-              conjuntos={c.conjuntos}
-              opcionesOt={opcionesOt}
-              opcionesEquipo={opcionesEquipo}
-              opcionesConjunto={opcConjuntoFila[index] || []}
-              onChangeOt={handleOtChange}
-              onChangeEquipo={handleEquipoChange}
-              onChangeConjunto={handleConjuntoChange}
-              onEliminar={eliminarFila}
-              mostrarAgregar={false}
-              ocultarEliminar={true}
-              area={areaSeleccionada}
-              opcionesArea={opcionesArea}
-              onChangeArea={(_i, sel) => setAreaSeleccionada(sel)}
-            />
-          );
-        })}
+            return (
+              <SelectTriple
+                key={index}
+                index={index}
+                ot={c.ot}
+                equipo={c.equipo}
+                conjuntos={c.conjuntos}
+                opcionesOt={opcionesOt}
+                opcionesEquipo={opcionesEquipo}
+                opcionesConjunto={opcConjuntoFila[index] || []}
+                onChangeOt={handleOtChange}
+                onChangeEquipo={handleEquipoChange}
+                onChangeConjunto={handleConjuntoChange}
+                onEliminar={eliminarFila}
+                mostrarAgregar={false}
+                ocultarEliminar={true}
+                area={areaSeleccionada}
+                opcionesArea={opcionesArea}
+                onChangeArea={(_i, sel) => setAreaSeleccionada(sel)}
+              />
+            );
+          })}
         </div>
         <div className="align-items-center mb-2">
           {!defTrabajo && (
@@ -245,17 +261,23 @@ const Pmt_MH = () => {
               onClick={() => setDefTrabajo(true)}
             >
               Definir trabajo
-            </button>)}
+            </button>
+          )}
         </div>
 
-        {defTrabajo && (<TablaControlPlanos
-          rows={(planos || []).filter(r => !areaSeleccionada || areaSeleccionada.value === "_ALL_" || (r.area ?? "").toString().trim().toUpperCase() === areaSeleccionada.value)}
-          setRows={(updater) => {
-            setPlanos(prev => (typeof updater === 'function' ? updater(prev) : updater));
-          }}
-        />)}
+        {defTrabajo && (
+          <TablaControlPlanos
+            rows={(planos || []).filter(r =>
+              !areaSeleccionada ||
+              areaSeleccionada.value === "_ALL_" ||
+              (r.area ?? "").toString().trim().toUpperCase() === areaSeleccionada.value
+            )}
+            setRows={(updater) => {
+              setPlanos(prev => (typeof updater === 'function' ? updater(prev) : updater));
+            }}
+          />
+        )}
       </div>
-
     </>
   );
 };

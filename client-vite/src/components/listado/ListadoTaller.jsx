@@ -177,12 +177,12 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
     let stopped = false;
 
-    const tick = async () => {
+    const cargarDatosIniciales = async () => {
       try {
         const { data } = await obtenerActivas({ usuario: userId, incluirCompletados: true });
         const sig = signTrabajos(data.trabajos);
         if (sig === lastSigRef.current) {
-          if (!stopped && !asignLoaded) setAsignLoaded(true);
+          if (!stopped) setAsignLoaded(true);
           return;
         }
         lastSigRef.current = sig;
@@ -202,39 +202,100 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
           return changed ? out : prev;
         });
       } finally {
-        if (!stopped && !asignLoaded) setAsignLoaded(true);
+        if (!stopped) setAsignLoaded(true);
+      }
+    };
+
+    cargarDatosIniciales();
+
+    return () => { stopped = true; };
+  }, [loading, esTaller, authUser, setEstadoTallerPMT]);
+
+  useEffect(() => {
+    if (loading || !esTaller || !asignLoaded) return;
+
+    const userId = authUser?.sub || authUser?.id || authUser?.id_usuario;
+    if (!userId) return;
+
+    let stopped = false;
+
+    const tick = async () => {
+      if (stopped) return;
+      try {
+        const { data } = await obtenerActivas({ usuario: userId, incluirCompletados: true });
+        const sig = signTrabajos(data.trabajos);
+        if (sig === lastSigRef.current) return;
+        lastSigRef.current = sig;
+        const next = mapTrabajosToEstado(data.trabajos);
+
+        setEstadoTallerPMT(prev => {
+          let changed = false;
+          const out = { ...prev };
+          for (const key of Object.keys(next)) {
+            const prevComb = prev[key]?.combinaciones ?? [];
+            const nextComb = next[key]?.combinaciones ?? [];
+            if (!sameCombos(prevComb, nextComb)) {
+              out[key] = { ...prev[key], ...next[key] };
+              changed = true;
+            }
+          }
+          return changed ? out : prev;
+        });
+      } catch (err) {
+        console.error("Error en tick:", err);
       }
     };
 
     const socket = io(SOCKET_URL, {
       transports: ["websocket", "polling"],
       withCredentials: true,
-      path: "/socket.io"
+      path: "/socket.io",
+      reconnectionAttempts: 5,
+      reconnectionDelay: 1000,
     });
-    socket.emit('join', { userId, areas: ['sierra1', 'sierra2'] });
+
+    socket.on('connect', () => {
+      socket.emit('join', { userId, areas: ['sierra1', 'sierra2'] });
+    });
+
+    socket.on('connect_error', (err) => {
+      console.warn('Socket connection error:', err.message);
+    });
+
     socket.on('trabajo.update', ({ area }) => {
       setReloadPMT(prev => ({ ...prev, [area]: (prev[area] || 0) + 1 }));
-      tick(false);
+      tick();
     });
+
     socket.on('pmt.update', ({ area }) => {
       setReloadPMT(prev => ({ ...prev, [area]: (prev[area] || 0) + 1 }));
-    })
+    });
 
-    tick(true);
-    const id = setInterval(() => tick(false), 6000);
+    // Polling como fallback
+    const intervalId = setInterval(tick, 6000);
 
-    return () => { stopped = true; clearInterval(id); socket.disconnect(); };
-  }, [loading, esTaller, authUser, asignLoaded, setEstadoTallerPMT]);
-
+    return () => {
+      stopped = true;
+      clearInterval(intervalId);
+      socket.disconnect();
+    };
+  }, [loading, esTaller, asignLoaded, authUser, setEstadoTallerPMT, SOCKET_URL]);
   const estadoRef = useRef(estadoTallerPMT);
   useEffect(() => { estadoRef.current = estadoTallerPMT; }, [estadoTallerPMT]);
 
   useEffect(() => {
     if (!esSupervisor) return;
+
     const socket = io(SOCKET_URL, {
       transports: ["websocket", "polling"],
       withCredentials: true,
-      path: "/socket.io"
+      path: "/socket.io",
+      reconnectionAttempts: 5,
+      reconnectionDelay: 1000,
+    });
+
+    socket.on('connect_error', (err) => {
+      console.warn('Socket supervisor connection error:', err.message);
     });
 
     const handlePmtUpdate = ({ area, ot_id, equipo_id, conjunto }) => {
@@ -252,7 +313,8 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
     socket.on("pmt.update", handlePmtUpdate);
     return () => { socket.off("pmt.update", handlePmtUpdate); socket.disconnect(); };
-  }, [esSupervisor]);
+  }, [esSupervisor, SOCKET_URL]);
+
 
   const combosActuales = useMemo(() => {
     const key = pestanaActiva === 'CNC' ? 'CNC' : pestanaActiva;
