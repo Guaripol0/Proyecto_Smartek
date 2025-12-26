@@ -151,16 +151,34 @@ export const update_pmt = async (req, res) => {
 
 export const get_conjuntosUnicosByEquipo = async (req, res) => {
   const { id_equipo } = req.params;
+  const { materiales } = res.query;
   const tipo = "pmt";
 
   try {
+
+    let filtroMaterial = '';
+    const params = [id_equipo, tipo];
+
+    if (materiales) {
+      const materialesArray = materiales.split(',').map(m => m.trim().toUpperCase());
+      const placeholders = materialesArray.map((_, i) => `$${i + 3}`).join(',');
+      filtroMaterial = `AND UPPER(p.material) IN (${placeholders})`;
+      params.push(...materialesArray);
+    }
+
     const result = await pool.query(
-      `SELECT DISTINCT p.conjunto
+      `SELECT DISTINCT 
+        CASE 
+          WHEN p.conjunto IS NULL OR TRIM(p.conjunto) = '' THEN 'SIN CONJUNTO'
+          ELSE TRIM(p.conjunto)
+        END as conjunto
        FROM pmt p
        JOIN listado l ON p.id_listado = l.id_listado
-       WHERE l.id_equipo = $1 AND l.tipo = $2
-       AND p.conjunto IS NOT NULL AND p.conjunto <> ''`,
-      [id_equipo, tipo]
+       WHERE l.id_equipo = $1 
+         AND l.tipo = $2
+         ${filtroMaterial}
+       ORDER BY conjunto`,
+      params
     );
 
     const conjuntos = result.rows.map((r) => r.conjunto);
