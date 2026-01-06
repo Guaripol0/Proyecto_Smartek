@@ -345,44 +345,6 @@ export const crearOC = async (req, res) => {
       [sumNeto, iva_rate, iva_monto, total, dir_key, CURRENT_TEMPLATE_VER, snapshot, oc.id_oc]
     );
 
-    await client.query(`
-      WITH det AS (
-        SELECT d.id_detalle,
-              (d.cantidad * d.precio_unit)::numeric AS costo_linea
-        FROM oc_detalle d
-        WHERE d.id_oc = $1
-      ),
-      map AS (
-        SELECT DISTINCT det.id_detalle, l.id_equipo, det.costo_linea
-        FROM det
-        JOIN oc_detalle_item di ON di.id_detalle = det.id_detalle
-        LEFT JOIN pmt        p  ON (di.tipo = 'pmt' AND p.id_pmt  = di.id_item::int)
-        LEFT JOIN componente c  ON (di.tipo = 'componente' AND c.id_componente = di.id_item::int)
-        LEFT JOIN pernos     pr ON (di.tipo = 'perno' AND pr.id_pernos = di.id_item::int)  
-        JOIN listado l ON l.id_listado = COALESCE(p.id_listado::int, c.id_listado::int, pr.id_listado::int)
-      ),
-      sumas_equipo AS (
-        SELECT id_equipo, CEIL(SUM(costo_linea))::numeric(18,0) AS delta
-        FROM map
-        GROUP BY id_equipo
-      ),
-      upd_equipo AS (
-        UPDATE equipo e
-        SET costo = COALESCE(e.costo,0) + s.delta
-        FROM sumas_equipo s
-        WHERE e.id_equipo = s.id_equipo
-        RETURNING e.id_equipo, e.id_ot, s.delta
-      ),
-      sumas_ot AS (
-        SELECT u.id_ot, SUM(u.delta)::numeric(18,0) AS delta_ot
-        FROM upd_equipo u
-        GROUP BY u.id_ot
-      )
-      UPDATE ot o
-      SET coste_ot = COALESCE(o.coste_ot,0) + s.delta_ot
-      FROM sumas_ot s
-      WHERE o.id_ot = s.id_ot;
-      `, [oc.id_oc]);
 
     await client.query("COMMIT");
     res.status(201).json({ id_oc: oc.id_oc, numero_oc: oc.numero_oc, neto: sumNeto, iva_rate, iva_monto, total });
@@ -1040,47 +1002,6 @@ export async function anularOC(req, res) {
         }
       }
     }
-
-    await client.query(`
-      WITH det AS (
-        SELECT d.id_detalle,
-              (d.cantidad * d.precio_unit)::numeric AS costo_linea
-        FROM oc_detalle d
-        WHERE d.id_oc = $1
-      ),
-      map AS (
-        SELECT DISTINCT det.id_detalle, l.id_equipo, det.costo_linea
-        FROM det
-        JOIN oc_detalle_item di ON di.id_detalle = det.id_detalle
-        LEFT JOIN pmt        p  ON (di.tipo = 'pmt' AND p.id_pmt = di.id_item)
-        LEFT JOIN componente c  ON (di.tipo = 'componente' AND c.id_componente = di.id_item)
-        LEFT JOIN pernos     pr ON (di.tipo = 'perno' AND pr.id_pernos = di.id_item)  
-        JOIN listado l ON l.id_listado = COALESCE(p.id_listado::int, c.id_listado::int, pr.id_listado::int)
-      ),
-      sumas_equipo AS (
-        SELECT id_equipo, CEIL(SUM(costo_linea))::numeric(18,0) AS delta
-        FROM map
-        GROUP BY id_equipo
-      ),
-      upd_equipo AS (
-        UPDATE equipo e
-        SET costo = GREATEST(0, COALESCE(e.costo,0) - s.delta)
-        FROM sumas_equipo s
-        WHERE e.id_equipo = s.id_equipo
-        RETURNING e.id_equipo, e.id_ot, s.delta
-      ),
-      sumas_ot AS (
-        SELECT u.id_ot, SUM(u.delta)::numeric(18,0) AS delta_ot
-        FROM upd_equipo u
-        GROUP BY u.id_ot
-      )
-      UPDATE ot o
-      SET coste_ot = GREATEST(0, COALESCE(o.coste_ot,0) - s.delta_ot)
-      FROM sumas_ot s
-      WHERE o.id_ot = s.id_ot;
-      `, [id]
-    );
-
 
     await client.query("COMMIT");
     res.json({ ok: true });

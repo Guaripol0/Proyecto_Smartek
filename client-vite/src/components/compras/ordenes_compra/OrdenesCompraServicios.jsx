@@ -139,7 +139,7 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
       const a = document.createElement('a');
       a.href = url;
 
-      const prov = proveedores.fing(p => p.id_proveedor === Number(proveedorSeleccionado));
+      const prov = proveedores.find(p => p.id_proveedor === Number(proveedorSeleccionado));
       const provNombre = prov?.nombre || "PROVEEDOR";
 
       a.download = `${data.numero_oc} ${provNombre.toUpperCase()}.pdf`;
