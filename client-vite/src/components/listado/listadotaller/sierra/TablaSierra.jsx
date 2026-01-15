@@ -62,26 +62,48 @@ const TablaSierra = ({
 
   const botonesDeshabilitados = esTaller && ['completado', 'en_revision'].includes(estadoTrabajo);
 
+  
+  const extractOtNumber = (otId) => {
+    if (getOtLabel) {
+      const label = getOtLabel(otId);
+      const match = String(label).match(/\d+/);
+      return match ? match[0] : otId;
+    }
+    return otId;
+  };
+  const extractEquipoNumber = (otId, equipoId) => {
+    if (getEquipoLabel) {
+      const label = getEquipoLabel(otId, equipoId, true);
+      const match = String(label).match(/\d+/);
+      return match ? match[0] : equipoId;
+    }
+    return equipoId;
+  };
+
+
   return (
     <div className="table-wrap">
       <table className="table table-bordered table-sm table-wide">
         <thead>
           <tr>
-            <th>OT</th>
-            <th>Equipo</th>
+            <th style={{ whiteSpace: 'nowrap', width: '1%' }}>OT-EQ</th>
             <th>Conjunto</th>
             <th>Marca</th>
             <th onClick={() => handleOrdenarColumna('caracteristicas')} style={{ cursor: 'pointer' }}>
               Característica {ordenDescendentePrincipal ? '↓' : '↑'}
             </th>
-            <th onClick={() => handleOrdenarColumna('largo')} style={{ cursor: 'pointer' }}>
+            <th onClick={() => handleOrdenarColumna('largo')} style={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>
               Largo {columnaSecundaria === 'largo' && (ordenDescendenteSecundario ? '↓' : '↑')}
             </th>
-            <th onClick={() => handleOrdenarColumna('requerido')} style={{ cursor: 'pointer' }}>
-              Requerido {columnaSecundaria === 'requerido' && (ordenDescendenteSecundario ? '↓' : '↑')}
+            <th 
+              onClick={() => handleOrdenarColumna('requerido')} 
+              style={{ cursor: 'pointer', whiteSpace: 'nowrap', width: '1%' }}
+              title="Requerido"
+            >
+              Req {columnaSecundaria === 'requerido' && (ordenDescendenteSecundario ? '↓' : '↑')}
             </th>
-            <th>Cortado</th>
-            <th>Material</th>
+            <th style={{ whiteSpace: 'nowrap' }}>Cortado</th>
+            <th style={{ whiteSpace: 'nowrap', width: '1%' }} title="Material">Mat</th>
             <th>Estado</th>
           </tr>
         </thead>
@@ -89,12 +111,9 @@ const TablaSierra = ({
           {rows.length > 0 ? (
             pmtDataOrdenado.map((pmt) => (
               <tr key={pmt.id_pmt}>
-                <td>{getOtLabel ? getOtLabel(pmt.ot_id) : (pmt.otNombre ?? `OT ${pmt.ot_id}`)}</td>
-                <td>
-                  {getEquipoLabel
-                    ? getEquipoLabel(pmt.ot_id, pmt.equipo_id, true)
-                    : `EQ ${pmt.equipo_id}`}
-                </td>                
+                <td style={{ whiteSpace: 'nowrap', textAlign: 'center' }}>
+                  {extractOtNumber(pmt.ot_id)}-{extractEquipoNumber(pmt.ot_id, pmt.equipo_id)}
+                </td>
                 <td>{pmt.conjunto}</td>
                 <td>{pmt.marca}</td>
                 <td>{pmt.caracteristicas}</td>
@@ -115,19 +134,20 @@ const TablaSierra = ({
                     />
                   </div>
                 </td>
-                <td>{pmt.material}</td>
+                <td style={{ textAlign: 'center' }}>{pmt.material}</td>
                 <td className={pmt.listo ? "text-success fw-bold" : "text-danger"}>
                   {pmt.listo ? "Listo" : "Pendiente"}
                 </td>
               </tr>
             ))
           ) : (
-            <tr><td colSpan="10" className="text-center">No hay datos</td></tr>
+            <tr><td colSpan="9" className="text-center">No hay datos</td></tr>
           )}
         </tbody>
       </table>
     </div>
   );
 };
+
 
 export default React.memo(TablaSierra);

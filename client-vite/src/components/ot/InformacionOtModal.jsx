@@ -6,7 +6,7 @@ import TablaEquipoModal from "../ot/TablaEquipoModal";
 import PaginacionEquipo from "../equipo/PaginacionEquipo";
 import { useAuth } from "../../context/AuthContext";
 
-function InformacionOtModal({ ot }) {
+function InformacionOtModal({ ot, onVerEquipos }) {
   const restante = ot.presupuesto - ot.coste_ot;
   const [equipos, setEquipos] = useState([]);
   const [paginaEquipos, setPaginaEquipos] = useState(1);
@@ -17,31 +17,28 @@ function InformacionOtModal({ ot }) {
   const fmt = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL"));
   const { hasRole } = useAuth();
   const esAdmin = !!(hasRole && hasRole("admin"));
-  
+
   const cargarEquipos = useCallback(() => {
-       api.get(`/equipo/ot/paged/${ot.id_ot}?page=${paginaEquipos}&limit=${limiteEquipos}`)
-         .then(async (res) => {
-           const equiposBase = res.data.data || [];
-           setTotalPaginasEquipos(res.data.totalPages);
-           try {
-             // 2) Trae % PMT por equipo (por toda la OT)
-             const av = await api.get(`/listado/pmt/avance-por-ot/${ot.id_ot}`);
-             const map = new Map((av.data || []).map(r => [Number(r.id_equipo), Number(r.porcentaje)]));
-             // 3) Mezcla en la página actual
-             const merged = equiposBase.map(eq => ({
-               ...eq,
-               avance_pmt: map.get(Number(eq.id_equipo)) ?? 0
-             }));
-             setEquipos(merged);
-           } catch {
-             // Si falla el cálculo, al menos muestra equipos sin el %
-             setEquipos(equiposBase);
-           }
-         })
-         .catch(() => {
-           setEquipos([]);
-           setTotalPaginasEquipos(1);
-         });
+    api.get(`/equipo/ot/paged/${ot.id_ot}?page=${paginaEquipos}&limit=${limiteEquipos}`)
+      .then(async (res) => {
+        const equiposBase = res.data.data || [];
+        setTotalPaginasEquipos(res.data.totalPages);
+        try {
+          const av = await api.get(`/listado/pmt/avance-por-ot/${ot.id_ot}`);
+          const map = new Map((av.data || []).map(r => [Number(r.id_equipo), Number(r.porcentaje)]));
+          const merged = equiposBase.map(eq => ({
+            ...eq,
+            avance_pmt: map.get(Number(eq.id_equipo)) ?? 0
+          }));
+          setEquipos(merged);
+        } catch {
+          setEquipos(equiposBase);
+        }
+      })
+      .catch(() => {
+        setEquipos([]);
+        setTotalPaginasEquipos(1);
+      });
   }, [ot.id_ot, paginaEquipos, limiteEquipos]);
 
   useEffect(() => {
@@ -96,6 +93,41 @@ function InformacionOtModal({ ot }) {
     });
   };
 
+  // Función para cerrar el modal correctamente
+  const cerrarModal = () => {
+    const modalElement = document.getElementById(`modalOT-${ot.id_ot}`);
+    if (modalElement && window.bootstrap) {
+      const modalInstance = window.bootstrap.Modal.getInstance(modalElement);
+      if (modalInstance) {
+        modalInstance.hide();
+      }
+    }
+    
+    // Limpiar backdrop y clases del body manualmente por si acaso
+    setTimeout(() => {
+      document.body.classList.remove('modal-open');
+      document.body.style.removeProperty('overflow');
+      document.body.style.removeProperty('padding-right');
+      const backdrops = document.querySelectorAll('.modal-backdrop');
+      backdrops.forEach(backdrop => backdrop.remove());
+    }, 150);
+  };
+
+  // Manejar clic en "Gestionar equipos"
+  const handleGestionarEquipos = () => {
+    // Cerrar el modal primero
+    cerrarModal();
+
+    // Esperar a que el modal se cierre antes de cambiar de vista
+    setTimeout(() => {
+      if (onVerEquipos) {
+        onVerEquipos(ot);
+      } else {
+        navigate("/proyectos", { state: { otSeleccionada: ot, tab: 'equipos' } });
+      }
+    }, 200);
+  };
+
   return (
     <>
       <button
@@ -142,13 +174,12 @@ function InformacionOtModal({ ot }) {
                   <strong>Restante: $</strong> {fmt(restante)}
                 </li>
               </ul>
-              <div className="d-flex justify-content-between align-items-center ">
+              <div className="d-flex justify-content-between align-items-center">
                 <h6 className="mb-2 ms-2">Equipos registrados</h6>
                 {ot.estado_ot && (
                   <button
                     className="btn btn-sm btn-outline-primary mb-2"
-                    data-bs-dismiss="modal"
-                    onClick={() => navigate("/equipos", { state: { otSeleccionada: ot } })}
+                    onClick={handleGestionarEquipos}
                   >
                     Gestionar equipos
                   </button>
@@ -176,15 +207,14 @@ function InformacionOtModal({ ot }) {
                   onClick={confirmarCierreOT}
                 >
                   Cerrar OT
-                </button> 
+                </button>
               ) : (
-                <div />  
+                <div />
               )}
               <button type="button" className="btn btn-outline-secondary" data-bs-dismiss="modal">
                 Salir
               </button>
             </div>
-
           </div>
         </div>
       </div>

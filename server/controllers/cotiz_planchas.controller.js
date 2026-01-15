@@ -1,7 +1,5 @@
-// controllers/cotizPlanchas.controller.js
 import pool  from "../db.js";
 
-// POST /cotizacion/planchas  (bulk)
 export const crearPlanchas = async (req, res) => {
   const { items = [] } = req.body || {};
   if (!Array.isArray(items) || items.length === 0) {
@@ -56,7 +54,6 @@ export const crearPlanchas = async (req, res) => {
   }
 };
 
-// GET /cotizacion/planchas?id_ot=&id_equipo=&estado=abierta
 export const listarPlanchas = async (req, res) => {
   const { id_ot, id_equipo, estado = 'abierta' } = req.query || {};
   try {
@@ -102,7 +99,6 @@ export const listarPlanchas = async (req, res) => {
 };
 
 
-// PUT /cotizacion/planchas/:id
 export const actualizarPlancha = async (req, res) => {
   const id = Number(req.params.id);
   const {
@@ -132,7 +128,6 @@ export const actualizarPlancha = async (req, res) => {
   res.json({ ok: true, data: rows[0] || null });
 };
 
-// PUT /cotizacion/planchas/:id/cerrar
 export const cerrarPlancha = async (req, res) => {
   const id = Number(req.params.id);
   const { id_oc = null } = req.body || {};

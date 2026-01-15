@@ -1,5 +1,67 @@
 import React, { useEffect, useMemo, useState } from "react";
 
+
+export const getEstadoStyle = (estado) => {
+  const estadoNorm = String(estado || "").trim().toLowerCase();
+  
+  switch (estadoNorm) {
+    case "sin cotizar":
+      return { 
+        backgroundColor: "#f8d7da",
+        color: "#721c24",
+        fontWeight: "500"
+      };
+    case "en cotización":
+      return { 
+        backgroundColor: "#fff3cd",
+        color: "#856404",
+        fontWeight: "500"
+      };
+    case "compra incompleta":
+      return { 
+        backgroundColor: "#ffe0b2",
+        color: "#e65100",
+        fontWeight: "500"
+      };
+    case "comprado":
+      return { 
+        backgroundColor: "#d1ecf1",
+        color: "#0c5460",
+        fontWeight: "500"
+      };
+    case "recibido parcial":
+      return { 
+        backgroundColor: "#ffe0b2",
+        color: "#e65100",
+        fontWeight: "500"
+      };
+    case "recibido completo":
+      return { 
+        backgroundColor: "#c3e6cb",
+        color: "#155724",
+        fontWeight: "600"
+      };
+    default:
+      return { 
+        backgroundColor: "#e2e3e5",
+        color: "#383d41",
+        fontWeight: "500"
+      };
+  }
+};
+
+export const LeyendaEstados = () => (
+  <div className="mb-3 d-flex flex-wrap gap-2 align-items-center small">
+    <span className="text-muted me-2">Leyenda:</span>
+    <span className="badge" style={{ ...getEstadoStyle("sin cotizar"), border: '1px solid #ccc' }}>Sin cotizar</span>
+    <span className="badge" style={{ ...getEstadoStyle("en cotización"), border: '1px solid #ccc' }}>En cotización</span>
+    <span className="badge" style={{ ...getEstadoStyle("compra incompleta"), border: '1px solid #ccc' }}>Compra Incompleta</span>
+    <span className="badge" style={{ ...getEstadoStyle("comprado"), border: '1px solid #ccc' }}>Comprado</span>
+    <span className="badge" style={{ ...getEstadoStyle("recibido parcial"), border: '1px solid #ccc' }}>Recibido Parcial</span>
+    <span className="badge" style={{ ...getEstadoStyle("recibido completo"), border: '1px solid #ccc' }}>Recibido Completo</span>
+  </div>
+);
+
 const TablaCotizaciones = ({
   loading = false,
   rows = [],
@@ -19,7 +81,8 @@ const TablaCotizaciones = ({
   const getEstado = (row) =>
   (row?.estado_compra ?? row?.estado ?? "Sin cotizar");
 
-const isDisabledRow = (row) => !isSinCotizar(getEstado(row))
+  const isDisabledRow = (row) => !isSinCotizar(getEstado(row))
+
 
   const valoresTipo = useMemo(
     () => ["TODOS", ...Array.from(new Set(rows.map((r) => r.tipo).filter(Boolean)))],
@@ -97,6 +160,7 @@ const isDisabledRow = (row) => !isSinCotizar(getEstado(row))
 
   return (
     <div>
+      <LeyendaEstados/>
       <div className="d-flex flex-wrap gap-2 align-items-center mb-2">
         <select
           className="form-select form-select-sm"
@@ -213,7 +277,16 @@ const isDisabledRow = (row) => !isSinCotizar(getEstado(row))
                     <td>{r.mat_o_caract}</td>
                     <td className="text-end">{r.cantidad}</td>
                     <td>{r.unidad}</td>
-                    <td className="align-middle">{getEstado(r)}</td>
+                    <td 
+                      className="align-middle text-center"
+                      style={{
+                        ...getEstadoStyle(getEstado(r)),
+                        borderRadius: '4px',
+                        padding: '4px 8px',
+                      }}
+                    >
+                      {getEstado(r)}
+                    </td>
                   </tr>
                 );
               })
@@ -221,6 +294,7 @@ const isDisabledRow = (row) => !isSinCotizar(getEstado(row))
           </tbody>
         </table>
       </div>
+
 
       <div className="mt-2 small text-muted">
         Seleccionados: <b>{selectedKeys.size}</b>.

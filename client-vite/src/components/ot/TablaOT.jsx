@@ -1,7 +1,7 @@
 import React from "react";
 import InformacionOtModal from "./InformacionOtModal";
 
-const TablaOT = ({ OTList, editarDatos, eliminarDatos, esAdmin}) => {
+const TablaOT = ({ OTList, editarDatos, eliminarDatos, esAdmin, onVerEquipos}) => {
   return (
     <div className="table-wrap">
       <table className="table table-bordered table-sm table-wide">
@@ -37,10 +37,10 @@ const TablaOT = ({ OTList, editarDatos, eliminarDatos, esAdmin}) => {
                 <button className="btn btn-danger btn-sm ms-1" onClick={() => eliminarDatos(val)}>Eliminar</button>
               </>
             )}
-                      <InformacionOtModal ot={val} />
+                      <InformacionOtModal ot={val}  onVerEquipos={onVerEquipos}/>
                     </>
                   ) : (
-                    <InformacionOtModal ot={val} />
+                    <InformacionOtModal ot={val} onVerEquipos={onVerEquipos}/> 
                   )}
                 </td>
               </tr>

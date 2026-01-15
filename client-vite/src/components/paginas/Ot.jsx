@@ -10,25 +10,20 @@ import '../../css/Forms.css';
 import { api } from '../../context/api';
 import { useAuth } from '../../context/AuthContext';
 
-const Ot = () => {
+const Ot = ({ onVerEquipos }) => { 
   const registroVacio = { ot: '', nombre: '', cliente: '', fecha_inicio: '', fecha_fin: '' };
-  //control dinamico
   const [registros, setRegistros] = useState([registroVacio]);
-  //control de paginas
   const [paginaActual, setPaginaActual] = useState(1);
   const [totalPaginas, setTotalPaginas] = useState(1);
   const [limite] = useState(10);
   const [OTList, setOtList] = useState([]);
-  const [filtroEstado, setFiltroEstado] = useState("activas")
-  //control funciones
-  const [registroEditando, setRegistroEditando] = useState(null); // null si no se está editando
+  const [filtroEstado, setFiltroEstado] = useState("activas");
+  const [registroEditando, setRegistroEditando] = useState(null);
   const [masivo, setMasivo] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const { hasRole } = useAuth();                 
   const esAdmin = !!(hasRole && hasRole("admin"));
 
-
-  // Actualizar el estado de los registros al pegar múltiples filas
   const actualizarCampo = (index, campo, valor) => {
     setRegistros(prev => {
       const nuevos = [...prev];
@@ -36,8 +31,6 @@ const Ot = () => {
       return nuevos;
     });
   };
-
-  // Manejar el pegado de múltiples filas desde Excel
 
   const handlePasteEnCampo = (e, startIndex = 0) => {
     e.preventDefault();
@@ -68,16 +61,14 @@ const Ot = () => {
     });
   };
 
-
   const buscarOT = useCallback(() => {
     const estado = filtroEstado === "todas" ? "" : (filtroEstado === "activas" ? "true" : "false");
-      api
-        .get(`/ot/search?q=${busqueda}&estado=${estado}&page=${paginaActual}&limit=${limite}`)
-        .then((res) => {
-          setOtList(res.data.data);
-          setTotalPaginas(res.data.totalPages);
-        });
-    
+    api
+      .get(`/ot/search?q=${busqueda}&estado=${estado}&page=${paginaActual}&limit=${limite}`)
+      .then((res) => {
+        setOtList(res.data.data);
+        setTotalPaginas(res.data.totalPages);
+      });
   }, [busqueda, paginaActual, limite, filtroEstado]);
 
   const editarDatos = (val) => {
@@ -122,8 +113,6 @@ const Ot = () => {
     });
   };
 
-
-
   const limpiarCampos = () => {
     setRegistroEditando(null);
     setRegistros([registroVacio]);
@@ -141,15 +130,13 @@ const Ot = () => {
     return !isNaN(date.getTime());
   };
 
-  // Validación de campos
   const validarRegistro = (reg) => {
-    const { ot, nombre, cliente, fecha_inicio, fecha_fin} = reg;
+    const { ot, nombre, cliente, fecha_inicio, fecha_fin } = reg;
     if (!ot || !nombre || !cliente || !fecha_inicio || !fecha_fin) return "Campos incompletos";
     if (!esFechaValida(fecha_inicio) || !esFechaValida(fecha_fin)) return "Formato de fecha incorrecto";
     if (new Date(fecha_inicio) > new Date(fecha_fin)) return "Fecha de inicio posterior a entrega";
     return null;
   };
-
 
   const registrar = () => {
     const errores = registros.map(validarRegistro).map((err, i) => err ? `Fila ${i + 1}: ${err}` : null).filter(Boolean);
@@ -160,31 +147,29 @@ const Ot = () => {
 
     const url = registros.length === 1 ? "/create" : "/create-multiple";
     const payload = registros.length === 1
-      ? { ...registros[0]}
-      : registros.map(r => ({ ...r}));
-    
+      ? { ...registros[0] }
+      : registros.map(r => ({ ...r }));
 
     api.post(`/ot${url}`, payload)
-      .then( res => {
-				if (registros.length === 1) {
-					Swal.fire({ icon: 'success', title: 'OT registrada correctamente' });
-				} else {
-					const { insertados, duplicados } = res.data;
-					let mensaje = `Ots insertadas: ${insertados.length}`;
-					if (duplicados.length > 0) {
-						mensaje += `<br/>Duplicadas: ${duplicados.join(', ')}`;
-					}
-					Swal.fire({ icon: 'info', title: 'Resultado del registro', html: mensaje });
-				}
+      .then(res => {
+        if (registros.length === 1) {
+          Swal.fire({ icon: 'success', title: 'OT registrada correctamente' });
+        } else {
+          const { insertados, duplicados } = res.data;
+          let mensaje = `Ots insertadas: ${insertados.length}`;
+          if (duplicados.length > 0) {
+            mensaje += `<br/>Duplicadas: ${duplicados.join(', ')}`;
+          }
+          Swal.fire({ icon: 'info', title: 'Resultado del registro', html: mensaje });
+        }
         buscarOT();
         setRegistros([registroVacio]);
         setMasivo(false);
       })
       .catch(error => {
-        if(error.response?.status===409){
-          Swal.fire({icon: 'error', title: 'Error', text: error.response.data})
-        }
-        else {
+        if (error.response?.status === 409) {
+          Swal.fire({ icon: 'error', title: 'Error', text: error.response.data });
+        } else {
           Swal.fire({ icon: 'error', title: 'Error', text: 'Hubo un problema al registrar.' });
         }
       });
@@ -223,92 +208,90 @@ const Ot = () => {
   };
 
   return (
-    <div className="container">
-      <div className="card text-center mt-1">
-        <div className="card-header">
-          <h5 className="card-title">Gestión de OTs</h5>
-        </div>
+    <div className="card text-center">
+      <div className="card-header">
+        <h5 className="card-title">Gestión de OTs</h5>
+      </div>
 
-        <div className="card-body">
-          <h5 className="card-title">Registro de OTs</h5>
-            {esAdmin && (                                   // ⬅️ solo admin ve el form
-              <FormularioOT
-                registros={registros}
-                masivo={masivo}
-                actualizarCampo={actualizarCampo}
-                handlePasteEnCampo={handlePasteEnCampo}
-                setRegistros={setRegistros}
-                registroVacio={registroVacio}
-                setMasivo={setMasivo}
-              />
-            )}
-        </div>
+      <div className="card-body">
+        <h5 className="card-title">Registro de OTs</h5>
+        {esAdmin && (
+          <FormularioOT
+            registros={registros}
+            masivo={masivo}
+            actualizarCampo={actualizarCampo}
+            handlePasteEnCampo={handlePasteEnCampo}
+            setRegistros={setRegistros}
+            registroVacio={registroVacio}
+            setMasivo={setMasivo}
+          />
+        )}
+      </div>
 
-        {esAdmin && (                                     // ⬅️ solo admin ve Acciones
-  <div className="card-footer text-muted">
-    <AccionesFormularioOT
-      masivo={masivo}
-      registroEditando={registroEditando}
-      registrar={registrar}
-      actualizarDatos={actualizarDatos}
-      limpiarCampos={limpiarCampos}
-      registros={registros}
-      setMasivo={setMasivo}
-      setRegistros={setRegistros}
-      registroVacio={registroVacio}
-    />
-  </div>
-)}
-        <div className="row my-3">
-          <div className="col-md-8 offset-md-2">
-            <div className="d-flex gap-2 align-items-center">
-              <label className='me-2 '>Busqueda: </label>
-              <select
-                id="filtroEstado"
-                name="filtroEstado"
-                className="form-select form-select-sm"
-                style={{ maxWidth: "200px" }}
-                value={filtroEstado}
-                onChange={(e) => {
-                  setFiltroEstado(e.target.value);
-                  setPaginaActual(1);
-                }}
-              >
-                <option value="activas">Activas</option>
-                <option value="cerradas">Cerradas</option>
-                <option value="todas">Todas</option>
-              </select>
-              <input
-                type="text"
-                id="search"
-                name="search"
-                className="form-control form-control-sm"
-                autoComplete="off"
-                placeholder="Buscar por número OT, proyecto o cliente..."
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-              />
-            </div>
+      {esAdmin && (
+        <div className="card-footer text-muted">
+          <AccionesFormularioOT
+            masivo={masivo}
+            registroEditando={registroEditando}
+            registrar={registrar}
+            actualizarDatos={actualizarDatos}
+            limpiarCampos={limpiarCampos}
+            registros={registros}
+            setMasivo={setMasivo}
+            setRegistros={setRegistros}
+            registroVacio={registroVacio}
+          />
+        </div>
+      )}
+      
+      <div className="row my-3">
+        <div className="col-md-8 offset-md-2">
+          <div className="d-flex gap-2 align-items-center">
+            <label className='me-2'>Búsqueda: </label>
+            <select
+              id="filtroEstado"
+              name="filtroEstado"
+              className="form-select form-select-sm"
+              style={{ maxWidth: "200px" }}
+              value={filtroEstado}
+              onChange={(e) => {
+                setFiltroEstado(e.target.value);
+                setPaginaActual(1);
+              }}
+            >
+              <option value="activas">Activas</option>
+              <option value="cerradas">Cerradas</option>
+              <option value="todas">Todas</option>
+            </select>
+            <input
+              type="text"
+              id="search"
+              name="search"
+              className="form-control form-control-sm"
+              autoComplete="off"
+              placeholder="Buscar por número OT, proyecto o cliente..."
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+            />
           </div>
         </div>
-
-        <TablaOT
-          OTList={OTList}
-          editarDatos={editarDatos}
-          eliminarDatos={eliminarDatos}
-          esAdmin={esAdmin}
-        />
-
-        <PaginacionOT
-          paginaActual={paginaActual}
-          totalPaginas={totalPaginas}
-          setPaginaActual={setPaginaActual}
-        />
       </div>
+
+      <TablaOT
+        OTList={OTList}
+        editarDatos={editarDatos}
+        eliminarDatos={eliminarDatos}
+        esAdmin={esAdmin}
+        onVerEquipos={onVerEquipos} 
+      />
+
+      <PaginacionOT
+        paginaActual={paginaActual}
+        totalPaginas={totalPaginas}
+        setPaginaActual={setPaginaActual}
+      />
     </div>
   );
+};
 
-}
-
-
-export default Ot
+export default Ot;

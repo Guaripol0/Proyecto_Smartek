@@ -199,7 +199,6 @@ const Sierra = ({
   useEffect(() => { areaRef.current = areaKey; }, [areaKey]);
   useEffect(() => () => { aliveRef.current = false; }, []);
 
-  // Obtener PMT usando endpoint /all (sin paginación)
   const obtenerPMTData = useCallback(async () => {
     const myArea = areaRef.current;
     try {
@@ -234,7 +233,6 @@ const Sierra = ({
     obtenerPMTData();
   }, [trabajoDefinido, obtenerPMTData, refreshToken]);
 
-  // Polling interno para recargar datos cada 5 segundos (fallback si socket no funciona)
   useEffect(() => {
     if (!trabajoDefinido) return;
     

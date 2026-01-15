@@ -22,7 +22,8 @@ import usuariosRoutes from './routes/usuario.routes.js';
 import ocRoutes from './routes/oc.routes.js';
 import proveedorRoutes from './routes/proveedor.routes.js';
 import cotizPlanchasRoutes from './routes/cotiz_planchas.routes.js';
-import hhRoutes from './routes/hh.routes.js'
+import hhRoutes from './routes/hh.routes.js';
+import reportesRoutes from "./routes/reportes.routes.js";
 
 
 const app = express();
@@ -56,6 +57,8 @@ app.use('/oc', ocRoutes);
 app.use('/proveedor', proveedorRoutes);
 app.use('/cotizacion', cotizPlanchasRoutes);
 app.use('/hh', hhRoutes);
+app.use('/reportes', reportesRoutes);
+
 
 // Serve frontend en producción
 /*const ___filename = fileURLToPath(import.meta.url);

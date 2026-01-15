@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { api } from "../../../context/api";
 import SelectCotizaciones from "./SelectCotizaciones";
-import TablaCotizaciones from "./TablaCotizaciones";
+import TablaCotizaciones, {getEstadoStyle} from "./TablaCotizaciones";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -82,24 +82,20 @@ const Cotizaciones = () => {
 
   const [selectedKeys, setSelectedKeys] = useState(new Set());
 
-  // Función para obtener todos los datos (reemplaza fetchPaged)
   const fetchAll = async (endpoint) => {
     const { data } = await api.get(endpoint);
     return data || [];
   };
 
   const exportarPDFSeleccionados = async () => {
-    // plancas marcadas en UI
     const inclMarcadas = planchasGrupos.filter(p => p.incluir);
     const planchasIncluidas = inclMarcadas.filter(
       p => Number(p.ancho_mm) > 0 && Number(p.alto_mm) > 0 && Number(p.cantidad) > 0
     );
-    // indices de planchas marcadas (para limpiar UI después)
     const inclMarcadasIdx = planchasGrupos
       .map((p, idx) => ({ ...p, idx }))
       .filter(p => p.incluir);
 
-    // si hay planchas con medidas válidas, persistirlas como "abiertas"
     if (planchasIncluidas.length > 0) {
       const payload = {
         items: planchasIncluidas.map(p => ({
@@ -119,7 +115,6 @@ const Cotizaciones = () => {
       }
     }
 
-    // filas seleccionadas de la tabla
     const seleccionadas = rows.filter((r) => selectedKeys.has(r.key));
 
     if (seleccionadas.length === 0 && planchasIncluidas.length === 0) {
@@ -133,16 +128,12 @@ const Cotizaciones = () => {
     }
 
     try {
-      // 1) Construir set de operaciones únicas "table|id" (seleccionadas + pmt de planchas incluidas)
       const opsSet = new Set();
-
-      // de seleccionadas
       for (const r of seleccionadas) {
         (r.ops || []).forEach((op) => {
           if (op?.table && op?.id != null) opsSet.add(`${op.table}|${op.id}`);
         });
       }
-      // de planchas incluidas (sus PMT asociados)
       for (const p of planchasIncluidas) {
         (p.ids_pmt || []).forEach((id) => opsSet.add(`pmt|${id}`));
       }
@@ -152,7 +143,6 @@ const Cotizaciones = () => {
         return { table, id };
       });
 
-      // 2) Marcar "En cotización" (sólo IDs numéricos válidos)
       const results = await Promise.allSettled(
         ops.map(({ table, id }) => {
           const idNum = Number(id);
@@ -164,7 +154,6 @@ const Cotizaciones = () => {
         })
       );
 
-      // 3) Reflejar en UI: filas seleccionadas que quedaron OK
       const okPairSet = new Set();
       results.forEach((res, i) => {
         if (res.status === "fulfilled")
@@ -197,7 +186,6 @@ const Cotizaciones = () => {
 
 
 
-    // 4) PDF: seleccionadas + planchas incluidas
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     doc.setFontSize(12);
     doc.text("Cotización - Ítems seleccionados y planchas", 40, 40);
@@ -254,7 +242,7 @@ const Cotizaciones = () => {
 
 
   const ensureUniqueRowKeys = (arr) => {
-    const seen = new Map(); // baseKey -> count
+    const seen = new Map(); 
     return arr.map((r, idx) => {
       const base = r.key ?? `ROW|${idx}`;
       const n = (seen.get(base) ?? 0) + 1;
@@ -367,7 +355,6 @@ const Cotizaciones = () => {
         const otObj = combo?.ot;
         const equipoObj = combo?.equipo;
 
-        // Usar endpoints /all en lugar de /paged
         const [pmt, componentes, pernos] = await Promise.all([
           fetchAll(`/listado/pmt/${id_equipo}/all`),
           fetchAll(`/listado/componentes/${id_equipo}/all`),
@@ -483,7 +470,7 @@ const Cotizaciones = () => {
         cantidad: g.barras_6m,
         unidad: "barra 6m",
         estado: g.estado ?? "Sin cotizar",
-        ops: g.barras_6m > 0 ? g.ids_pending.map(id => ({ table: "pmt", id })) : [], // ← evita "revivir" Comprados
+        ops: g.barras_6m > 0 ? g.ids_pending.map(id => ({ table: "pmt", id })) : [],
       }));
 
       const pmtsNoFMRows = [];
@@ -595,7 +582,6 @@ const Cotizaciones = () => {
           const otLabel = combo.ot.label;
           const eqLabel = combo.equipo.label;
 
-          // Usar endpoint /all en lugar de /paged
           const pmt = await fetchAll(`/listado/pmt/${id_equipo}/all`);
 
           for (const p of (pmt || [])) {
@@ -739,7 +725,7 @@ const Cotizaciones = () => {
           onClear={clearSelection}
         />
 
-        {rows.length > 0 && planchasGrupos.length > 0 && (
+{rows.length > 0 && planchasGrupos.length > 0 && (
           <div className="mt-4">
             <h6 className="mb-2">Planchas (L) para cotizar — selección rápida</h6>
             <div className="table-wrap">
@@ -757,103 +743,109 @@ const Cotizaciones = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {planchasGrupos.map((g, idx) => (
-                    <tr key={`${g.id_equipo}|${g.espesor_label}`}>
-                      <td className="text-center">
-                        <input
-                          type="checkbox"
-                          checked={!!g.incluir}
-                          disabled={
-                            (g.estado || estadoPlanchasByEsp[g.espesor_label] || "Sin cotizar")
-                              .trim()
-                              .toLowerCase() !== "sin cotizar"
-                          }
-                          title={
-                            (g.estado || estadoPlanchasByEsp[g.espesor_label] || "Sin cotizar")
-                              .trim()
-                              .toLowerCase() !== "sin cotizar"
-                              ? 'No seleccionable: estado ≠ "Sin cotizar"'
-                              : ""
-                          }
-                          onChange={(e) => togglePlanchaSeleccion(idx, e.target.checked)}
-                          aria-label={`Incluir ${g.espesor_label}`}
-                        />
-                      </td>
+                  {planchasGrupos.map((g, idx) => {
+                    const estadoPlancha = g.estado || estadoPlanchasByEsp[g.espesor_label] || 'Sin cotizar';
+                    return (
+                      <tr key={`${g.id_equipo}|${g.espesor_label}`}>
+                        <td className="text-center">
+                          <input
+                            type="checkbox"
+                            checked={!!g.incluir}
+                            disabled={
+                              estadoPlancha.trim().toLowerCase() !== "sin cotizar"
+                            }
+                            title={
+                              estadoPlancha.trim().toLowerCase() !== "sin cotizar"
+                                ? 'No seleccionable: estado ≠ "Sin cotizar"'
+                                : ""
+                            }
+                            onChange={(e) => togglePlanchaSeleccion(idx, e.target.checked)}
+                            aria-label={`Incluir ${g.espesor_label}`}
+                          />
+                        </td>
 
-                      <td>{g.ot}</td>
-                      <td>{g.equipo}</td>
-                      <td>{g.espesor_label}</td>
-                      <td className="text-end">
-                        <input
-                          className="form-control form-control-sm text-end"
-                          type="number"
-                          min={1}
-                          step={1}
-                          onKeyDown={blockNumSigns}
-                          onPaste={blockPasteNonDigits}
-                          value={g.ancho_mm}
-                          onChange={(e) =>
-                            setPlanchasGrupos(prev =>
-                              prev.map((x, i) => i === idx ? { ...x, ancho_mm: e.target.value } : x)
-                            )
-                          }
-                          onBlur={(e) =>
-                            setPlanchasGrupos(prev =>
-                              prev.map((x, i) => i === idx ? { ...x, ancho_mm: posIntOrEmpty(e.target.value) } : x)
-                            )
-                          }
-                          placeholder="Ancho"
-                        />
-                      </td>
-                      <td className="text-end">
-                        <input
-                          className="form-control form-control-sm text-end"
-                          type="number"
-                          min={1}
-                          step={1}
-                          onKeyDown={blockNumSigns}
-                          onPaste={blockPasteNonDigits}
-                          value={g.alto_mm}
-                          onChange={(e) =>
-                            setPlanchasGrupos(prev =>
-                              prev.map((x, i) => i === idx ? { ...x, alto_mm: e.target.value } : x)
-                            )
-                          }
-                          onBlur={(e) =>
-                            setPlanchasGrupos(prev =>
-                              prev.map((x, i) => i === idx ? { ...x, alto_mm: posIntOrEmpty(e.target.value) } : x)
-                            )
-                          }
-                          placeholder="Alto"
-                        />
-                      </td>
-                      <td className="text-end">
-                        <input
-                          className="form-control form-control-sm text-end"
-                          type="number"
-                          min={1}
-                          step={1}
-                          onKeyDown={blockNumSigns}
-                          onPaste={blockPasteNonDigits}
-                          value={g.cantidad}
-                          onChange={(e) =>
-                            setPlanchasGrupos(prev =>
-                              prev.map((x, i) => i === idx ? { ...x, cantidad: e.target.value } : x)
-                            )
-                          }
-                          onBlur={(e) =>
-                            setPlanchasGrupos(prev =>
-                              prev.map((x, i) => i === idx ? { ...x, cantidad: posIntOrEmpty(e.target.value) } : x)
-                            )
-                          }
-                          placeholder="Cant."
-                        />
-                      </td>
-                      <td className="align-middle">
-                        {g.estado || estadoPlanchasByEsp[g.espesor_label] || 'Sin cotizar'}
-                      </td>
-                    </tr>
-                  ))}
+                        <td>{g.ot}</td>
+                        <td>{g.equipo}</td>
+                        <td>{g.espesor_label}</td>
+                        <td className="text-end">
+                          <input
+                            className="form-control form-control-sm text-end"
+                            type="number"
+                            min={1}
+                            step={1}
+                            onKeyDown={blockNumSigns}
+                            onPaste={blockPasteNonDigits}
+                            value={g.ancho_mm}
+                            onChange={(e) =>
+                              setPlanchasGrupos(prev =>
+                                prev.map((x, i) => i === idx ? { ...x, ancho_mm: e.target.value } : x)
+                              )
+                            }
+                            onBlur={(e) =>
+                              setPlanchasGrupos(prev =>
+                                prev.map((x, i) => i === idx ? { ...x, ancho_mm: posIntOrEmpty(e.target.value) } : x)
+                              )
+                            }
+                            placeholder="Ancho"
+                          />
+                        </td>
+                        <td className="text-end">
+                          <input
+                            className="form-control form-control-sm text-end"
+                            type="number"
+                            min={1}
+                            step={1}
+                            onKeyDown={blockNumSigns}
+                            onPaste={blockPasteNonDigits}
+                            value={g.alto_mm}
+                            onChange={(e) =>
+                              setPlanchasGrupos(prev =>
+                                prev.map((x, i) => i === idx ? { ...x, alto_mm: e.target.value } : x)
+                              )
+                            }
+                            onBlur={(e) =>
+                              setPlanchasGrupos(prev =>
+                                prev.map((x, i) => i === idx ? { ...x, alto_mm: posIntOrEmpty(e.target.value) } : x)
+                              )
+                            }
+                            placeholder="Alto"
+                          />
+                        </td>
+                        <td className="text-end">
+                          <input
+                            className="form-control form-control-sm text-end"
+                            type="number"
+                            min={1}
+                            step={1}
+                            onKeyDown={blockNumSigns}
+                            onPaste={blockPasteNonDigits}
+                            value={g.cantidad}
+                            onChange={(e) =>
+                              setPlanchasGrupos(prev =>
+                                prev.map((x, i) => i === idx ? { ...x, cantidad: e.target.value } : x)
+                              )
+                            }
+                            onBlur={(e) =>
+                              setPlanchasGrupos(prev =>
+                                prev.map((x, i) => i === idx ? { ...x, cantidad: posIntOrEmpty(e.target.value) } : x)
+                              )
+                            }
+                            placeholder="Cant."
+                          />
+                        </td>
+                        <td 
+                          className="align-middle text-center"
+                          style={{
+                            ...getEstadoStyle(estadoPlancha),
+                            borderRadius: '4px',
+                            padding: '4px 8px',
+                          }}
+                        >
+                          {estadoPlancha}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
