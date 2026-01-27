@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -35,6 +36,7 @@ const COLORES_EQUIPOS = [
 ];
 
 const Dashboard = () => {
+  const location = useLocation();
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [selecciones, setSelecciones] = useState([{ ot: null, equiposOT: [], equiposSeleccionados: [] }]);
   
@@ -44,6 +46,7 @@ const Dashboard = () => {
 
   const [valoresManuales, setValoresManuales] = useState({});
 
+  // Cargar OTs disponibles
   useEffect(() => {
     api.get('/ot/activas')
       .then(res => {
@@ -51,6 +54,74 @@ const Dashboard = () => {
       })
       .catch(err => console.error('Error cargando OTs:', err));
   }, []);
+
+  // Cargar valores manuales desde el backend
+  const cargarValoresManuales = useCallback(async (equipoIds) => {
+    if (!equipoIds || equipoIds.length === 0) return {};
+    
+    try {
+      const ids = equipoIds.join(',');
+      const res = await api.get(`/avance-manual/equipos?equipos=${ids}`);
+      return res.data || {};
+    } catch (error) {
+      console.error('Error cargando valores manuales:', error);
+      return {};
+    }
+  }, []);
+
+  // Guardar valor manual en el backend
+  const guardarValorManual = useCallback(async (idEquipo, estructura, integracion, electrico) => {
+    try {
+      await api.put(`/avance-manual/equipo/${idEquipo}`, {
+        estructura,
+        integracion,
+        electrico
+      });
+    } catch (error) {
+      console.error('Error guardando valor manual:', error);
+    }
+  }, []);
+
+  // Manejar navegación desde el modal con equipo preseleccionado
+  useEffect(() => {
+    const state = location.state;
+    if (state?.otPreseleccionada && state?.equipoPreseleccionado) {
+      const { otPreseleccionada, equipoPreseleccionado } = state;
+      
+      const preseleccionar = async () => {
+        try {
+          const res = await api.get(`/equipo/ot/${otPreseleccionada.id_ot}`);
+          const equiposOT = res.data || [];
+          
+          const equipoEncontrado = equiposOT.find(e => e.id_equipo === equipoPreseleccionado.id_equipo);
+          
+          if (equipoEncontrado) {
+            setSelecciones([{
+              ot: otPreseleccionada,
+              equiposOT: equiposOT,
+              equiposSeleccionados: [equipoEncontrado]
+            }]);
+            
+            setLoading(true);
+            const resReporte = await api.get(`/reportes/avance-equipos?equipos=${equipoEncontrado.id_equipo}`);
+            setDatosReporte(resReporte.data.equipos || resReporte.data);
+            setTotalesOT(resReporte.data.totalesOT || {});
+            
+            // Cargar valores manuales desde el backend
+            const manuales = await cargarValoresManuales([equipoEncontrado.id_equipo]);
+            setValoresManuales(manuales);
+            setLoading(false);
+          }
+        } catch (error) {
+          console.error('Error preseleccionando equipo:', error);
+          setLoading(false);
+        }
+      };
+      
+      preseleccionar();
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state, cargarValoresManuales]);
 
   const handleOtChange = async (index, ot) => {
     const nuevasSelecciones = [...selecciones];
@@ -126,14 +197,8 @@ const Dashboard = () => {
       setDatosReporte(res.data.equipos || res.data);
       setTotalesOT(res.data.totalesOT || {});
       
-      const manuales = {};
-      (res.data.equipos || res.data).forEach(eq => {
-        manuales[eq.id_equipo] = {
-          estructura: 0,
-          integracion: 0,
-          electrico: 0,
-        };
-      });
+      // Cargar valores manuales desde el backend
+      const manuales = await cargarValoresManuales(todosLosIds);
       setValoresManuales(manuales);
     } catch (error) {
       console.error('Error generando reporte:', error);
@@ -143,32 +208,51 @@ const Dashboard = () => {
     }
   };
 
-  const actualizarManual = (idEquipo, campo, valor) => {
-    setValoresManuales(prev => ({
-      ...prev,
-      [idEquipo]: {
-        ...prev[idEquipo],
-        [campo]: Math.min(100, Math.max(0, parseFloat(valor) || 0))
-      }
-    }));
-  };
+  // Actualizar valor manual localmente y en el backend
+  const actualizarManual = useCallback(async (idEquipo, campo, valor) => {
+    const valorNumerico = Math.min(100, Math.max(0, parseFloat(valor) || 0));
+    
+    // Actualizar estado local inmediatamente para UI responsiva
+    setValoresManuales(prev => {
+      const nuevosValores = {
+        ...prev,
+        [idEquipo]: {
+          ...(prev[idEquipo] || { estructura: 0, integracion: 0, electrico: 0 }),
+          [campo]: valorNumerico
+        }
+      };
+      
+      // Guardar en backend (con los valores actualizados)
+      const datosEquipo = nuevosValores[idEquipo];
+      guardarValorManual(
+        idEquipo, 
+        datosEquipo.estructura, 
+        datosEquipo.integracion, 
+        datosEquipo.electrico
+      );
+      
+      return nuevosValores;
+    });
+  }, [guardarValorManual]);
 
-  const calcularFabricacion = (equipo) => {
+  // Calcular fabricación incluyendo valores manuales
+  const calcularFabricacion = useCallback((equipo) => {
     const manuales = valoresManuales[equipo.id_equipo] || { estructura: 0, integracion: 0, electrico: 0 };
     const pmt = equipo.fabricacion.pmt.total;
-    const estructura = manuales.estructura;
+    const estructura = parseFloat(manuales.estructura) || 0;
     const mh = equipo.fabricacion.mh;
-    const integracion = manuales.integracion;
-    const electrico = manuales.electrico;
+    const integracion = parseFloat(manuales.integracion) || 0;
+    const electrico = parseFloat(manuales.electrico) || 0;
     
     return ((pmt + estructura + mh + integracion + electrico) / 5).toFixed(1);
-  };
+  }, [valoresManuales]);
 
-  const calcularGeneral = (equipo) => {
+  // Calcular general incluyendo valores manuales
+  const calcularGeneral = useCallback((equipo) => {
     const fabricacion = parseFloat(calcularFabricacion(equipo));
     const compras = equipo.compras.total;
     return ((fabricacion + compras) / 2).toFixed(1);
-  };
+  }, [calcularFabricacion]);
 
   const datosAgrupadosPorOT = useMemo(() => {
     const grupos = {};
@@ -187,6 +271,42 @@ const Dashboard = () => {
     return Object.values(grupos);
   }, [datosReporte]);
 
+  // Recalcular totales de OT incluyendo valores manuales
+  const totalesOTRecalculados = useMemo(() => {
+    const recalculados = {};
+    
+    datosAgrupadosPorOT.forEach(grupo => {
+      const equiposDelGrupo = grupo.equipos;
+      const n = equiposDelGrupo.length;
+      
+      if (n === 0) return;
+      
+      let sumaFab = 0;
+      let sumaCompras = 0;
+      
+      equiposDelGrupo.forEach(eq => {
+        sumaFab += parseFloat(calcularFabricacion(eq));
+        sumaCompras += eq.compras.total;
+      });
+      
+      const fabricacion = sumaFab / n;
+      const compras = sumaCompras / n;
+      const general = (fabricacion + compras) / 2;
+      
+      const totalEquiposOT = totalesOT[grupo.id_ot]?.totalEquipos || n;
+      
+      recalculados[grupo.id_ot] = {
+        avanceGeneral: parseFloat(general.toFixed(1)),
+        fabricacion: parseFloat(fabricacion.toFixed(1)),
+        compras: parseFloat(compras.toFixed(1)),
+        totalEquipos: totalEquiposOT,
+        equiposSeleccionados: n
+      };
+    });
+    
+    return recalculados;
+  }, [datosAgrupadosPorOT, totalesOT, calcularFabricacion]);
+
   const calcularPromediosSeleccionados = (equiposSeleccionados) => {
     if (equiposSeleccionados.length === 0) return null;
 
@@ -201,7 +321,7 @@ const Dashboard = () => {
     };
   };
 
-  const calcularPromediosGlobal = () => {
+  const calcularPromediosGlobal = useCallback(() => {
     if (datosReporte.length === 0) return null;
     if (datosReporte.length === 1) return null;
 
@@ -214,7 +334,7 @@ const Dashboard = () => {
       compras: (sumaCompras / n).toFixed(1),
       general: ((sumaFab / n + sumaCompras / n) / 2).toFixed(1),
     };
-  };
+  }, [datosReporte, calcularFabricacion]);
 
   const promediosGlobal = calcularPromediosGlobal();
 
@@ -402,9 +522,9 @@ const Dashboard = () => {
       )}
 
       {datosAgrupadosPorOT.map(grupoOT => {
-        const totalesDeEstaOT = totalesOT[grupoOT.id_ot];
-        const promediosSeleccionados = calcularPromediosSeleccionados(grupoOT.equipos);
-        const mostrarPromedioSeleccionados = totalesDeEstaOT && grupoOT.equipos.length < totalesDeEstaOT.totalEquipos;
+        const totalesRecalculados = totalesOTRecalculados[grupoOT.id_ot];
+        const totalesBackend = totalesOT[grupoOT.id_ot];
+        const mostrarPromedioSeleccionados = totalesBackend && grupoOT.equipos.length < totalesBackend.totalEquipos;
         
         return (
           <div key={grupoOT.ot} className="card mb-4">
@@ -413,29 +533,26 @@ const Dashboard = () => {
                 <div>
                   <h5 className="mb-0 fw-bold">OT {grupoOT.ot} - {grupoOT.nombre_ot}</h5>
                   <small className="text-muted">
-                    {grupoOT.equipos.length} de {totalesDeEstaOT?.totalEquipos || grupoOT.equipos.length} equipos
+                    {grupoOT.equipos.length} de {totalesBackend?.totalEquipos || grupoOT.equipos.length} equipos
                   </small>
                 </div>
                 <div className="d-flex gap-2 flex-wrap">
-                  {totalesDeEstaOT && (
+                  {totalesRecalculados && (
                     <div className="text-center px-3">
-                      <small className="text-muted d-block">Avance OT (Total)</small>
+                      <small className="text-muted d-block">Avance OT</small>
                       <span className={`badge fs-6 ${
-                        totalesDeEstaOT.avanceGeneral >= 70 ? 'bg-success' : 
-                        totalesDeEstaOT.avanceGeneral >= 40 ? 'bg-warning' : 'bg-danger'
+                        totalesRecalculados.avanceGeneral >= 70 ? 'bg-success' : 
+                        totalesRecalculados.avanceGeneral >= 40 ? 'bg-warning' : 'bg-danger'
                       }`}>
-                        {totalesDeEstaOT.avanceGeneral}%
+                        {totalesRecalculados.avanceGeneral}%
                       </span>
                     </div>
                   )}
-                  {mostrarPromedioSeleccionados && promediosSeleccionados && (
+                  {mostrarPromedioSeleccionados && totalesBackend && (
                     <div className="text-center px-3 border-start">
-                      <small className="text-muted d-block">Promedio Seleccionados</small>
-                      <span className={`badge fs-6 ${
-                        parseFloat(promediosSeleccionados.general) >= 70 ? 'bg-info' : 
-                        parseFloat(promediosSeleccionados.general) >= 40 ? 'bg-secondary' : 'bg-secondary'
-                      }`}>
-                        {promediosSeleccionados.general}%
+                      <small className="text-muted d-block">Sin manuales</small>
+                      <span className="badge fs-6 bg-secondary">
+                        {totalesBackend.avanceGeneral}%
                       </span>
                     </div>
                   )}
@@ -498,48 +615,46 @@ const DetalleEquipo = ({ equipo, colorIndex, valoresManuales, actualizarManual, 
             }} 
           />
           <div>
-            <small className="text-muted d-block">Equipo</small>
-            <h6 className="mb-0">{equipo.nro_equipo} - {equipo.nombre_equipo}</h6>
+            <h6 className="mb-0 fw-semibold">
+              Equipo {equipo.nro_equipo} - {equipo.nombre_equipo}
+            </h6>
           </div>
         </div>
-        <div className="text-end">
-          <span className={`badge fs-6 ${
-            parseFloat(pctGeneral) >= 70 ? 'bg-success' : 
-            parseFloat(pctGeneral) >= 40 ? 'bg-warning' : 'bg-danger'
-          }`}>
-            Avance: {pctGeneral}%
-          </span>
-        </div>
+        <span className={`badge fs-6 ${
+          parseFloat(pctGeneral) >= 70 ? 'bg-success' : 
+          parseFloat(pctGeneral) >= 40 ? 'bg-warning' : 'bg-danger'
+        }`}>
+          Avance: {pctGeneral}%
+        </span>
       </div>
-      
+
       <div className="row">
-        <div className="col-lg-6 mb-3">
+        <div className="col-md-6">
           <h6 className="border-bottom pb-2 mb-3">
-            % Fabricación 
-            <span className="badge bg-info ms-2">{pctFabricacion}%</span>
+            % Fabricación <span className="badge bg-info">{pctFabricacion}%</span>
           </h6>
-          
+
           <div className="mb-2">
             <div className="d-flex justify-content-between">
-              <span>% PMT</span>
+              <span>PMT (Cortes + Planos)</span>
               <span className="fw-bold">{equipo.fabricacion.pmt.total}%</span>
             </div>
-            <div className="progress mb-1" style={{ height: '6px' }}>
-              <div className="progress-bar bg-primary" style={{ width: `${equipo.fabricacion.pmt.total}%` }}></div>
+            <div className="progress" style={{ height: '6px' }}>
+              <div className="progress-bar bg-info" style={{ width: `${equipo.fabricacion.pmt.total}%` }}></div>
             </div>
-            <div className="ps-3 small text-muted">
-              <span>Cortes: {equipo.fabricacion.pmt.cortes}% | Planos: {equipo.fabricacion.pmt.planos}%</span>
-            </div>
+            <small className="text-muted ps-2">
+              Cortes: {equipo.fabricacion.pmt.cortes}% | Planos: {equipo.fabricacion.pmt.planos}%
+            </small>
           </div>
 
           <div className="mb-2">
             <div className="d-flex justify-content-between align-items-center">
-              <span>% Estructura</span>
-              <div className="d-flex align-items-center gap-1">
+              <span>Estructura</span>
+              <div className="d-flex align-items-center gap-2">
                 <input
                   type="number"
                   className="form-control form-control-sm"
-                  style={{ width: '60px' }}
+                  style={{ width: '70px' }}
                   min="0"
                   max="100"
                   value={valoresManuales.estructura || 0}
@@ -555,7 +670,7 @@ const DetalleEquipo = ({ equipo, colorIndex, valoresManuales, actualizarManual, 
 
           <div className="mb-2">
             <div className="d-flex justify-content-between">
-              <span>% M&H</span>
+              <span>M&H (Planos)</span>
               <span className="fw-bold">{equipo.fabricacion.mh}%</span>
             </div>
             <div className="progress" style={{ height: '6px' }}>
@@ -565,12 +680,12 @@ const DetalleEquipo = ({ equipo, colorIndex, valoresManuales, actualizarManual, 
 
           <div className="mb-2">
             <div className="d-flex justify-content-between align-items-center">
-              <span>% Integración</span>
-              <div className="d-flex align-items-center gap-1">
+              <span>Integración</span>
+              <div className="d-flex align-items-center gap-2">
                 <input
                   type="number"
                   className="form-control form-control-sm"
-                  style={{ width: '60px' }}
+                  style={{ width: '70px' }}
                   min="0"
                   max="100"
                   value={valoresManuales.integracion || 0}
@@ -586,12 +701,12 @@ const DetalleEquipo = ({ equipo, colorIndex, valoresManuales, actualizarManual, 
 
           <div className="mb-2">
             <div className="d-flex justify-content-between align-items-center">
-              <span>% Eléctrico</span>
-              <div className="d-flex align-items-center gap-1">
+              <span>Eléctrico</span>
+              <div className="d-flex align-items-center gap-2">
                 <input
                   type="number"
                   className="form-control form-control-sm"
-                  style={{ width: '60px' }}
+                  style={{ width: '70px' }}
                   min="0"
                   max="100"
                   value={valoresManuales.electrico || 0}
@@ -601,23 +716,22 @@ const DetalleEquipo = ({ equipo, colorIndex, valoresManuales, actualizarManual, 
               </div>
             </div>
             <div className="progress" style={{ height: '6px' }}>
-              <div className="progress-bar" style={{ width: `${valoresManuales.electrico || 0}%`, backgroundColor: '#ffc107' }}></div>
+              <div className="progress-bar bg-secondary" style={{ width: `${valoresManuales.electrico || 0}%` }}></div>
             </div>
           </div>
         </div>
 
-        <div className="col-lg-6 mb-3">
+        <div className="col-md-6">
           <h6 className="border-bottom pb-2 mb-3">
-            % Compras
-            <span className="badge bg-info ms-2">{equipo.compras.total.toFixed(1)}%</span>
-            <small className="text-muted ms-2">({fmt(equipo.totales.unidades)} uds)</small>
+            % Compras <span className="badge bg-info">{equipo.compras.total}%</span>
+            <small className="text-muted ms-2">({fmt(equipo.totales.unidades)} uds totales)</small>
           </h6>
 
           <div className="mb-2">
             <div className="d-flex justify-content-between">
               <span>% Cotizados</span>
               <span className="fw-bold">
-                {equipo.compras.cotizados}% 
+                {equipo.compras.cotizados}%
                 <small className="text-muted ms-1">({fmt(equipo.conteos.unidadesCotizadas)})</small>
               </span>
             </div>
@@ -680,10 +794,10 @@ const ResumenVisualConsolidado = ({ equipos, valoresManuales, calcularFabricacio
         label: `${equipo.nro_equipo}`,
         data: [
           equipo.fabricacion.pmt.total,
-          manuales.estructura || 0,
+          parseFloat(manuales.estructura) || 0,
           equipo.fabricacion.mh,
-          manuales.integracion || 0,
-          manuales.electrico || 0,
+          parseFloat(manuales.integracion) || 0,
+          parseFloat(manuales.electrico) || 0,
           equipo.compras.cotizados,
           equipo.compras.comprados,
           equipo.compras.recepcionados,

@@ -1,13 +1,15 @@
 import React, { useRef, useEffect } from "react";
 import { handlePasteEnCampo } from './FuncionesPlanos';
 
-const placeholders = {
-  plano: "Plano",
-  area: "Área",
-  componente: "Componente",
-  conjunto: "Conjunto",
-  descripcion: "Descripción"
-};
+const AREAS_VALIDAS = ["PMT", "M&H", "EST", "INT", "ISO", "MONTAJE"];
+
+const camposConfig = [
+  { key: 'plano', label: 'Plano', flex: 1.5 },
+  { key: 'area', label: 'Área', flex: 1, isSelect: true },
+  { key: 'componente', label: 'Componente', flex: 1.5 },
+  { key: 'conjunto', label: 'Conjunto', flex: 1 },
+  { key: 'descripcion', label: 'Descripción', flex: 2 }
+];
 
 const FormularioPlanos = ({
   registros,
@@ -17,7 +19,7 @@ const FormularioPlanos = ({
   registroVacio,
   setMasivo
 }) => {
-  const campos = Object.keys(placeholders);
+  const campos = camposConfig.map(c => c.key);
   const inputRefs = useRef([]);
   const lastFocused = useRef({ index: 0, campo: "plano" });
 
@@ -36,7 +38,7 @@ const FormularioPlanos = ({
   }, [masivo, registros.length]);
 
   const handleArrowNavigation = (e, index, campo) => {
-    const campoIndex = campos.indexOf(campo); // ← CORREGIDO
+    const campoIndex = campos.indexOf(campo);
     let targetIndex = index;
     let targetCampoIndex = campoIndex;
 
@@ -48,10 +50,14 @@ const FormularioPlanos = ({
         targetIndex = Math.min(registros.length - 1, index + 1);
         break;
       case "ArrowLeft":
-        targetCampoIndex = Math.max(0, campoIndex - 1);
+        if (e.target.selectionStart === 0 || e.target.tagName === 'SELECT') {
+          targetCampoIndex = Math.max(0, campoIndex - 1);
+        } else return;
         break;
       case "ArrowRight":
-        targetCampoIndex = Math.min(campos.length - 1, campoIndex + 1);
+        if (e.target.selectionStart === e.target.value?.length || e.target.tagName === 'SELECT') {
+          targetCampoIndex = Math.min(campos.length - 1, campoIndex + 1);
+        } else return;
         break;
       default:
         return;
@@ -63,149 +69,108 @@ const FormularioPlanos = ({
         r.dataset.campo === campos[targetCampoIndex]
     );
     if (ref) {
+      e.preventDefault();
       ref.focus();
-      lastFocused.current = {
-        index: targetIndex,
-        campo: campos[targetCampoIndex]
-      };
+      lastFocused.current = { index: targetIndex, campo: campos[targetCampoIndex] };
     }
   };
 
-  const handleKeyDown = (e) => {
+  const handleKeyDown = (e, index, campo) => {
+    lastFocused.current = { index, campo };
+    handleArrowNavigation(e, index, campo);
+    
     if (e.key === "Enter") {
       e.preventDefault();
+      if (!masivo) setMasivo(true);
       setRegistros((prev) => [...prev, registroVacio]);
     }
   };
 
-  if (
-    !Array.isArray(registros) ||
-    registros.length === 0 ||
-    typeof registros[0] !== "object"
-  ) {
+  if (!Array.isArray(registros) || registros.length === 0 || typeof registros[0] !== "object") {
     return null;
   }
 
   return (
-    <>
-      {masivo ? (
-        <div>
-          {registros.map((registro, index) => (
-            <div className="row g-2 align-items-center mt-1" key={index}>
-              {campos.map((campo) => (
-                <div key={`${campo}-${index}`} className="col-12 col-sm-6 col-md-4 col-lg-2">
-                  <input
-                    name={`${campo}-${index}`}
-                    id={`input-${campo}-${index}`}
-                    type="text"
-                    className="form-control form-control-sm"
-                    placeholder={placeholders[campo]}
-                    value={registro[campo] ?? ""}
-                    onChange={(e) =>
-                      actualizarCampo(index, campo, e.target.value, setRegistros)
+    <div className="formulario-compacto mt-2">
+      {/* Header con labels */}
+      <div className="d-flex gap-1 mb-1 align-items-end" style={{ paddingRight: masivo ? '32px' : '0' }}>
+        {camposConfig.map(({ key, label, flex }) => (
+          <div key={`header-${key}`} style={{ flex: flex, minWidth: 0 }}>
+            <small className="text-muted fw-semibold" style={{ fontSize: '0.7rem', whiteSpace: 'nowrap' }}>
+              {label}
+            </small>
+          </div>
+        ))}
+      </div>
+
+      {/* Filas de inputs */}
+      {registros.map((registro, index) => (
+        <div className="d-flex gap-1 align-items-center mb-1" key={index}>
+          {camposConfig.map(({ key, flex, isSelect }) => (
+            <div key={`${key}-${index}`} style={{ flex: flex, minWidth: 0 }}>
+              {isSelect ? (
+                <select
+                  name={`${key}-${index}`}
+                  id={`input-${key}-${index}`}
+                  className="form-select form-select-sm"
+                  style={{ padding: '4px 6px', fontSize: '0.85rem', height: '30px' }}
+                  value={registro[key]?.toUpperCase() ?? ""}
+                  onChange={(e) => actualizarCampo(index, key, e.target.value, setRegistros)}
+                  onKeyDown={(e) => handleKeyDown(e, index, key)}
+                  ref={(el) => {
+                    if (el) {
+                      el.dataset.index = index;
+                      el.dataset.campo = key;
+                      inputRefs.current = inputRefs.current.filter(
+                        (r) => r && !(r.dataset.index === String(index) && r.dataset.campo === key)
+                      );
+                      inputRefs.current.push(el);
                     }
-                    onPaste={
-                      campo === "plano"
-                        ? (e) =>
-                            handlePasteEnCampo(
-                              e,
-                              index,
-                              setMasivo,
-                              setRegistros,
-                              registroVacio
-                            )
-                        : undefined
+                  }}
+                >
+                  <option value="">Área</option>
+                  {AREAS_VALIDAS.map(a => (
+                    <option key={a} value={a}>{a}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  name={`${key}-${index}`}
+                  id={`input-${key}-${index}`}
+                  type="text"
+                  className="form-control form-control-sm"
+                  style={{ padding: '4px 6px', fontSize: '0.85rem', height: '30px' }}
+                  value={registro[key] ?? ""}
+                  onChange={(e) => actualizarCampo(index, key, e.target.value, setRegistros)}
+                  onPaste={key === "plano" ? (e) => handlePasteEnCampo(e, index, setMasivo, setRegistros, registroVacio) : undefined}
+                  onKeyDown={(e) => handleKeyDown(e, index, key)}
+                  ref={(el) => {
+                    if (el) {
+                      el.dataset.index = index;
+                      el.dataset.campo = key;
+                      inputRefs.current = inputRefs.current.filter(
+                        (r) => r && !(r.dataset.index === String(index) && r.dataset.campo === key)
+                      );
+                      inputRefs.current.push(el);
                     }
-                    onKeyDown={(e) => {
-                      lastFocused.current = { index, campo };
-                      handleArrowNavigation(e, index, campo);
-                      handleKeyDown(e);
-                    }}
-                    ref={(el) => {
-                      if (el) {
-                        el.dataset.index = index;
-                        el.dataset.campo = campo;
-                        inputRefs.current = inputRefs.current.filter(
-                          (r) =>
-                            r &&
-                            !(
-                              r.dataset.index === String(index) &&
-                              r.dataset.campo === campo
-                            )
-                        );
-                        inputRefs.current.push(el);
-                      }
-                    }}
-                  />
-                </div>
-              ))}
-							<div className="col-12 col-sm-auto d-flex justify-content-start justify-content-lg-end align-items-center">
-								<button
-									className="btn btn-outline-danger btn-sm btn-full-xs"
-										onClick={() => setRegistros((prev) => prev.filter((_, i) => i !== index))}
-										disabled={registros.length === 1}
-									>
-										X
-								</button>
-							</div>
+                  }}
+                />
+              )}
             </div>
           ))}
+          {masivo && (
+            <button
+              className="btn btn-outline-danger btn-sm"
+              style={{ padding: '2px 8px', height: '30px', flexShrink: 0 }}
+              onClick={() => setRegistros((prev) => prev.filter((_, i) => i !== index))}
+              disabled={registros.length === 1}
+            >
+              ×
+            </button>
+          )}
         </div>
-      ) : (
-        <div className="row g-2 mt-1">
-          {campos.map((campo, i) => (
-            <div key={campo} className="col-12 col-sm-4 col-md-4 col-lg-2">
-              <input
-                ref={(el) => {
-                  if (el) inputRefs.current[campo] = el;
-                }}
-                name={campo}
-                id={`input-${campo}`}
-                type="text"
-                className="form-control form-control-sm"
-                placeholder={placeholders[campo]}
-                value={registros[0][campo] ?? ""}
-                onChange={(e) =>
-                  actualizarCampo(0, campo, e.target.value, setRegistros)
-                }
-                onPaste={
-                  campo === "plano"
-                    ? (e) =>
-                        handlePasteEnCampo(
-                          e,
-                          0,
-                          setMasivo,
-                          setRegistros,
-                          registroVacio
-                        )
-                    : undefined
-                }
-                onKeyDown={(e) => {
-                  lastFocused.current = { index: 0, campo };
-                  if (e.key === "ArrowRight") {
-                    e.preventDefault();
-                    const next = campos[i + 1];
-                    if (next && inputRefs.current[next])
-                      inputRefs.current[next].focus();
-                  } else if (e.key === "ArrowLeft") {
-                    e.preventDefault();
-                    const prev = campos[i - 1];
-                    if (prev && inputRefs.current[prev])
-                      inputRefs.current[prev].focus();
-                  } else if (e.key === "Enter") {
-                    e.preventDefault();
-                    setMasivo(true);
-                    setTimeout(() => {
-                      setRegistros((prev) => [...prev, registroVacio]);
-                    }, 0);
-                  }
-                }}
-              />
-            </div>
-          ))}
-        </div>
-      )}
-    </>
+      ))}
+    </div>
   );
 };
 

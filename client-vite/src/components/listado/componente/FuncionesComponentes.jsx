@@ -2,41 +2,7 @@ import { api } from '../../../context/api';
 import Swal from "sweetalert2";
 
 export const registroVacio = {
-  pieza: "", categoria: "", uso: "", cantidad: "", unidad: "", material: "", conjunto:""
-};
-
-export const editarDatos = (componente, setMasivo, setRegistroEditando, setRegistros) => {
-	setMasivo(false);
-	setRegistroEditando(componente.id_componente);
-	setRegistros([{
-		pieza: componente.pieza,
-		categoria: componente.categoria,
-		uso: componente.uso,
-		cantidad: componente.cantidad,
-		unidad: componente.unidad,
-		material: componente.material,
-    conjunto: componente.conjunto
-	}]);
-};
-
-export const actualizarDatos = (registros, setRegistros, setRegistroEditando, registroEditando, onRegistroExitoso) => {
-	const r = registros[0];
-	api.put(`/listado/componente/update/${registroEditando}`, {
-		...r,
-	}).then(() => {
-		Swal.fire({ icon: 'success', title: 'Componente actualizado correctamente' });
-		setRegistroEditando(null);
-		setRegistros([registroVacio]);
-		if (onRegistroExitoso) onRegistroExitoso();
-	}).catch((error) => {
-		Swal.fire({
-			icon: 'error',
-			title: 'Oops....',
-			text: JSON.parse(JSON.stringify(error)).message === "Network Error"
-				? "Error de conexión, intente más tarde"
-				: JSON.parse(JSON.stringify(error)).message,
-		});
-	});
+  pieza: "", categoria: "", uso: "", cantidad: "", unidad: "", material: "", conjunto: ""
 };
 
 export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, registroVacio) => {
@@ -48,7 +14,7 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, r
     let cols = fila.split("\t").map(c => c.trim());
 
     if (cols.length === 5) cols.unshift("");
-    while (cols.length < 6) cols.push("");
+    while (cols.length < 7) cols.push("");
 
     return {
       pieza: cols[0] || "",
@@ -75,9 +41,7 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, r
   });
 };
 
-
-export const registrar = async ({ registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso}) => {
-
+export const registrar = async ({ registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso }) => {
   try {
     const res = await api.post('/listado/create/componente', {
       registros,
@@ -85,10 +49,10 @@ export const registrar = async ({ registros, equipoSeleccionado, setRegistros, s
     });
 
     Swal.fire({ icon: 'success', title: 'Componentes registrados', text: res.data });
-		setRegistros([registroVacio]);
-		setMasivo(false);
+    setRegistros([registroVacio]);
+    setMasivo(false);
 
-		if (onRegistroExitoso) onRegistroExitoso(); 
+    if (onRegistroExitoso) onRegistroExitoso(); 
   } catch (err) {
     Swal.fire({ icon: 'error', title: 'Error al registrar componentes', text: err.response?.data || 'Error interno' });
   }

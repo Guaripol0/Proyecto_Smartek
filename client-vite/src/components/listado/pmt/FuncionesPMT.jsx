@@ -23,62 +23,14 @@ const normalizarRegistro = (r) => {
   return { ...r, material, comentario, peso };
 };
 
-export const actualizarDatos = (
-  registros,
-  setRegistros,
-  setRegistroEditando,
-  registroEditando,
-  onRegistroExitoso
-) => {
-  const r = normalizarRegistro(registros[0] || {});
-  if (r.material !== "F" && r.material !== "M" && r.material !== "L") {
-    Swal.fire({ icon: 'error', title: 'Material inválido',
-      html: `El material "${registros[0]?.material}" no es válido. Solo se permiten F, M o L.` });
-    return;
-  }
-  api.put(`/listado/pmt/update/${registroEditando}`, r)
-    .then(() => {
-      Swal.fire({ icon: 'success', title: 'PMT actualizado correctamente' });
-      setRegistroEditando(null);
-      setRegistros([registroVacio]);
-      onRegistroExitoso?.();
-    })
-    .catch((error) => {
-      Swal.fire({
-        icon: 'error', title: 'Oops....',
-        text: JSON.parse(JSON.stringify(error)).message === "Network Error"
-          ? "Error de conexión, intente más tarde"
-          : JSON.parse(JSON.stringify(error)).message,
-      });
-    });
-};
-
-
-export const editarDatos = (pmt, setMasivo, setRegistroEditando, setRegistros) => {
-  setMasivo(false);
-  setRegistroEditando(pmt.id_pmt);
-  setRegistros([{
-    marca: pmt.marca,
-    conjunto: pmt.conjunto,
-    plano: pmt.plano,
-    material: pmt.material,
-    proceso: pmt.proceso,
-    caracteristicas: pmt.caracteristicas,
-    largo: pmt.largo,
-    requerido: pmt.requerido,
-    comentario: pmt.comentario ?? "", 
-    peso: pmt.peso ?? ""
-  }]);
-};
-
 export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros) => {
-	e.preventDefault();
-	const texto = e.clipboardData.getData("Text");
-	const filas = texto.trim().split("\n");
+  e.preventDefault();
+  const texto = e.clipboardData.getData("Text");
+  const filas = texto.trim().split("\n");
 
-	const nuevos = filas.map((fila) => {
-		const cols = fila.split("\t");
-		return {
+  const nuevos = filas.map((fila) => {
+    const cols = fila.split("\t");
+    return {
       marca:           cols[0]?.trim() || "",
       conjunto:        cols[1]?.trim() || "",
       plano:           cols[2]?.trim() || "",
@@ -89,20 +41,20 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros) =
       requerido:       cols[7]?.trim() || "",
       comentario:      cols[8]?.trim() || "",
       peso:            cols[9]?.trim() || ""
-		};
-	});
-	if (filas.length > 1) setMasivo(true);
+    };
+  });
+  if (filas.length > 1) setMasivo(true);
 
-	setRegistros(prev => {
-		const actualizados = [...prev];
-		while (actualizados.length < startIndex + nuevos.length) {
-			actualizados.push(registroVacio);
-		}
-		for (let i = 0; i < nuevos.length; i++) {
-			actualizados[startIndex + i] = nuevos[i];
-		}
-		return actualizados;
-	});
+  setRegistros(prev => {
+    const actualizados = [...prev];
+    while (actualizados.length < startIndex + nuevos.length) {
+      actualizados.push(registroVacio);
+    }
+    for (let i = 0; i < nuevos.length; i++) {
+      actualizados[startIndex + i] = nuevos[i];
+    }
+    return actualizados;
+  });
 };
 
 export const registrar = async ({ registros, equipoSeleccionado, setRegistros, setMasivo, onRegistroExitoso }) => {
@@ -137,7 +89,6 @@ export const registrar = async ({ registros, equipoSeleccionado, setRegistros, s
     Swal.fire({ icon: 'error', title: 'Error al registrar PMT', text: err.response?.data || 'Error interno' });
   }
 };
-
 
 export const eliminarPMT = (id_pmt, onDeleteSuccess) => {
   Swal.fire({
