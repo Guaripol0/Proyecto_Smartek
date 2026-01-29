@@ -1,9 +1,23 @@
 import pool from "../../db.js";
 
+// Función helper para obtener iniciales desde nombre_usuario
+const getInicialesQuery = () => `
+  COALESCE(
+    CASE 
+      WHEN POSITION(' ' IN u.nombre_usuario) > 0 THEN
+        UPPER(LEFT(u.nombre_usuario, 1)) || 
+        UPPER(LEFT(SUBSTRING(u.nombre_usuario FROM POSITION(' ' IN u.nombre_usuario) + 1), 1))
+      ELSE
+        UPPER(LEFT(u.nombre_usuario, 2))
+    END,
+    ''
+  ) AS ingresa_iniciales
+`;
+
 // crear
 export const create_pernos = async (req, res) => {
   const { registros, id_equipo } = req.body;
-  const usuario = 1;
+  const usuario = req.user?.id_usuario || 1;
   const tipo = "perno";
 
   const client = await pool.connect();
@@ -51,9 +65,11 @@ export const get_pernosByEquipoIdAll = async (req, res) => {
 
   try {
     const result = await pool.query(
-      `SELECT p.*, l.id_equipo
+      `SELECT p.*, l.id_equipo,
+              ${getInicialesQuery()}
        FROM pernos p
        JOIN listado l ON p.id_listado = l.id_listado
+       LEFT JOIN usuario u ON p.ingresa = u.id_usuario
        WHERE l.id_equipo = $1 AND l.tipo = $2
        ORDER BY p.id_pernos ASC`,
       [id_equipo, tipo]

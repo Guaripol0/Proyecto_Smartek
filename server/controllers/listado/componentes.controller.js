@@ -1,9 +1,22 @@
 import pool from "../../db.js";
 
+// Función helper para obtener iniciales desde nombre_usuario
+const getInicialesQuery = () => `
+  COALESCE(
+    CASE 
+      WHEN POSITION(' ' IN u.nombre_usuario) > 0 THEN
+        UPPER(LEFT(u.nombre_usuario, 1)) || 
+        UPPER(LEFT(SUBSTRING(u.nombre_usuario FROM POSITION(' ' IN u.nombre_usuario) + 1), 1))
+      ELSE
+        UPPER(LEFT(u.nombre_usuario, 2))
+    END,
+    ''
+  ) AS ingresa_iniciales
+`;
 
 export const create_componente = async (req, res) => {
   const { registros, id_equipo } = req.body;
-  const usuario = 1; 
+  const usuario = req.user?.id_usuario || 1;
   const tipo = "componente";
 
   const client = await pool.connect();
@@ -51,9 +64,11 @@ export const get_componentesByEquipoIdAll = async (req, res) => {
 
   try {
     const result = await pool.query(
-      `SELECT c.*, l.id_equipo
+      `SELECT c.*, l.id_equipo,
+              ${getInicialesQuery()}
        FROM componente c
        JOIN listado l ON c.id_listado = l.id_listado
+       LEFT JOIN usuario u ON c.ingresa = u.id_usuario
        WHERE l.id_equipo = $1 AND l.tipo = $2
        ORDER BY c.id_componente ASC`,
       [id_equipo, tipo]
@@ -65,6 +80,7 @@ export const get_componentesByEquipoIdAll = async (req, res) => {
     res.status(500).send("Error al obtener componentes");
   }
 };
+
 export const delete_componente = async (req, res) => {
   const { id_componente } = req.params;
 

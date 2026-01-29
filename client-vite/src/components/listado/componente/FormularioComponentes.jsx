@@ -2,12 +2,12 @@ import React, { useRef, useEffect } from "react";
 import { handlePasteEnCampo } from './FuncionesComponentes';
 
 const camposConfig = [
-  { key: 'pieza', label: 'Pieza', flex: 0.8 },
-  { key: 'categoria', label: 'Categoría', flex: 0.8 },
+  { key: 'pieza', label: 'Pieza', flex: 1.5 },
+  { key: 'categoria', label: 'Categoría', flex: 1.5 },
   { key: 'uso', label: 'Uso', flex: 1 },
   { key: 'cantidad', label: 'Cant.', flex: 0.7, type: 'number' },
   { key: 'unidad', label: 'Unidad', flex: 0.8 },
-  { key: 'material', label: 'Material/Características', flex: 4 },
+  { key: 'material', label: 'Material/Características', flex: 2 },
   { key: 'conjunto', label: 'Conjunto', flex: 1 }
 ];
 
@@ -102,6 +102,7 @@ const FormularioComponentes = ({
           </div>
         ))}
       </div>
+
       {registros.map((registro, index) => (
         <div className="d-flex gap-1 align-items-center mb-1" key={index}>
           {camposConfig.map(({ key, flex, type }) => (

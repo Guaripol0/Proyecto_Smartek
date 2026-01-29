@@ -22,15 +22,11 @@ const TablaEquipoModal = ({ equipoList, editarDatos, eliminarDatos, simple = fal
   const cerrarModalYNavegar = (equipo) => {
     const modalId = otData?.id_ot ? `modalOT-${otData.id_ot}` : null;
     
-    // Función para limpiar completamente el modal y navegar
     const limpiarYNavegar = () => {
-      // Limpiar todos los backdrops
       document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
-      // Limpiar clases y estilos del body
       document.body.classList.remove('modal-open');
       document.body.style.removeProperty('overflow');
       document.body.style.removeProperty('padding-right');
-      // Limpiar el modal mismo
       if (modalId) {
         const modalEl = document.getElementById(modalId);
         if (modalEl) {
@@ -41,7 +37,6 @@ const TablaEquipoModal = ({ equipoList, editarDatos, eliminarDatos, simple = fal
         }
       }
       
-      // Navegar al dashboard
       setTimeout(() => {
         navigate('/reportes', { 
           state: { 
@@ -57,18 +52,15 @@ const TablaEquipoModal = ({ equipoList, editarDatos, eliminarDatos, simple = fal
       if (modalElement) {
         const modalInstance = window.bootstrap.Modal.getInstance(modalElement);
         if (modalInstance) {
-          // Escuchar el evento de modal completamente oculto
           const handleHidden = () => {
             modalElement.removeEventListener('hidden.bs.modal', handleHidden);
             limpiarYNavegar();
           };
           modalElement.addEventListener('hidden.bs.modal', handleHidden);
           
-          // Intentar cerrar el modal normalmente
           try {
             modalInstance.hide();
           } catch (e) {
-            // Si falla, limpiar manualmente
             limpiarYNavegar();
           }
           return;
@@ -76,7 +68,6 @@ const TablaEquipoModal = ({ equipoList, editarDatos, eliminarDatos, simple = fal
       }
     }
     
-    // Fallback: limpiar y navegar directamente
     limpiarYNavegar();
   };
 

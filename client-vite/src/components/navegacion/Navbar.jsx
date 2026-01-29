@@ -63,7 +63,6 @@ const Navbar = () => {
           <i className="bi bi-box-arrow-left"></i>
         </button>
 
-        {/* Menú desktop - más compacto para no chocar con el logo */}
         {!isTaller && (
           <div 
             className="d-none d-md-flex position-absolute start-0 align-items-center"

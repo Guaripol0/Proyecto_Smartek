@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { api } from "../../../context/api";
 import OrdenesCompraServicios from "./OrdenesCompraServicios";
 import OrdenesCompraMateriales from "./OrdenesCompraMateriales";
@@ -49,7 +49,7 @@ const OrdenesCompra = () => {
                 className={`nav-link ${tab === 'servicios' ? 'active' : ''}`}
                 onClick={() => setTab('servicios')}
               >
-                Servicios
+                Servicios / Importación
               </button>
             </li>
             <li className="nav-item">
@@ -85,11 +85,11 @@ const OrdenesCompra = () => {
         </div>
       </div>
 
-        <ModalProveedor
-          show={showModalProv}
-          onClose={() => setShowModalProv(false)}
-          onCreated={onProveedorCreado}
-        />
+      <ModalProveedor
+        show={showModalProv}
+        onClose={() => setShowModalProv(false)}
+        onCreated={onProveedorCreado}
+      />
     </div>
   );
 };

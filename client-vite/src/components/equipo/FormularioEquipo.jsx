@@ -1,10 +1,10 @@
 import React, { useRef, useEffect } from "react";
 
-const placeholders = {
-  nro_equipo: "Nro equipo",
-  nombre_equipo: "Nombre",
-  presupuesto: "Presupuesto"
-};
+const camposConfig = [
+  { key: 'nro_equipo', label: 'Nro Equipo', flex: 1, type: 'text' },
+  { key: 'nombre_equipo', label: 'Nombre Equipo', flex: 2, type: 'text' },
+  { key: 'presupuesto', label: 'Presupuesto', flex: 1, type: 'number' }
+];
 
 const FormularioEquipo = ({
   registros,
@@ -16,7 +16,7 @@ const FormularioEquipo = ({
   setMasivo
 }) => {
   const inputRefs = useRef([]);
-  const campos = ["nro_equipo", "nombre_equipo", "presupuesto"];
+  const campos = camposConfig.map(c => c.key);
   const lastFocused = useRef({ index: 0, campo: "nro_equipo" });
 
   useEffect(() => {
@@ -46,10 +46,14 @@ const FormularioEquipo = ({
         targetIndex = Math.min(registros.length - 1, index + 1);
         break;
       case "ArrowLeft":
-        targetCampoIndex = Math.max(0, campoIndex - 1);
+        if (e.target.selectionStart === 0) {
+          targetCampoIndex = Math.max(0, campoIndex - 1);
+        } else return;
         break;
       case "ArrowRight":
-        targetCampoIndex = Math.min(campos.length - 1, campoIndex + 1);
+        if (e.target.selectionStart === e.target.value?.length) {
+          targetCampoIndex = Math.min(campos.length - 1, campoIndex + 1);
+        } else return;
         break;
       default:
         return;
@@ -64,117 +68,75 @@ const FormularioEquipo = ({
     if (ref) {
       e.preventDefault();
       ref.focus();
+      lastFocused.current = { index: targetIndex, campo: campos[targetCampoIndex] };
     }
   };
 
-
-  const handleKeyDown = (e) => {
+  const handleKeyDown = (e, index, campo) => {
+    lastFocused.current = { index, campo };
+    handleArrowNavigation(e, index, campo);
+    
     if (e.key === "Enter") {
       e.preventDefault();
-      if (!masivo) {
-        setMasivo(true);
-        setRegistros((prev) => [...prev, registroVacio]);
-      } else {
-        setRegistros((prev) => [...prev, registroVacio]);
-      }
+      if (!masivo) setMasivo(true);
+      setRegistros((prev) => [...prev, registroVacio]);
     }
   };
 
   return (
-    <>
-      {masivo ? (
-        <div>
-          <div className="col-12">
-            <span className="input-group-text w-100 text-start">Crear equipo</span>
+    <div className="formulario-compacto mt-2">
+      <div className="col-12 mb-2">
+        <span className="input-group-text w-100 text-start">Crear equipo</span>
+      </div>
+      <div className="d-flex gap-1 mb-1 align-items-end" style={{ paddingRight: masivo ? '32px' : '0' }}>
+        {camposConfig.map(({ key, label, flex }) => (
+          <div key={`header-${key}`} style={{ flex: flex, minWidth: 0 }}>
+            <small className="text-muted fw-semibold" style={{ fontSize: '0.7rem', whiteSpace: 'nowrap' }}>
+              {label}
+            </small>
           </div>
-          {registros.map((registro, index) => (
-            <div className="row g-2 align-items-center mt-1" key={index}>
-              {["nro_equipo", "nombre_equipo", "presupuesto"].map((campo) => (
-                <div key={campo} className="col-12 col-sm-6 col-md-4 col-lg-3">
-                  <input
-                    id={`input-${campo}-${index}`}
-                    name={`input-${campo}-${index}`}
-                    className="form-control form-control-sm"
-                    placeholder={placeholders[campo]}
-                    type={campo === 'presupuesto' ? 'number' : 'text'}
-                    value={registro[campo]}
-                    onChange={(e) => actualizarCampo(index, campo, e.target.value)}
-                    onPaste={campo === "nro_equipo" ? (e) => handlePasteEnCampo(e, index) : undefined}
-                    onKeyDown={(e) => {
-                      lastFocused.current = { index, campo };
-                      handleArrowNavigation(e, index, campo);
-                      handleKeyDown(e, index, campo);
-                    }}
-                    ref={(el) => {
-                      if (el) {
-                        el.dataset.index = index;
-                        el.dataset.campo = campo;
-                      }
-                      inputRefs.current = inputRefs.current.filter((r) => r !== null); // limpia anteriores
-                      inputRefs.current.push(el);
-                    }}
-                  />
-                </div>
-              ))}
-              <div className="col-12 col-sm-auto d-flex justify-content-start justify-content-lg-end align-items-center">
-                <button
-                  className="btn btn-outline-danger btn-sm btn-full-xs"
-                  onClick={() => setRegistros((prev) => prev.filter((_, i) => i !== index))}
-                  disabled={registros.length === 1}
-                >
-                  X
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="row g-2">
-          <div className="col-12">
-            <span className="input-group-text w-100 text-start">Crear equipo</span>
-          </div>
-          {campos.map((campo, i) => (
-            <div key={campo} className="col-12 col-sm-6 col-md-4 col-lg-3">
+        ))}
+      </div>
+      {registros.map((registro, index) => (
+        <div className="d-flex gap-1 align-items-center mb-1" key={index}>
+          {camposConfig.map(({ key, flex, type }) => (
+            <div key={`${key}-${index}`} style={{ flex: flex, minWidth: 0 }}>
               <input
-                id={`input-${campo}-0`}
-                name={`input-${campo}-0`}
+                name={`${key}-${index}`}
+                id={`input-${key}-${index}`}
+                type={type}
+                className="form-control form-control-sm"
+                style={{ padding: '4px 6px', fontSize: '0.85rem', height: '30px' }}
+                value={registro[key] ?? ""}
+                onChange={(e) => actualizarCampo(index, key, e.target.value)}
+                onPaste={key === "nro_equipo" ? (e) => handlePasteEnCampo(e, index) : undefined}
+                onKeyDown={(e) => handleKeyDown(e, index, key)}
                 ref={(el) => {
                   if (el) {
-                    inputRefs.current[campo] = el;
-                  }
-                }}
-                type={campo === "presupuesto" ? "number" : "text"}
-                className="form-control form-control-sm"
-                placeholder={placeholders[campo]}
-                value={registros[0][campo]}
-                onChange={(e) => actualizarCampo(0, campo, e.target.value)}
-                onPaste={campo === "nro_equipo" ? (e) => handlePasteEnCampo(e, 0) : undefined}
-                onKeyDown={(e) => {
-                  lastFocused.current = { index: 0, campo };
-
-                  if (e.key === "ArrowRight") {
-                    e.preventDefault();
-                    const next = campos[i + 1];
-                    if (next && inputRefs.current[next]) inputRefs.current[next].focus();
-                  } else if (e.key === "ArrowLeft") {
-                    e.preventDefault();
-                    const prev = campos[i - 1];
-                    if (prev && inputRefs.current[prev]) inputRefs.current[prev].focus();
-                  } else if (e.key === "Enter") {
-                    e.preventDefault();
-                    lastFocused.current = { index: 0, campo };
-                    setMasivo(true);
-                    setTimeout(() => {
-                      setRegistros((prev) => [...prev, registroVacio]);
-                    }, 0);
+                    el.dataset.index = index;
+                    el.dataset.campo = key;
+                    inputRefs.current = inputRefs.current.filter(
+                      (r) => r && !(r.dataset.index === String(index) && r.dataset.campo === key)
+                    );
+                    inputRefs.current.push(el);
                   }
                 }}
               />
             </div>
           ))}
+          {masivo && (
+            <button
+              className="btn btn-outline-danger btn-sm"
+              style={{ padding: '2px 8px', height: '30px', flexShrink: 0 }}
+              onClick={() => setRegistros((prev) => prev.filter((_, i) => i !== index))}
+              disabled={registros.length === 1}
+            >
+              ×
+            </button>
+          )}
         </div>
-      )}
-    </>
+      ))}
+    </div>
   );
 };
 

@@ -46,7 +46,6 @@ const Dashboard = () => {
 
   const [valoresManuales, setValoresManuales] = useState({});
 
-  // Cargar OTs disponibles
   useEffect(() => {
     api.get('/ot/activas')
       .then(res => {
@@ -55,7 +54,6 @@ const Dashboard = () => {
       .catch(err => console.error('Error cargando OTs:', err));
   }, []);
 
-  // Cargar valores manuales desde el backend
   const cargarValoresManuales = useCallback(async (equipoIds) => {
     if (!equipoIds || equipoIds.length === 0) return {};
     
@@ -69,7 +67,6 @@ const Dashboard = () => {
     }
   }, []);
 
-  // Guardar valor manual en el backend
   const guardarValorManual = useCallback(async (idEquipo, estructura, integracion, electrico) => {
     try {
       await api.put(`/avance-manual/equipo/${idEquipo}`, {
@@ -82,7 +79,6 @@ const Dashboard = () => {
     }
   }, []);
 
-  // Manejar navegación desde el modal con equipo preseleccionado
   useEffect(() => {
     const state = location.state;
     if (state?.otPreseleccionada && state?.equipoPreseleccionado) {
@@ -107,7 +103,6 @@ const Dashboard = () => {
             setDatosReporte(resReporte.data.equipos || resReporte.data);
             setTotalesOT(resReporte.data.totalesOT || {});
             
-            // Cargar valores manuales desde el backend
             const manuales = await cargarValoresManuales([equipoEncontrado.id_equipo]);
             setValoresManuales(manuales);
             setLoading(false);
@@ -197,7 +192,6 @@ const Dashboard = () => {
       setDatosReporte(res.data.equipos || res.data);
       setTotalesOT(res.data.totalesOT || {});
       
-      // Cargar valores manuales desde el backend
       const manuales = await cargarValoresManuales(todosLosIds);
       setValoresManuales(manuales);
     } catch (error) {
@@ -208,11 +202,9 @@ const Dashboard = () => {
     }
   };
 
-  // Actualizar valor manual localmente y en el backend
   const actualizarManual = useCallback(async (idEquipo, campo, valor) => {
     const valorNumerico = Math.min(100, Math.max(0, parseFloat(valor) || 0));
     
-    // Actualizar estado local inmediatamente para UI responsiva
     setValoresManuales(prev => {
       const nuevosValores = {
         ...prev,
@@ -222,7 +214,6 @@ const Dashboard = () => {
         }
       };
       
-      // Guardar en backend (con los valores actualizados)
       const datosEquipo = nuevosValores[idEquipo];
       guardarValorManual(
         idEquipo, 
@@ -235,7 +226,6 @@ const Dashboard = () => {
     });
   }, [guardarValorManual]);
 
-  // Calcular fabricación incluyendo valores manuales
   const calcularFabricacion = useCallback((equipo) => {
     const manuales = valoresManuales[equipo.id_equipo] || { estructura: 0, integracion: 0, electrico: 0 };
     const pmt = equipo.fabricacion.pmt.total;
@@ -247,7 +237,6 @@ const Dashboard = () => {
     return ((pmt + estructura + mh + integracion + electrico) / 5).toFixed(1);
   }, [valoresManuales]);
 
-  // Calcular general incluyendo valores manuales
   const calcularGeneral = useCallback((equipo) => {
     const fabricacion = parseFloat(calcularFabricacion(equipo));
     const compras = equipo.compras.total;
@@ -271,7 +260,6 @@ const Dashboard = () => {
     return Object.values(grupos);
   }, [datosReporte]);
 
-  // Recalcular totales de OT incluyendo valores manuales
   const totalesOTRecalculados = useMemo(() => {
     const recalculados = {};
     

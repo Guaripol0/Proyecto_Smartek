@@ -18,7 +18,6 @@ const Ot = ({ onVerEquipos }) => {
   const [limite] = useState(10);
   const [OTList, setOtList] = useState([]);
   const [filtroEstado, setFiltroEstado] = useState("activas");
-  const [registroEditando, setRegistroEditando] = useState(null);
   const [masivo, setMasivo] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const { hasRole } = useAuth();                 
@@ -71,12 +70,6 @@ const Ot = ({ onVerEquipos }) => {
       });
   }, [busqueda, paginaActual, limite, filtroEstado]);
 
-  const editarDatos = (val) => {
-    setMasivo(false);
-    setRegistroEditando(val.id_ot);
-    setRegistros([{ ...val, fecha_inicio: val.fecha_inicio?.split("T")[0], fecha_fin: val.fecha_fin?.split("T")[0] }]);
-  };
-
   const eliminarDatos = (val) => {
     if (!val.id_ot || isNaN(val.id_ot)) {
       Swal.fire("ID inválido");
@@ -114,7 +107,6 @@ const Ot = ({ onVerEquipos }) => {
   };
 
   const limpiarCampos = () => {
-    setRegistroEditando(null);
     setRegistros([registroVacio]);
     setMasivo(false);
   };
@@ -175,38 +167,6 @@ const Ot = ({ onVerEquipos }) => {
       });
   };
 
-  const actualizarDatos = () => {
-    const r = registros[0];
-    if (validarRegistro(r)) {
-      Swal.fire({
-        icon: 'warning',
-        title: 'Campos inválidos',
-        text: validarRegistro(r)
-      });
-      return;
-    }
-    api.put(`/ot/update/${registroEditando}`, {
-      ...r,
-      estado_ot: true,
-      coste_ot: 0
-    }).then(() => {
-      Swal.fire({
-        icon: 'success',
-        title: 'OT actualizada correctamente'
-      });
-      buscarOT();
-      limpiarCampos();
-    }).catch((error) => {
-      Swal.fire({
-        icon: 'error',
-        title: 'Oops...',
-        text: JSON.parse(JSON.stringify(error)).message === "Network Error"
-          ? "Error de conexión, intente más tarde"
-          : JSON.parse(JSON.stringify(error)).message,
-      });
-    });
-  };
-
   return (
     <div className="card text-center">
       <div className="card-header">
@@ -232,9 +192,7 @@ const Ot = ({ onVerEquipos }) => {
         <div className="card-footer text-muted">
           <AccionesFormularioOT
             masivo={masivo}
-            registroEditando={registroEditando}
             registrar={registrar}
-            actualizarDatos={actualizarDatos}
             limpiarCampos={limpiarCampos}
             registros={registros}
             setMasivo={setMasivo}
@@ -279,10 +237,10 @@ const Ot = ({ onVerEquipos }) => {
 
       <TablaOT
         OTList={OTList}
-        editarDatos={editarDatos}
         eliminarDatos={eliminarDatos}
         esAdmin={esAdmin}
-        onVerEquipos={onVerEquipos} 
+        onVerEquipos={onVerEquipos}
+        onUpdateSuccess={buscarOT}
       />
 
       <PaginacionOT

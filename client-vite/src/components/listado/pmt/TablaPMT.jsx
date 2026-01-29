@@ -84,7 +84,6 @@ const TablaPMT = ({ pmtPaginados, eliminarPMT, onDeleteSuccess }) => {
 		}
 	};
 
-	// Estilo para inputs en modo edición
 	const inputStyle = { 
 		padding: '2px 4px', 
 		fontSize: '0.8rem',

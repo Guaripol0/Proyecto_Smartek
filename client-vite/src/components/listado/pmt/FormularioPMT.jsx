@@ -1,7 +1,6 @@
 import React, { useRef, useEffect } from "react";
 import { handlePasteEnCampo } from './FuncionesPMT';
 
-// Configuración de campos con flex proporcional al contenido esperado
 const camposConfig = [
   { key: 'marca', label: 'Marca', flex: 1 },
   { key: 'conjunto', label: 'Conjunto', flex: 1 },
@@ -97,7 +96,6 @@ const FormularioPMT = ({
 
   return (
     <div className="formulario-compacto mt-2">
-      {/* Header con labels - solo se muestra una vez */}
       <div className="d-flex gap-1 mb-1 align-items-end" style={{ paddingRight: masivo ? '32px' : '0' }}>
         {camposConfig.map(({ key, label, flex }) => (
           <div key={`header-${key}`} style={{ flex: flex, minWidth: 0 }}>
@@ -108,7 +106,6 @@ const FormularioPMT = ({
         ))}
       </div>
 
-      {/* Filas de inputs */}
       {registros.map((registro, index) => (
         <div className="d-flex gap-1 align-items-center mb-1" key={index}>
           {camposConfig.map(({ key, flex }) => (
@@ -147,7 +144,6 @@ const FormularioPMT = ({
           )}
         </div>
       ))}
-
     </div>
   );
 };

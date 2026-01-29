@@ -1,9 +1,23 @@
 import pool from "../../db.js";
 
+// Función helper para obtener iniciales desde nombre_usuario
+const getInicialesQuery = () => `
+  COALESCE(
+    CASE 
+      WHEN POSITION(' ' IN u.nombre_usuario) > 0 THEN
+        UPPER(LEFT(u.nombre_usuario, 1)) || 
+        UPPER(LEFT(SUBSTRING(u.nombre_usuario FROM POSITION(' ' IN u.nombre_usuario) + 1), 1))
+      ELSE
+        UPPER(LEFT(u.nombre_usuario, 2))
+    END,
+    ''
+  ) AS ingresa_iniciales
+`;
+
 // crear
 export const create_plano = async (req, res) => {
   const { registros, id_equipo } = req.body;
-  const usuario = 1;
+  const usuario = req.user?.id_usuario || 1;
   const tipo = "plano";
 
   const client = await pool.connect();
@@ -56,11 +70,13 @@ export const get_planoByEquipoIdAll = async (req, res) => {
           e.id_equipo,
           e.nro_equipo,
           o.id_ot,
-          o.ot AS nro_ot
+          o.ot AS nro_ot,
+          ${getInicialesQuery()}
        FROM planos p
        JOIN listado l ON p.id_listado = l.id_listado
        JOIN equipo  e ON l.id_equipo = e.id_equipo
        JOIN ot      o ON e.id_ot = o.id_ot
+       LEFT JOIN usuario u ON p.ingresa = u.id_usuario
        WHERE l.id_equipo = $1 AND l.tipo = $2
        ORDER BY p.id_plano ASC`,
       [id_equipo, tipo]

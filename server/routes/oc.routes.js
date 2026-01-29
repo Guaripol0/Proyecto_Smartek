@@ -1,4 +1,3 @@
-// routes/oc.routes.js
 import { Router } from "express";
 import * as ocController from "../controllers/oc.controller.js";
 
@@ -17,6 +16,9 @@ router.get('/comprado-por-componente', ocController.compradoPorComponente);
 router.get('/comprado-por-perno', ocController.compradoPorPerno);
 router.get('/para-recepcion', ocController.listarOCsParaRecepcion);
 router.get('/:id_oc/detalle-recepcion', ocController.detalleOCParaRecepcion);
+router.put('/:id_oc/detalle', ocController.updateDetalleOC);          
+router.get('/:id_oc/recepciones-historial', ocController.getRecepcionesOC); 
+router.get('/:id_oc/anulacion', ocController.getAnulacionOC);        
 
 
 export default router;

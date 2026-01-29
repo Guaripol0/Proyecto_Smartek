@@ -17,7 +17,6 @@ const Equipo = ({ otInicial = null }) => {
   const [paginaEquipos, setPaginaEquipos] = useState(1);
   const [totalPaginasEquipos, setTotalPaginasEquipos] = useState(1);
   const [limite] = useState(10);
-  const [registroEditando, setRegistroEditando] = useState(null);
   const [masivo, setMasivo] = useState(false);
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [otSeleccionada, setOtSeleccionada] = useState(null);
@@ -135,41 +134,8 @@ const Equipo = ({ otInicial = null }) => {
   };
 
   const limpiarCampos = () => {
-    setRegistroEditando(null);
     setRegistros([registroVacio]);
     setMasivo(false);
-  };
-
-  const actualizarDatos = () => {
-    const r = registros[0];
-    if (validarRegistro(r)) {
-      Swal.fire({
-        icon: 'warning',
-        title: 'Campos inválidos',
-        text: validarRegistro(r)
-      });
-      return;
-    }
-    api.put(`equipo/update/${registroEditando.id_equipo}`, {
-      ...r,
-      costo: registroEditando.costo,
-      id_ot: otSeleccionada?.id_ot
-    }).then(() => {
-      Swal.fire({
-        icon: 'success',
-        title: 'Equipo actualizado correctamente'
-      });
-      limpiarCampos();
-      cargarEquipos();
-    }).catch((error) => {
-      Swal.fire({
-        icon: 'error',
-        title: 'Oops...',
-        text: JSON.parse(JSON.stringify(error)).message === "Network Error"
-          ? "Error de conexión, intente más tarde"
-          : JSON.parse(JSON.stringify(error)).message,
-      });
-    });
   };
 
   const eliminarDatos = (equipo) => {
@@ -195,16 +161,6 @@ const Equipo = ({ otInicial = null }) => {
           });
       }
     });
-  };
-
-  const editarDatos = (equipo) => {
-    setMasivo(false);
-    setRegistroEditando(equipo);
-    setRegistros([{
-      nro_equipo: equipo.nro_equipo,
-      nombre_equipo: equipo.nombre_equipo,
-      presupuesto: equipo.presupuesto
-    }]);
   };
 
   return (
@@ -266,9 +222,7 @@ const Equipo = ({ otInicial = null }) => {
         <div className="card-footer text-muted">
           <AccionesFormularioEquipo
             masivo={masivo}
-            registroEditando={registroEditando}
             registrar={registrar}
-            actualizarDatos={actualizarDatos}
             limpiarCampos={limpiarCampos}
             registros={registros}
             setMasivo={setMasivo}
@@ -282,9 +236,10 @@ const Equipo = ({ otInicial = null }) => {
         <>
           <TablaEquipo
             equipoList={equiposPaginados}
-            editarDatos={editarDatos}
             eliminarDatos={eliminarDatos}
             esAdmin={esAdmin}
+            otSeleccionada={otSeleccionada}
+            onUpdateSuccess={cargarEquipos}
           />
           <PaginacionEquipo
             paginaActual={paginaEquipos}

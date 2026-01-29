@@ -20,13 +20,11 @@ function InformacionOtModal({ ot, onVerEquipos }) {
   const { hasRole } = useAuth();
   const esAdmin = !!(hasRole && hasRole("admin"));
 
-  // Cargar avance de la OT incluyendo valores manuales del backend
   const cargarAvanceOT = useCallback(async () => {
     if (!ot?.id_ot) return;
     
     setLoadingAvance(true);
     try {
-      // Obtener todos los equipos de la OT
       const resEquipos = await api.get(`/equipo/ot/${ot.id_ot}`);
       const todosEquipos = resEquipos.data || [];
       
@@ -35,12 +33,10 @@ function InformacionOtModal({ ot, onVerEquipos }) {
         return;
       }
 
-      // Obtener el avance de cada equipo
       const ids = todosEquipos.map(e => e.id_equipo).join(',');
       const resAvance = await api.get(`/reportes/avance-equipos?equipos=${ids}`);
       const equiposData = resAvance.data.equipos || resAvance.data || [];
       
-      // Obtener valores manuales del backend
       let valoresManuales = {};
       try {
         const resManuales = await api.get(`/avance-manual/equipos?equipos=${ids}`);
@@ -62,7 +58,6 @@ function InformacionOtModal({ ot, onVerEquipos }) {
           const integracion = parseFloat(manuales.integracion) || 0;
           const electrico = parseFloat(manuales.electrico) || 0;
           
-          // Fabricación: promedio de 5 áreas
           const fabricacionEquipo = (pmt + estructura + mh + integracion + electrico) / 5;
           sumaFab += fabricacionEquipo;
           sumaCompras += eq.compras?.total ?? 0;
@@ -94,18 +89,15 @@ function InformacionOtModal({ ot, onVerEquipos }) {
         const equiposBase = res.data.data || [];
         setTotalPaginasEquipos(res.data.totalPages);
         try {
-          // Obtener avance PMT por equipo
           const av = await api.get(`/listado/pmt/avance-por-ot/${ot.id_ot}`);
           const mapPmt = new Map((av.data || []).map(r => [Number(r.id_equipo), Number(r.porcentaje)]));
           
-          // Obtener avance de compras y otros datos por equipo
           let mapCompras = new Map();
           let valoresManuales = {};
           
           try {
             const ids = equiposBase.map(e => e.id_equipo).join(',');
             if (ids) {
-              // Obtener datos de avance
               const avCompras = await api.get(`/reportes/avance-equipos?equipos=${ids}`);
               const equiposConAvance = avCompras.data.equipos || avCompras.data || [];
               equiposConAvance.forEach(eq => {
@@ -115,7 +107,6 @@ function InformacionOtModal({ ot, onVerEquipos }) {
                 });
               });
               
-              // Obtener valores manuales del backend
               const resManuales = await api.get(`/avance-manual/equipos?equipos=${ids}`);
               valoresManuales = resManuales.data || {};
             }
@@ -279,7 +270,6 @@ function InformacionOtModal({ ot, onVerEquipos }) {
               ></button>
             </div>
             <div className="modal-body">
-              {/* Sección de Avance de la OT */}
               <div className="card mb-3 border-primary">
                 <div className="card-header bg-primary bg-opacity-10 py-2">
                   <h6 className="mb-0 text-primary">
@@ -336,7 +326,6 @@ function InformacionOtModal({ ot, onVerEquipos }) {
                 </div>
               </div>
 
-              {/* Información financiera */}
               <ul className="list-group list-group-horizontal w-100 justify-content-around text-start mb-2">
                 <li className="list-group-item flex-fill">
                   <strong>Costo: $</strong> {fmt(ot.coste_ot)}

@@ -16,6 +16,9 @@ const RecepcionMateriales = () => {
 
 	const [cantidadesRecibidas, setCantidadesRecibidas] = useState({});
 
+	// Filtro por tipo de OC
+	const [filtroTipo, setFiltroTipo] = useState("todos");
+
 	const cargarOCsDisponibles = async () => {
 		try{
 			const { data } = await api.get("/oc/para-recepcion");
@@ -28,6 +31,12 @@ const RecepcionMateriales = () => {
 	useEffect(() => {
 		cargarOCsDisponibles();
 	}, []);
+
+	// Filtrar OCs según tipo seleccionado
+	const ocsFiltradas = ocsDisponibles.filter(oc => {
+		if (filtroTipo === "todos") return true;
+		return oc.tipo_oc === filtroTipo;
+	});
 
 	const handleSelectOC = async (idOc) => {
 		if (!idOc){
@@ -102,13 +111,14 @@ const RecepcionMateriales = () => {
 				tipoDocumento: tipoDocumento || null,
 				obs: obs || null,
 				recepcionado_por: recepcionadoPor || null,
-        items: (item.items && item.items.length > 0 && item.items[0].tipo) 
-          ? item.items.map(i => ({
-              tipo: i.tipo,
-              id_item: i.id_item,
-              cantidad: cantidadesRecibidas[item.id_detalle]
-            }))
-          : []
+				cantidad: cantidadesRecibidas[item.id_detalle], // Para servicios/importaciones
+				items: (item.items && item.items.length > 0 && item.items[0].tipo) 
+					? item.items.map(i => ({
+							tipo: i.tipo,
+							id_item: i.id_item,
+							cantidad: cantidadesRecibidas[item.id_detalle]
+						}))
+					: []
 			}));
 		
 		if (itemsConCantidad.length === 0){
@@ -130,7 +140,11 @@ const RecepcionMateriales = () => {
 			await Swal.fire({
 				icon: 'success',
 				title: 'Recepción registrada',
-				text: 'Los materiales han sido recepcionados correctamente',
+				text: ocSeleccionada.tipo_oc === 'servicio' 
+					? 'El servicio ha sido recepcionado correctamente'
+					: ocSeleccionada.tipo_oc === 'importacion'
+					? 'Los productos de importación han sido recepcionados'
+					: 'Los materiales han sido recepcionados correctamente',
 				timer: 2000,
 				showConfirmButton: false
 			});
@@ -160,14 +174,46 @@ const RecepcionMateriales = () => {
 
 	const totalRecibiendo = Object.values(cantidadesRecibidas).reduce((sum, v) => sum + (Number(v) || 0), 0);
 
+	// Helper para obtener badge de tipo
+	const getTipoBadge = (tipo) => {
+		switch(tipo) {
+			case 'servicio':
+				return <span className="badge bg-info">Servicio</span>;
+			case 'importacion':
+				return <span className="badge bg-warning text-dark">Importación</span>;
+			default:
+				return <span className="badge bg-primary">Material</span>;
+		}
+	};
+
 	return (
 		<div className="container">
 			<div className="card">
 				<div className="card-header">
-					<h5 className="card-title">Recepción de Materiales</h5>
+					<h5 className="card-title">Recepción de Materiales / Servicios</h5>
 				</div>
 				<div className="card-body">
 					<div className="row g-3 mb-4">
+						{/* Filtro por tipo */}
+						<div className="col-md-2">
+							<label className="form-label">Filtrar por tipo</label>
+							<select 
+								className="form-select form-select-sm"
+								value={filtroTipo}
+								onChange={(e) => {
+									setFiltroTipo(e.target.value);
+									setOcSeleccionada(null);
+									setDetalleItems([]);
+									setCantidadesRecibidas({});
+								}}
+							>
+								<option value="todos">— Todos —</option>
+								<option value="material">Material</option>
+								<option value="servicio">Servicio</option>
+								<option value="importacion">Importación</option>
+							</select>
+						</div>
+
 						<div className="col-md-4">
 							<label className="form-label">Orden de Compra *</label>
 							<select 
@@ -176,9 +222,10 @@ const RecepcionMateriales = () => {
 								onChange={(e) => handleSelectOC(e.target.value)}
 							>
 								<option value="">— Seleccionar OC —</option>
-								{ocsDisponibles.map(oc => (
+								{ocsFiltradas.map(oc => (
 									<option key={oc.id_oc} value={oc.id_oc}>
-										{oc.numero_oc} - {oc.proveedor} ({oc.estado_recepcion})
+										{oc.numero_oc} - {oc.proveedor} ({oc.estado_recepcion}) 
+										{oc.tipo_oc !== 'material' ? ` [${oc.tipo_oc}]` : ''}
 									</option>
 								))}
 							</select>
@@ -197,7 +244,7 @@ const RecepcionMateriales = () => {
 							</select>
 						</div>
 
-						<div className="col-md-3">
+						<div className="col-md-2">
 							<label className="form-label">N° Documento</label>
 							<input 
 								type="text"
@@ -208,7 +255,7 @@ const RecepcionMateriales = () => {
 							/>
 						</div>
 
-						<div className="col-md-3">
+						<div className="col-md-2">
 							<label className="form-label">Fecha</label>
 							<input 
 								type="date"
@@ -219,20 +266,28 @@ const RecepcionMateriales = () => {
 						</div>
 					</div>
 
-					{ocSeleccionada &&(
+					{ocSeleccionada && (
 						<>
+							{/* Mostrar tipo de OC */}
+							<div className="mb-3">
+								<strong>Tipo de OC:</strong> {getTipoBadge(ocSeleccionada.tipo_oc)}
+							</div>
+
 							<div className="table-responsive">
 								<table className="table table-sm table-bordered">
 									<thead>
 										<tr>
 											<th style={{ width: '10%'}}>OT</th>
 											<th style={{ width: '12%'}}>Equipo</th>
-											<th style={{ width: '25%'}}>Material / Descripción</th>
+											<th style={{ width: '25%'}}>
+												{ocSeleccionada.tipo_oc === 'servicio' ? 'Servicio' : 
+												 ocSeleccionada.tipo_oc === 'importacion' ? 'Producto' : 'Material'} / Descripción
+											</th>
 											<th style={{ width: '8%'}}>Unidad</th>
 											<th style={{ width: '10%'}} className="text-center">Ordenado</th>
 											<th style={{ width: '10%'}} className="text-center">Recibido</th>
 											<th style={{ width: '10%'}} className="text-center">Pendiente</th>
-											<th style={{ width: '10%'}} className="text-center">Recibiendo</th>
+											<th style={{ width: '15%'}} className="text-center">Recibiendo</th>
 										</tr>
 									</thead>
 									<tbody>
@@ -310,7 +365,7 @@ const RecepcionMateriales = () => {
 									<label className="form-label">Observaciones</label>
 									<textarea 
 										className="form-control form-control-sm" 
-										rows="10"
+										rows="3"
 										value={obs}
 										onChange={(e) => setObs(e.target.value)}
 									/>
