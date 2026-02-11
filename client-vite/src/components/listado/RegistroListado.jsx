@@ -339,6 +339,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                 </ul>
               </div>
 
+              {/* Dropdown Equipo */}
               <div className="dropdown">
                 <button
                   className="btn btn-secondary dropdown-toggle btn-sm"
@@ -411,6 +412,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
             ))}
           </ul>
 
+          {/* Formularios */}
           {pestanaActiva === "componentes" && (
             <FormularioComponentes {...formularioProps()} />
           )}
