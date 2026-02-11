@@ -1,9 +1,25 @@
 import pool from "../../db.js";
 
+// Función helper para obtener iniciales desde nombre_usuario
+// Si tiene espacios (ej: "Juan Pérez"), toma la primera letra de cada palabra
+// Si no tiene espacios (ej: "JPerez"), toma las primeras 2 letras
+const getInicialesQuery = () => `
+  COALESCE(
+    CASE 
+      WHEN POSITION(' ' IN u.nombre_usuario) > 0 THEN
+        UPPER(LEFT(u.nombre_usuario, 1)) || 
+        UPPER(LEFT(SUBSTRING(u.nombre_usuario FROM POSITION(' ' IN u.nombre_usuario) + 1), 1))
+      ELSE
+        UPPER(LEFT(u.nombre_usuario, 2))
+    END,
+    ''
+  ) AS ingresa_iniciales
+`;
+
 // crear
 export const create_pmt = async (req, res) => {
   const { registros, id_equipo } = req.body;
-  const usuario = 1;
+  const usuario = req.user?.id_usuario || 1;
   const tipo = "pmt";
 
   const client = await pool.connect();
@@ -68,9 +84,11 @@ export const get_pmtByEquipoIdAll = async (req, res) => {
     const queryFiltro = filtros.length > 0 ? `AND ${filtros.join(" AND ")}` : "";
 
     const result = await pool.query(
-      `SELECT p.*, l.id_equipo
+      `SELECT p.*, l.id_equipo,
+              ${getInicialesQuery()}
        FROM pmt p
        JOIN listado l ON p.id_listado = l.id_listado
+       LEFT JOIN usuario u ON p.ingresa = u.id_usuario
        WHERE l.id_equipo = $1 AND l.tipo = $2 ${queryFiltro}
        ORDER BY p.id_pmt ASC`,
       valores

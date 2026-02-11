@@ -234,7 +234,6 @@ const Sierra = ({
     obtenerPMTData();
   }, [trabajoDefinido, obtenerPMTData, refreshToken]);
 
-  // Polling interno para recargar datos cada 5 segundos (fallback si socket no funciona)
   useEffect(() => {
     if (!trabajoDefinido) return;
     

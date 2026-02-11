@@ -1,7 +1,14 @@
 import React, { useState } from "react";
 import { api } from "../../../../context/api";
 
-const TablaSierra = ({ pmtData = [], onLocalUpdate, getOtLabel, getEquipoLabel }) => {
+const TablaSierra = ({ 
+  pmtData = [], 
+  onLocalUpdate, 
+  getOtLabel, 
+  getEquipoLabel, 
+  esTaller, 
+  estadoTrabajo,
+}) => {
   const rows = Array.isArray(pmtData) ? pmtData : [];
   const [ordenDescendentePrincipal, setOrdenDescendentePrincipal] = useState(false);
   const [columnaSecundaria, setColumnaSecundaria] = useState(null);
@@ -18,9 +25,7 @@ const TablaSierra = ({ pmtData = [], onLocalUpdate, getOtLabel, getEquipoLabel }
     try {
       await api.put(`/listado/pmt/update/${pmt.id_pmt}`, { ...pmt, cortado, listo });
       api.post('/trabajo-taller/sync-por-pmt', {
-        ot_id: pmt.ot_id,
-        equipo_id: pmt.equipo_id,
-        conjunto: pmt.conjunto
+        ot_id: pmt.ot_id, equipo_id: pmt.equipo_id, conjunto: pmt.conjunto
       }).catch(() => { });
     } catch (e) {
       onLocalUpdate?.(pmt.id_pmt, prevC, prevL);
@@ -53,65 +58,80 @@ const TablaSierra = ({ pmtData = [], onLocalUpdate, getOtLabel, getEquipoLabel }
     return 0;
   });
 
+  const botonesDeshabilitados = esTaller && ['completado', 'en_revision'].includes(estadoTrabajo);
+
+  const extractOtNumber = (otId) => {
+    if (getOtLabel) {
+      const label = getOtLabel(otId);
+      const match = String(label).match(/\d+/);
+      return match ? match[0] : otId;
+    }
+    return otId;
+  };
+  
+  const extractEquipoNumber = (otId, equipoId) => {
+    if (getEquipoLabel) {
+      const label = getEquipoLabel(otId, equipoId, true);
+      const match = String(label).match(/\d+/);
+      return match ? match[0] : equipoId;
+    }
+    return equipoId;
+  };
+
+  const colWidths = {
+    otEq: '55px', conjunto: '70px', marca: '55px', caracteristicas: '25%',
+    largo: '55px', requerido: '40px', cortado: '80px', material: '35px', estado: '70px'
+  };
+
   return (
-    <div className="table-wrap">
-      <table className="table table-bordered table-sm table-wide">
+    <div className="table-compact-wrap">
+      <table className="table table-bordered table-sm table-compact">
         <thead>
           <tr>
-            <th>OT</th>
-            <th>Equipo</th>
-            <th>Conjunto</th>
-            <th>Marca</th>
-            <th onClick={() => handleOrdenarColumna('caracteristicas')} style={{ cursor: 'pointer' }}>
+            <th style={{width: colWidths.otEq}}>OT-EQ</th>
+            <th style={{width: colWidths.conjunto}}>Conjunto</th>
+            <th style={{width: colWidths.marca}}>Marca</th>
+            <th style={{width: colWidths.caracteristicas, cursor: 'pointer'}} onClick={() => handleOrdenarColumna('caracteristicas')}>
               Característica {ordenDescendentePrincipal ? '↓' : '↑'}
             </th>
-            <th onClick={() => handleOrdenarColumna('largo')} style={{ cursor: 'pointer' }}>
+            <th style={{width: colWidths.largo, cursor: 'pointer'}} onClick={() => handleOrdenarColumna('largo')}>
               Largo {columnaSecundaria === 'largo' && (ordenDescendenteSecundario ? '↓' : '↑')}
             </th>
-            <th onClick={() => handleOrdenarColumna('requerido')} style={{ cursor: 'pointer' }}>
-              Requerido {columnaSecundaria === 'requerido' && (ordenDescendenteSecundario ? '↓' : '↑')}
+            <th style={{width: colWidths.requerido, cursor: 'pointer'}} onClick={() => handleOrdenarColumna('requerido')} title="Requerido">
+              Req {columnaSecundaria === 'requerido' && (ordenDescendenteSecundario ? '↓' : '↑')}
             </th>
-            <th>Cortado</th>
-            <th>Material</th>
-            <th>Estado</th>
+            <th style={{width: colWidths.cortado}}>Cortado</th>
+            <th style={{width: colWidths.material}} title="Material">Mat</th>
+            <th style={{width: colWidths.estado}}>Estado</th>
           </tr>
         </thead>
         <tbody>
-          {rows.length > 0 ? (
-            pmtDataOrdenado.map((pmt) => (
-              <tr key={pmt.id_pmt}>
-                <td>{getOtLabel ? getOtLabel(pmt.ot_id) : (pmt.otNombre ?? `OT ${pmt.ot_id}`)}</td>
-                <td>
-                  {getEquipoLabel
-                    ? getEquipoLabel(pmt.ot_id, pmt.equipo_id, true)
-                    : `EQ ${pmt.equipo_id}`}
-                </td>                
-                <td>{pmt.conjunto}</td>
-                <td>{pmt.marca}</td>
-                <td>{pmt.caracteristicas}</td>
-                <td>{pmt.largo}</td>
-                <td>{pmt.requerido}</td>
-                <td>
-                  <div className="d-flex align-items-center gap-1 justify-content-center">
-                    <button
-                      className="btn btn-outline-secondary btn-sm bi bi-arrow-down"
-                      onClick={() => actualizarCortado(pmt, Math.max(0, pmt.cortado - 1))}
-                    />
-                    <span>{pmt.cortado}</span>
-                    <button
-                      className="btn btn-outline-secondary btn-sm bi bi-arrow-up"
-                      onClick={() => actualizarCortado(pmt, pmt.cortado + 1)}
-                    />
-                  </div>
-                </td>
-                <td>{pmt.material}</td>
-                <td className={pmt.listo ? "text-success fw-bold" : "text-danger"}>
-                  {pmt.listo ? "Listo" : "Pendiente"}
-                </td>
-              </tr>
-            ))
-          ) : (
-            <tr><td colSpan="10" className="text-center">No hay datos</td></tr>
+          {rows.length > 0 ? pmtDataOrdenado.map((pmt) => (
+            <tr key={pmt.id_pmt}>
+              <td className="text-center">{extractOtNumber(pmt.ot_id)}-{extractEquipoNumber(pmt.ot_id, pmt.equipo_id)}</td>
+              <td>{pmt.conjunto}</td>
+              <td>{pmt.marca}</td>
+              <td>{pmt.caracteristicas}</td>
+              <td>{pmt.largo}</td>
+              <td>{pmt.requerido}</td>
+              <td>
+                <div className="btn-group-h">
+                  <button className="btn btn-outline-secondary btn-sm btn-icon" onClick={() => actualizarCortado(pmt, Math.max(0, pmt.cortado - 1))} disabled={botonesDeshabilitados}>
+                    <i className="bi bi-dash"></i>
+                  </button>
+                  <span className="mx-1" style={{minWidth: '20px', textAlign: 'center'}}>{pmt.cortado}</span>
+                  <button className="btn btn-outline-secondary btn-sm btn-icon" onClick={() => actualizarCortado(pmt, pmt.cortado + 1)} disabled={botonesDeshabilitados}>
+                    <i className="bi bi-plus"></i>
+                  </button>
+                </div>
+              </td>
+              <td className="text-center">{pmt.material}</td>
+              <td className={`text-center ${pmt.listo ? "estado-listo" : "estado-pendiente"}`}>
+                {pmt.listo ? "Listo" : "Pendiente"}
+              </td>
+            </tr>
+          )) : (
+            <tr><td colSpan="9" className="text-center">No hay datos</td></tr>
           )}
         </tbody>
       </table>

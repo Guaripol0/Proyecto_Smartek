@@ -4,14 +4,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { useAuth } from '../../context/AuthContext';
 
-
 const Navbar = () => {
   const navigate = useNavigate();
   const { logout, hasRole } = useAuth();
   const comprasEnabled =
-  String(import.meta.env.VITE_FEATURE_COMPRAS || '')
-    .trim()
-    .toLowerCase() === 'on';
+    String(import.meta.env.VITE_FEATURE_COMPRAS || '')
+      .trim()
+      .toLowerCase() === 'on';
   const isTaller = hasRole && hasRole("taller");
 
   const handleLogout = () => {
@@ -29,18 +28,16 @@ const Navbar = () => {
         logout();
         const oc = document.querySelector(".offcanvas.show");
         if (oc && window.bootstrap) window.bootstrap.Offcanvas.getInstance(oc)?.hide();
-        navigate("/", {replace: true}); // Redirigir a la página de login
+        navigate("/", { replace: true });
       }
     });
   };
-
-
 
   return (
     <nav className="navbar navbar-expand-md" style={{ backgroundColor: "#4479d9" }}>
       <div className="container-fluid position-relative d-flex justify-content-between align-items-center">
 
-      {!isTaller && (
+        {!isTaller && (
           <button
             className="btn btn-outline-light d-md-none"
             type="button"
@@ -67,16 +64,23 @@ const Navbar = () => {
         </button>
 
         {!isTaller && (
-          <div className="d-none d-md-flex position-absolute start-0 ms-4 gap-4">
-            <Link className="nav-link nav-link-custom text-white" to='/dashboard'>Inicio</Link>
-            <Link className="nav-link nav-link-custom text-white" to='/ot'>OTs</Link>
-            <Link className="nav-link nav-link-custom text-white" to='/equipos'>Equipos</Link>
-            <Link className="nav-link nav-link-custom text-white" to='/listado'>Listados</Link>
+          <div 
+            className="d-none d-md-flex position-absolute start-0 align-items-center"
+            style={{ 
+              marginLeft: '0.5rem',
+              gap: '0.25rem',
+              fontSize: '0.9rem'
+            }}
+          >
+            <Link className="nav-link nav-link-custom text-white" style={{ padding: '0.5rem 0.4rem' }} to='/dashboard'>Inicio</Link>
+            <Link className="nav-link nav-link-custom text-white" style={{ padding: '0.5rem 0.4rem' }} to='/proyectos'>Proyectos</Link>
+            <Link className="nav-link nav-link-custom text-white" style={{ padding: '0.5rem 0.4rem' }} to='/listado'>Listados</Link>
+            <Link className="nav-link nav-link-custom text-white" style={{ padding: '0.5rem 0.4rem' }} to='/reportes'>Dashboard</Link>
             {comprasEnabled
-  ? <Link className="nav-link nav-link-custom text-white" to='/compras'>Compras</Link>
-  : <span className="nav-link text-white-50" title="Módulo en construcción">Compras</span>
-}
-            <Link className="nav-link nav-link-custom text-white" to='/cuentas'>Cuentas</Link>
+              ? <Link className="nav-link nav-link-custom text-white" style={{ padding: '0.5rem 0.4rem' }} to='/compras'>Compras</Link>
+              : <span className="nav-link text-white-50" style={{ padding: '0.5rem 0.4rem' }} title="Módulo en construcción">Compras</span>
+            }
+            <Link className="nav-link nav-link-custom text-white" style={{ padding: '0.5rem 0.4rem' }} to='/cuentas'>Cuentas</Link>
           </div>
         )}
 
@@ -108,19 +112,9 @@ const Navbar = () => {
                     type="button"
                     className="nav-link btn btn-link text-start"
                     data-bs-dismiss="offcanvas"
-                    onClick={() => setTimeout(() => navigate('/ot'), 180)}
+                    onClick={() => setTimeout(() => navigate('/proyectos'), 180)}
                   >
-                    OTs
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    className="nav-link btn btn-link text-start"
-                    data-bs-dismiss="offcanvas"
-                    onClick={() => setTimeout(() => navigate('/equipos'), 180)}
-                  >
-                    Equipos
+                    Proyectos
                   </button>
                 </li>
                 <li>
@@ -134,19 +128,29 @@ const Navbar = () => {
                   </button>
                 </li>
                 <li>
-  {comprasEnabled ? (
-    <button
-      type="button"
-      className="nav-link btn btn-link text-start"
-      data-bs-dismiss="offcanvas"
-      onClick={() => setTimeout(() => navigate('/compras'), 180)}
-    >
-      Compras
-    </button>
-  ) : (
-    <span className="nav-link text-secondary" title="Módulo en construcción">Compras</span>
-  )}
-</li>
+                  <button
+                    type="button"
+                    className='nav-link btn btn-link text-start'
+                    data-bs-dismiss="offcanvas"
+                    onClick={() => setTimeout(() => navigate('/reportes'), 180)}
+                  >
+                    Dashboard
+                  </button>
+                </li>
+                <li>
+                  {comprasEnabled ? (
+                    <button
+                      type="button"
+                      className="nav-link btn btn-link text-start"
+                      data-bs-dismiss="offcanvas"
+                      onClick={() => setTimeout(() => navigate('/compras'), 180)}
+                    >
+                      Compras
+                    </button>
+                  ) : (
+                    <span className="nav-link text-secondary" title="Módulo en construcción">Compras</span>
+                  )}
+                </li>
                 <li>
                   <button
                     type="button"
@@ -155,7 +159,7 @@ const Navbar = () => {
                     onClick={() => setTimeout(() => navigate('/cuentas'), 180)}
                   >
                     Cuentas
-                  </button>
+                  </button>                    
                 </li>
               </ul>
             </div>

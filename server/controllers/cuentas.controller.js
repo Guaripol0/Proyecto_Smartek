@@ -18,7 +18,6 @@ export const create = async (req, res) => {
   } catch (err) {
     console.error("create cuenta error:", err);
     if (err.code === "23505") {
-      // Puede ser email único o password_fp único. Diferencia por constraint/index:
       const msg = (err.constraint || "").includes("password_fp")
         ? "Esta contraseña ya está en uso por otro usuario"
         : "Ya existe una cuenta con ese email";

@@ -5,36 +5,80 @@ import Swal from "sweetalert2";
 const HistorialOC = ({ proveedores }) => {
 	const [provId, setProvId] = useState("");
 	const [search, setSearch] = useState("");
-	const [estado, setEstado] = useState(""); // '', 'Emitida', 'Anulada'
+	const [estado, setEstado] = useState("");
+	const [otFilter, setOtFilter] = useState("");
+	const [equipoFilter, setEquipoFilter] = useState("");
+	const [tipoOC, setTipoOC] = useState("");
+	const [tipoMaterial, setTipoMaterial] = useState("");
 	const [page, setPage] = useState(1);
 	const [rows, setRows] = useState([]);
 	const [totalPages, setTotalPages] = useState(1);
 	const [loading, setLoading] = useState(false);
 
 	const [showOC, setShowOC] = useState(false);
-	const [modalOC, setModalOC] = useState({ oc: null, items: [], pdfUrl: null });
+	const [modalOC, setModalOC] = useState({ oc: null, items: [], pdfUrl: null, recepciones: [], anulacion: null });
+	const [loadingOC, setLoadingOC] = useState(false);
 
-	const abrirOC = async (oc) => {
-		try {
-			const [pdfResp, detResp] = await Promise.all([
-				api.get(`/oc/${oc.id_oc}/pdf`, { responseType: "blob" }),
-				api.get(`/oc/${oc.id_oc}/detalle`)
-			]);
-			const pdfUrl = URL.createObjectURL(new Blob([pdfResp.data], { type: "application/pdf" }));
-			setModalOC({ oc: detResp.data.oc, items: detResp.data.items, pdfUrl });
-			setShowOC(true);
-		} catch (e) {
-			console.error(e);
-			Swal.fire({ icon: "error", title: "No se pudo cargar el PDF/detalle de la OC" });
-		}
-	};
+	const TIPOS_MATERIAL = [
+		"Perfil Acero",
+		"Acero Redondo",
+		"Plancha Acero",
+		"Componente",
+		"Perno",
+		"Eléctrico"
+	];
 
 	const cerrarOC = () => {
-		try { if (modalOC.pdfUrl) URL.revokeObjectURL(modalOC.pdfUrl); } catch { }
-		setModalOC({ oc: null, items: [], pdfUrl: null });
+		try {
+			if (modalOC.pdfUrl) URL.revokeObjectURL(modalOC.pdfUrl);
+		} catch { }
+		setModalOC({ oc: null, items: [], pdfUrl: null, recepciones: [], anulacion: null });
 		setShowOC(false);
+		setLoadingOC(false);
 	};
 
+	const abrirOC = async (oc) => {
+		setLoadingOC(true);
+		setModalOC({ oc, items: [], pdfUrl: null, recepciones: [], anulacion: null });
+		setShowOC(true);
+
+		try {
+			const promises = [
+				api.get(`/oc/${oc.id_oc}/pdf`, { responseType: "blob" }),
+				api.get(`/oc/${oc.id_oc}/detalle`),
+				api.get(`/oc/${oc.id_oc}/recepciones-historial`),
+			];
+			
+			if (oc.estado === 'Anulada') {
+				promises.push(api.get(`/oc/${oc.id_oc}/anulacion`));
+			}
+
+			const results = await Promise.all(promises);
+			const [pdfResp, detResp, recepResp] = results;
+			const anulResp = oc.estado === 'Anulada' ? results[3] : null;
+
+			const pdfUrl = URL.createObjectURL(
+				new Blob([pdfResp.data], { type: "application/pdf" })
+			);
+
+			setModalOC({
+				oc: detResp.data.oc,
+				items: detResp.data.items,
+				pdfUrl,
+				recepciones: recepResp.data || [],
+				anulacion: anulResp?.data || null
+			});
+		} catch (e) {
+			console.error(e);
+			Swal.fire({
+				icon: "error",
+				title: "No se pudo cargar el PDF/detalle de la OC"
+			});
+			cerrarOC();
+		} finally {
+			setLoadingOC(false);
+		}
+	};
 
 	const load = async () => {
 		setLoading(true);
@@ -44,15 +88,24 @@ const HistorialOC = ({ proveedores }) => {
 					proveedor: provId || undefined,
 					search: search || undefined,
 					estado: estado || undefined,
-					page, limit: 25
+					tipo: tipoOC || undefined,
+					ot: otFilter || undefined,
+					equipo: equipoFilter || undefined, 
+					categoria: tipoMaterial || undefined,
+					page, 
+					limit: 25
 				}
 			});
 			setRows(data?.data || []);
 			setTotalPages(data?.totalPages || 1);
-		} finally { setLoading(false); }
+		} finally { 
+			setLoading(false); 
+		}
 	};
 
-	useEffect(() => { load(); /* eslint-disable-next-line */ }, [provId, estado, page]);
+	useEffect(() => { 
+		load(); 
+	}, [provId, estado, tipoOC, tipoMaterial, otFilter, equipoFilter, page]);
 
 	const anular = async (oc) => {
 		const { value: motivo } = await Swal.fire({
@@ -66,87 +119,220 @@ const HistorialOC = ({ proveedores }) => {
 		});
 		if (motivo === undefined) return;
 		try {
-			await api.post(`/oc/${oc.id_oc}/anular`, { motivo });
-			await Swal.fire({ icon: "success", title: "OC anulada", timer: 1400, showConfirmButton: false });
+			await api.post(`/oc/${oc.id_oc}/anular`, { motivo, anulada_por: null });
+			await Swal.fire({ 
+				icon: "success", 
+				title: "OC anulada", 
+				timer: 1400, 
+				showConfirmButton: false 
+			});
 			load();
 		} catch (e) {
 			let msg = "No se pudo anular";
 			if (e?.response?.status === 409) msg = await e.response.data;
-			await Swal.fire({ icon: "error", title: "Error", text: msg });
+			await Swal.fire({ 
+				icon: "error", 
+				title: "Error", 
+				text: msg 
+			});
 		}
+	};
+
+	const getTipoBadge = (tipo) => {
+		switch(tipo) {
+			case 'servicio':
+				return <span className="badge bg-info">Servicio</span>;
+			case 'importacion':
+				return <span className="badge bg-warning text-dark">Importación</span>;
+			default:
+				return <span className="badge bg-primary">Material</span>;
+		}
+	};
+
+	const getDireccion = (dirKey) => {
+		switch(dirKey) {
+			case 'taller_1':
+				return 'Parque Industrial';
+			case 'taller_2':
+				return 'Villa Italia';
+			default:
+				return dirKey || '—';
+		}
+	};
+
+	const limpiarFiltros = () => {
+		setProvId("");
+		setEstado("");
+		setTipoOC("");
+		setTipoMaterial("");
+		setOtFilter("");
+		setEquipoFilter("");
+		setSearch("");
+		setPage(1);
+	};
+
+	const filtrosActivos = [provId, estado, tipoOC, tipoMaterial, otFilter, equipoFilter, search].filter(Boolean).length;
+
+	const colWidths = {
+		nroOC: '80px',
+		fecha: '75px',
+		proveedor: '14%',
+		tipo: '80px',
+		direccion: '12%',
+		total: '90px',
+		estado: '70px',
+		recepciones: '90px',
+		acciones: '120px'
 	};
 
 	return (
 		<>
 			<div className="row g-2 align-items-end mb-2">
-				<div className="col-12 col-md-4">
-					<label className="form-label mb-1">Proveedor</label>
+				<div className="col-6 col-md-2">
+					<label className="form-label mb-1 small">Proveedor</label>
 					<select className="form-select form-select-sm" value={provId} onChange={e => { setProvId(e.target.value); setPage(1); }}>
 						<option value="">— Todos —</option>
 						{proveedores.map(p => <option key={p.id_proveedor} value={p.id_proveedor}>{p.nombre}</option>)}
 					</select>
 				</div>
-				<div className="col-6 col-md-3">
-					<label className="form-label mb-1">Estado</label>
+				<div className="col-6 col-md-1">
+					<label className="form-label mb-1 small">Estado</label>
 					<select className="form-select form-select-sm" value={estado} onChange={e => { setEstado(e.target.value); setPage(1); }}>
-						<option value="">— Todos —</option>
+						<option value="">Todos</option>
 						<option value="Emitida">Emitida</option>
 						<option value="Anulada">Anulada</option>
 					</select>
 				</div>
-				<div className="col-6 col-md-3">
-					<label className="form-label mb-1">Buscar Nº OC</label>
-					<input className="form-control form-control-sm" value={search} onChange={e => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); load(); } }} />
+				<div className="col-6 col-md-1">
+					<label className="form-label mb-1 small">Tipo OC</label>
+					<select className="form-select form-select-sm" value={tipoOC} onChange={e => { setTipoOC(e.target.value); setPage(1); }}>
+						<option value="">Todos</option>
+						<option value="material">Material</option>
+						<option value="servicio">Servicio</option>
+						<option value="importacion">Importación</option>
+					</select>
 				</div>
-				<div className="col-12 col-md-2">
-					<button className="btn btn-primary btn-sm w-100" onClick={() => { setPage(1); load(); }}>
+				<div className="col-6 col-md-2">
+					<label className="form-label mb-1 small">Tipo Material</label>
+					<select className="form-select form-select-sm" value={tipoMaterial} onChange={e => { setTipoMaterial(e.target.value); setPage(1); }}>
+						<option value="">— Todos —</option>
+						{TIPOS_MATERIAL.map(t => <option key={t} value={t}>{t}</option>)}
+					</select>
+				</div>
+				<div className="col-4 col-md-1">
+					<label className="form-label mb-1 small">OT</label>
+					<input 
+						className="form-control form-control-sm" 
+						placeholder="Ej: 123"
+						value={otFilter} 
+						onChange={e => setOtFilter(e.target.value)} 
+						onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); load(); } }} 
+					/>
+				</div>
+				<div className="col-4 col-md-1">
+					<label className="form-label mb-1 small">Equipo</label>
+					<input 
+						className="form-control form-control-sm" 
+						placeholder="Ej: 01"
+						value={equipoFilter} 
+						onChange={e => setEquipoFilter(e.target.value)} 
+						onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); load(); } }} 
+					/>
+				</div>
+				<div className="col-4 col-md-2">
+					<label className="form-label mb-1 small">Buscar N° OC</label>
+					<input 
+						className="form-control form-control-sm" 
+						value={search} 
+						onChange={e => setSearch(e.target.value)} 
+						onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); load(); } }} 
+					/>
+				</div>
+				<div className="col-4 col-md-1 d-flex gap-1">
+					<button className="btn btn-primary btn-sm flex-grow-1" onClick={() => { setPage(1); load(); }}>
 						Buscar
 					</button>
+					{filtrosActivos > 0 && (
+						<button 
+							className="btn btn-outline-secondary btn-sm" 
+							onClick={limpiarFiltros}
+							title="Limpiar filtros"
+						>
+							×
+						</button>
+					)}
 				</div>
 			</div>
 
-			<div className="table-responsive">
-				<table className="table table-sm table-bordered align-middle">
+			{filtrosActivos > 0 && (
+				<div className="mb-2">
+					<small className="text-muted">
+						{filtrosActivos} filtro{filtrosActivos > 1 ? 's' : ''} activo{filtrosActivos > 1 ? 's' : ''}
+					</small>
+				</div>
+			)}
+
+			<div className="table-compact-wrap">
+				<table className="table table-bordered table-sm table-compact">
 					<thead>
 						<tr>
-							<th>Nº OC</th><th>Fecha</th><th>Proveedor</th>
-							<th className="text-end">Total</th>
-							<th>Estado</th>
-							<th>Recepciones</th>
-							<th>Acciones</th>
+							<th style={{ width: colWidths.nroOC }}>N° OC</th>
+							<th style={{ width: colWidths.fecha }}>Fecha</th>
+							<th style={{ width: colWidths.proveedor }}>Proveedor</th>
+							<th style={{ width: colWidths.tipo }}>Tipo</th>
+							<th style={{ width: colWidths.direccion }}>Dirección</th>
+							<th style={{ width: colWidths.total }} className="text-end">Total</th>
+							<th style={{ width: colWidths.estado }}>Estado</th>
+							<th style={{ width: colWidths.recepciones }}>Recepc.</th>
+							<th style={{ width: colWidths.acciones }}>Acciones</th>
 						</tr>
 					</thead>
 					<tbody>
 						{loading ? (
-							<tr><td colSpan={7} className="text-center">Cargando…</td></tr>
+							<tr><td colSpan={9} className="text-center">Cargando…</td></tr>
 						) : rows.length === 0 ? (
-							<tr><td colSpan={7} className="text-center">Sin resultados</td></tr>
+							<tr><td colSpan={9} className="text-center">Sin resultados</td></tr>
 						) : rows.map(oc => (
 							<tr key={oc.id_oc}>
 								<td>{oc.numero_oc}</td>
 								<td>{new Date(oc.fecha_compra).toLocaleDateString("es-CL")}</td>
 								<td>{oc.proveedor}</td>
+								<td>{getTipoBadge(oc.tipo_oc)}</td>
+								<td>{getDireccion(oc.dir_key)}</td>
 								<td className="text-end">{(Number(oc.total) || 0).toLocaleString("es-CL")}</td>
 								<td>
 									<span className={`badge ${oc.estado === 'Anulada' ? 'bg-danger' : 'bg-success'}`}>
-										{oc.estado}
+										{oc.estado || 'Emitida'}
 									</span>
 								</td>
-								<td>{oc.recepciones}</td>
-								<td className="d-flex justify-content-center align-items-center gap-2">
-									<button className="btn btn-outline-secondary btn-sm" onClick={() => abrirOC(oc)}>
-										Detalle
-									</button>
-									<button
-										className="btn btn-outline-danger btn-sm"
-										onClick={() => anular(oc)}
-										disabled={oc.estado === 'Anulada' || (oc.recepciones || 0) > 0}
-										title={(oc.recepciones || 0) > 0 ? "No se puede anular: tiene recepciones" : ""}
-									>
-										Anular
-									</button>
+								<td>
+									{oc.estado === 'Anulada' ? (
+										<span className="badge bg-secondary">—</span>
+									) : (
+										<span className={`badge ${
+											!oc.estado_recepcion || oc.estado_recepcion === 'Sin recibir' ? 'bg-warning text-dark' :
+											oc.estado_recepcion === 'Recibido Parcial' ? 'bg-info' :
+											'bg-success'
+										}`}>
+											{oc.estado_recepcion || 'Sin recibir'}
+										</span>
+									)}
 								</td>
-
+								<td className="col-acciones">
+									<div className="btn-group-h">
+										<button className="btn btn-outline-secondary btn-sm btn-icon" onClick={() => abrirOC(oc)}>
+											Detalle
+										</button>
+										<button
+											className="btn btn-outline-danger btn-sm btn-icon"
+											onClick={() => anular(oc)}
+											disabled={oc.estado === 'Anulada' || (oc.recepciones || 0) > 0}
+											title={(oc.recepciones || 0) > 0 ? "No se puede anular: tiene recepciones" : ""}
+										>
+											Anular
+										</button>
+									</div>
+								</td>
 							</tr>
 						))}
 					</tbody>
@@ -154,28 +340,53 @@ const HistorialOC = ({ proveedores }) => {
 			</div>
 
 			<div className="d-flex justify-content-between align-items-center mt-2">
-				<div>Página {page} de {totalPages}</div>
+				<div className="small text-muted">Página {page} de {totalPages}</div>
 				<div className="btn-group">
 					<button className="btn btn-outline-secondary btn-sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>«</button>
 					<button className="btn btn-outline-secondary btn-sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>»</button>
 				</div>
 			</div>
+			
 			{showOC && (
-				<ModalOC data={modalOC} onClose={cerrarOC} />
+				<ModalOC 
+					data={modalOC} 
+					onClose={cerrarOC} 
+					loading={loadingOC}
+					onItemsUpdated={() => abrirOC(modalOC.oc)}
+				/>
 			)}
-
 		</>
 	);
 }
 
 export default HistorialOC;
 
-function ModalOC({ data, onClose }) {
-	const { oc, items, pdfUrl } = data || {};
-	const [tab, setTab] = React.useState("pdf"); // 'pdf' | 'items'
+
+function ModalOC({ data, onClose, loading, onItemsUpdated }) {
+	const { oc, items, pdfUrl, recepciones, anulacion } = data || {};
+	const [tab, setTab] = useState("pdf");
+	
+	const [editableItems, setEditableItems] = useState([]);
+	const [saving, setSaving] = useState(false);
+	const [hasChanges, setHasChanges] = useState(false);
 
 	const fmt = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL"));
 	const fmt2 = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+
+	useEffect(() => {
+		if (items && oc?.tipo_oc === 'importacion') {
+			setEditableItems(items.map(it => ({
+				...it,
+				cantidad_edit: it.cantidad,
+				precio_unit_edit: it.precio_unit
+			})));
+		}
+	}, [items, oc?.tipo_oc]);
+
+	const esImportacion = oc?.tipo_oc === 'importacion';
+	const esAnulada = oc?.estado === 'Anulada';
+	
+	const tieneKG = items?.some(it => it.kg_unitario != null || it.precio_kg != null);
 
 	const descargar = () => {
 		if (!pdfUrl || !oc) return;
@@ -183,6 +394,55 @@ function ModalOC({ data, onClose }) {
 		a.href = pdfUrl;
 		a.download = `${oc.numero_oc} ${(oc.proveedor || "").toUpperCase()}.pdf`;
 		document.body.appendChild(a); a.click(); a.remove();
+	};
+
+	const updateEditableItem = (index, field, value) => {
+		setEditableItems(prev => {
+			const updated = [...prev];
+			updated[index] = { ...updated[index], [field]: value };
+			return updated;
+		});
+		setHasChanges(true);
+	};
+
+	const guardarCambios = async () => {
+		setSaving(true);
+		try {
+			const itemsToUpdate = editableItems.map(it => ({
+				id_detalle: it.id_detalle,
+				cantidad: Number(it.cantidad_edit) || 0,
+				precio_unit: Number(it.precio_unit_edit) || 0
+			}));
+
+			await api.put(`/oc/${oc.id_oc}/detalle`, { items: itemsToUpdate });
+			
+			await Swal.fire({
+				icon: 'success',
+				title: 'Cambios guardados',
+				timer: 1500,
+				showConfirmButton: false
+			});
+
+			setHasChanges(false);
+			if (onItemsUpdated) onItemsUpdated();
+		} catch (e) {
+			console.error(e);
+			Swal.fire({
+				icon: 'error',
+				title: 'Error',
+				text: 'No se pudieron guardar los cambios'
+			});
+		} finally {
+			setSaving(false);
+		}
+	};
+
+	const calcTotalEditable = () => {
+		return editableItems.reduce((sum, it) => {
+			const qty = Number(it.cantidad_edit) || 0;
+			const pu = Number(it.precio_unit_edit) || 0;
+			return sum + (qty * pu);
+		}, 0);
 	};
 
 	return (
@@ -193,76 +453,278 @@ function ModalOC({ data, onClose }) {
 						<h6 className="modal-title">
 							OC {oc?.numero_oc} — {oc?.proveedor} ({oc?.fecha_compra ? new Date(oc.fecha_compra).toLocaleDateString("es-CL") : ""})
 							{" · "}
-							<span className={`badge ${oc?.estado === "Anulada" ? "bg-danger" : "bg-success"}`}>{oc?.estado}</span>
+							<span className={`badge ${oc?.estado === "Anulada" ? "bg-danger" : "bg-success"}`}>
+								{oc?.estado || 'Emitida'}
+							</span>
+							{" "}
+							{oc?.tipo_oc === 'importacion' && <span className="badge bg-warning text-dark">Importación</span>}
+							{oc?.tipo_oc === 'servicio' && <span className="badge bg-info">Servicio</span>}
 						</h6>
 						<button type="button" className="btn-close" onClick={onClose} />
 					</div>
 
 					<div className="modal-body">
-						<ul className="nav nav-tabs mb-3">
-							<li className="nav-item">
-								<button className={`nav-link ${tab === 'pdf' ? 'active' : ''}`} onClick={() => setTab('pdf')}>PDF</button>
-							</li>
-							<li className="nav-item">
-								<button className={`nav-link ${tab === 'items' ? 'active' : ''}`} onClick={() => setTab('items')}>Ítems</button>
-							</li>
-						</ul>
-
-						{tab === 'pdf' ? (
-							pdfUrl ? (
-								<div style={{ height: "80vh" }}>
-									<object data={pdfUrl} type="application/pdf" width="100%" height="100%">
-										<p className="text-center mt-3">
-											No se pudo previsualizar el PDF en el navegador.{" "}
-											<a href={pdfUrl} download>Descargar</a>
-										</p>
-									</object>
+						{loading ? (
+							<div className="d-flex flex-column align-items-center justify-content-center" style={{ minHeight: "200px" }}>
+								<div className="spinner-border" role="status">
+									<span className="visually-hidden">Cargando...</span>
 								</div>
-							) : (
-								<div className="text-center">Cargando PDF…</div>
-							)
-						) : (
-							<div className="table-responsive">
-								<table className="table table-sm table-bordered align-middle">
-									<thead>
-										<tr>
-											<th>#</th>
-											<th>OT/Equipo</th>
-											<th>Descripción</th>
-											<th>Unidad</th>
-											<th className="text-end">Cant.</th>
-											<th className="text-end">Recibido</th>
-											<th className="text-end">Pendiente</th>
-											<th className="text-end">P.Unit</th>
-											<th className="text-end">P.Total</th>
-											<th className="text-end">Kg/Unit</th>
-											<th className="text-end">$ / Kg</th>
-										</tr>
-									</thead>
-									<tbody>
-										{items?.length ? items.map((it, i) => {
-											const otEq = [it.ot, it.equipo].filter(Boolean).join(" / ");
-											const desc = `${it.categoria ? it.categoria + " " : ""}${it.mat_o_caract || ""}`.trim();
-											return (
-												<tr key={it.id_detalle || i}>
-													<td>{i + 1}</td>
-													<td>{otEq}</td>
-													<td>{desc}</td>
-													<td>{it.unidad}</td>
-													<td className="text-end">{fmt(it.cantidad)}</td>
-													<td className="text-end">{fmt(it.recepcionado)}</td>
-													<td className="text-end">{fmt(it.pendiente)}</td>
-													<td className="text-end">{fmt(it.precio_unit)}</td>
-													<td className="text-end">{fmt(it.precio_total)}</td>
-													<td className="text-end">{it.kg_unitario != null ? fmt2(it.kg_unitario) : "—"}</td>
-													<td className="text-end">{it.precio_kg != null ? fmt(Math.ceil(it.precio_kg)) : "—"}</td>												</tr>
-											);
-										}) : (
-											<tr><td colSpan={11} className="text-center">Sin ítems</td></tr>
-										)}
-									</tbody>
-								</table>
+								<div className="mt-2">Cargando detalle de la OC…</div>
 							</div>
+						) : (
+							<>
+								<ul className="nav nav-tabs mb-3">
+									<li className="nav-item">
+										<button className={`nav-link ${tab === 'pdf' ? 'active' : ''}`} onClick={() => setTab('pdf')}>
+											PDF
+										</button>
+									</li>
+									<li className="nav-item">
+										<button className={`nav-link ${tab === 'items' ? 'active' : ''}`} onClick={() => setTab('items')}>
+											Ítems {esImportacion && !esAnulada && <span className="badge bg-warning text-dark ms-1">Editable</span>}
+										</button>
+									</li>
+									{!esAnulada && (
+									<li className="nav-item">
+										<button className={`nav-link ${tab === 'recepciones' ? 'active' : ''}`} onClick={() => setTab('recepciones')}>
+											Recepciones {recepciones?.length > 0 && <span className="badge bg-primary ms-1">{recepciones.length}</span>}
+										</button>
+									</li>
+									)}
+									{esAnulada && (
+										<li className="nav-item">
+											<button className={`nav-link ${tab === 'anulacion' ? 'active' : ''}`} onClick={() => setTab('anulacion')}>
+												Anulación
+											</button>
+										</li>
+									)}
+								</ul>
+								{tab === 'pdf' && (
+									pdfUrl ? (
+										<div style={{ height: "70vh" }}>
+											<object data={pdfUrl} type="application/pdf" width="100%" height="100%">
+												<p className="text-center mt-3">
+													No se pudo previsualizar el PDF en el navegador.{" "}
+													<a href={pdfUrl} download>Descargar</a>
+												</p>
+											</object>
+										</div>
+									) : (
+										<div className="text-center">Cargando PDF…</div>
+									)
+								)}
+
+								{tab === 'items' && (
+									<div className="table-compact-wrap">
+										{esImportacion && !esAnulada && (
+											<div className="alert alert-warning py-2 mb-2">
+												<small>Puede modificar cantidades y precios de esta OC de importación</small>
+											</div>
+										)}
+										<table className="table table-bordered table-sm table-compact">
+											<thead>
+												<tr>
+													<th style={{ width: '30px' }}>#</th>
+													<th style={{ width: '12%' }}>OT/Equipo</th>
+													<th>Descripción</th>
+													<th style={{ width: '55px' }}>Unidad</th>
+													<th style={{ width: '65px' }} className="text-end">Cant.</th>
+													<th style={{ width: '65px' }} className="text-end">Recib.</th>
+													<th style={{ width: '65px' }} className="text-end">Pend.</th>
+													<th style={{ width: '80px' }} className="text-end">P.Unit</th>
+													<th style={{ width: '85px' }} className="text-end">P.Total</th>
+													{tieneKG && !esImportacion && (
+														<>
+															<th style={{ width: '65px' }} className="text-end">Kg/Unit</th>
+															<th style={{ width: '65px' }} className="text-end">$/Kg</th>
+														</>
+													)}
+												</tr>
+											</thead>
+											<tbody>
+												{(esImportacion && !esAnulada ? editableItems : items)?.length ? 
+													(esImportacion && !esAnulada ? editableItems : items).map((it, i) => {
+													const otEq = [it.ot, it.equipo].filter(Boolean).join(" / ");
+													const desc = `${it.categoria ? it.categoria + " " : ""}${it.mat_o_caract || ""}`.trim();
+													
+													if (esImportacion && !esAnulada) {
+														const qty = Number(it.cantidad_edit) || 0;
+														const pu = Number(it.precio_unit_edit) || 0;
+														const pt = qty * pu;
+														
+														return (
+															<tr key={it.id_detalle || i}>
+																<td>{i + 1}</td>
+																<td>{otEq}</td>
+																<td>{desc}</td>
+																<td>{it.unidad}</td>
+																<td className="text-end">
+																	<input
+																		type="number"
+																		className="form-control form-control-sm text-end"
+																		style={{ padding: '2px 4px', fontSize: '0.75rem' }}
+																		value={it.cantidad_edit}
+																		onChange={(e) => updateEditableItem(i, 'cantidad_edit', e.target.value)}
+																		min="0"
+																	/>
+																</td>
+																<td className="text-end">{fmt(it.recepcionado)}</td>
+																<td className="text-end">{fmt(Math.max(0, qty - (it.recepcionado || 0)))}</td>
+																<td className="text-end">
+																	<input
+																		type="number"
+																		className="form-control form-control-sm text-end"
+																		style={{ padding: '2px 4px', fontSize: '0.75rem' }}
+																		value={it.precio_unit_edit}
+																		onChange={(e) => updateEditableItem(i, 'precio_unit_edit', e.target.value)}
+																		min="0"
+																	/>
+																</td>
+																<td className="text-end"><strong>{fmt(pt)}</strong></td>
+															</tr>
+														);
+													} else {
+														return (
+															<tr key={it.id_detalle || i}>
+																<td>{i + 1}</td>
+																<td>{otEq}</td>
+																<td>{desc}</td>
+																<td>{it.unidad}</td>
+																<td className="text-end">{fmt(it.cantidad)}</td>
+																<td className="text-end">{fmt(it.recepcionado)}</td>
+																<td className="text-end">{fmt(it.pendiente)}</td>
+																<td className="text-end">{fmt(it.precio_unit)}</td>
+																<td className="text-end">{fmt(it.precio_total)}</td>
+																{tieneKG && !esImportacion && (
+																	<>
+																		<td className="text-end">{it.kg_unitario != null ? fmt2(it.kg_unitario) : "—"}</td>
+																		<td className="text-end">{it.precio_kg != null ? fmt(Math.ceil(it.precio_kg)) : "—"}</td>
+																	</>
+																)}
+															</tr>
+														);
+													}
+												}) : (
+													<tr>
+														<td colSpan={tieneKG && !esImportacion ? 11 : 9} className="text-center">Sin ítems</td>
+													</tr>
+												)}
+											</tbody>
+											{esImportacion && !esAnulada && editableItems.length > 0 && (
+												<tfoot>
+													<tr>
+														<td colSpan="8" className="text-end"><strong>Total:</strong></td>
+														<td className="text-end"><strong>{fmt(calcTotalEditable())}</strong></td>
+													</tr>
+												</tfoot>
+											)}
+										</table>
+										
+										{esImportacion && !esAnulada && (
+											<div className="d-flex justify-content-end mt-2">
+												<button
+													className="btn btn-success btn-sm"
+													onClick={guardarCambios}
+													disabled={saving || !hasChanges}
+												>
+													{saving ? (
+														<><span className="spinner-border spinner-border-sm me-1"></span>Guardando...</>
+													) : (
+														<>Guardar cambios</>
+													)}
+												</button>
+											</div>
+										)}
+									</div>
+								)}
+
+								{tab === 'recepciones' && (
+									<div>
+										{recepciones?.length === 0 ? (
+											<div className="alert alert-info">
+												No hay recepciones registradas para esta OC
+											</div>
+										) : (
+											<div className="table-compact-wrap">
+												<table className="table table-bordered table-sm table-compact">
+													<thead>
+														<tr>
+															<th style={{ width: '75px' }}>Fecha</th>
+															<th>Ítem</th>
+															<th style={{ width: '70px' }} className="text-center">Cant.</th>
+															<th style={{ width: '14%' }}>Documento</th>
+															<th style={{ width: '14%' }}>Recepcionado por</th>
+															<th>Observaciones</th>
+														</tr>
+													</thead>
+													<tbody>
+														{recepciones.map((rec, i) => (
+															<tr key={rec.id_recep || i}>
+																<td>{new Date(rec.fecha).toLocaleDateString("es-CL")}</td>
+																<td>
+																	<small>
+																		{rec.ot && <span className="text-muted">OT {rec.ot} / </span>}
+																		{rec.mat_o_caract || rec.equipo || '—'}
+																	</small>
+																</td>
+																<td className="text-center">
+																	<span className="badge bg-success">{Math.round(rec.cantidad_recibida)}</span>																</td>
+																<td>
+																	{rec.tipo_documento ? (
+																		<span>
+																			{rec.tipo_documento === 'guia' ? 'Guía' : 'Factura'} 
+																			{rec.documento && ` #${rec.documento}`}
+																		</span>
+																	) : (
+																		<span className="text-muted">—</span>
+																	)}
+																</td>
+																<td>{rec.recepcionado_por || <span className="text-muted">—</span>}</td>
+																<td>
+																	<small>{rec.obs || <span className="text-muted">—</span>}</small>
+																</td>
+															</tr>
+														))}
+													</tbody>
+												</table>
+											</div>
+										)}
+									</div>
+								)}
+
+								{tab === 'anulacion' && esAnulada && (
+									<div className="card border-danger">
+										<div className="card-header bg-danger text-white">
+											<strong>Información de Anulación</strong>
+										</div>
+										<div className="card-body">
+											{anulacion ? (
+												<dl className="row mb-0">
+													<dt className="col-sm-3">Fecha de anulación:</dt>
+													<dd className="col-sm-9">
+														{anulacion.anulada_at 
+															? new Date(anulacion.anulada_at).toLocaleString("es-CL")
+															: '—'
+														}
+													</dd>
+													
+													<dt className="col-sm-3">Anulada por:</dt>
+													<dd className="col-sm-9">
+														{anulacion.anulada_por_nombre || anulacion.anulada_por || <span className="text-muted">No registrado</span>}
+													</dd>
+													
+													<dt className="col-sm-3">Motivo:</dt>
+													<dd className="col-sm-9">
+														{anulacion.motivo || <span className="text-muted">Sin motivo especificado</span>}
+													</dd>
+												</dl>
+											) : (
+												<p className="text-muted mb-0">No hay información detallada de la anulación</p>
+											)}
+										</div>
+									</div>
+								)}
+							</>
 						)}
 					</div>
 

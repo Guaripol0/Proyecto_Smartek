@@ -14,6 +14,15 @@ router.put("/componente/update/:id_componente", componentesController.update_com
 router.get("/componentes/:id_equipo/conjuntos", componentesController.get_conjuntosUnicosByEquipo);
 router.put("/componente/update-estado/:id_componente", componentesController.update_estado_componente);
 
+//electrico
+router.post("/electrico/create", componentesController.create_componente);
+router.get("/electricos/:id_equipo/all", componentesController.get_electricosByEquipoIdAll);
+router.delete("/electrico/delete/:id_componente", componentesController.delete_componente);
+router.put("/electrico/update/:id_componente", componentesController.update_componente);
+router.get("/electricos/:id_equipo/conjuntos", componentesController.get_conjuntosUnicosElectricoByEquipo);
+router.put("/electrico/update-estado/:id_componente", componentesController.update_estado_componente);
+
+
 // pmt
 router.post("/create/pmt", pmtController.create_pmt);
 router.get("/pmt/:id_equipo/all", pmtController.get_pmtByEquipoIdAll);

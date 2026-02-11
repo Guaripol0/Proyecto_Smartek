@@ -9,16 +9,16 @@ import { promisify } from "util";
 
 const execFileP = promisify(execFile);
 
-const validTipos = new Set(["pmt", "perno", "componente"]);
-
-
+const validTipos = new Set(["pmt", "perno", "componente", "plancha"]);
+const validTiposOC = new Set(["material", "servicio", "importacion"]);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const CURRENT_TEMPLATE_VER = "oc-v2025-10";
+export const CURRENT_TEMPLATE_VER_SERVICIO = "oc-servicio-v2025-10";
 const TEMPLATE_OC_VERSIONS = {
   "oc-v2025-10": path.join(__dirname, "..", "plantillas", "OC.xlsx"),
-  // para agregar futuras versiones, copia la plantilla en /plantillas y agrega aquí la ruta
+  "oc-servicio-v2025-10": path.join(__dirname, "..", "plantillas", "OC_Servicio.xlsx"),
 }
 
 function getTemplatePath(ver) {
@@ -27,8 +27,8 @@ function getTemplatePath(ver) {
 
 function normalizeDir(key) {
   const k = String(key || "").toLowerCase();
-  if (k === "coronel") return "taller_1";      // compat con valores antiguos
-  if (k === "los_angeles") return "taller_2";  // compat con valores antiguos
+  if (k === "coronel") return "taller_1";      
+  if (k === "los_angeles") return "taller_2"; 
   return k;
 }
 
@@ -36,6 +36,7 @@ const SOFFICE = process.env.LIBREOFFICE_PATH
   || (process.platform === "win32"
     ? "C:\\\\Program Files\\\\LibreOffice\\\\program\\\\soffice.exe"
     : "soffice");
+
 const ddmmyyyy = (v) => {
   if (!v) return "-";
   if (v instanceof Date) {
@@ -51,6 +52,7 @@ const ddmmyyyy = (v) => {
   if (!Number.isNaN(dt.getTime())) return ddmmyyyy(dt);
   return s;
 };
+
 const sanitizeFilename = (s) =>
   String(s || "").normalize("NFKD").replace(/[^\w\s.-]/g, "").replace(/\s+/g, " ").trim();
 
@@ -88,192 +90,6 @@ async function updateEstadoMasivo(client, tipo, ids, estado) {
 
 const roundCLP = (v) => Math.round(Number(v) || 0);
 
-
-export const crearOC = async (req, res) => {
-  const client = await pool.connect();
-  try {
-    const { id_proveedor, fecha_compra, num_cotizacion = null, items = [], dir_key: dir_key_raw = "coronel" } = req.body || {};
-    if (!id_proveedor || !fecha_compra || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).send("Faltan datos: id_proveedor, fecha_compra, items[]");
-    }
-
-    await client.query("BEGIN");
-
-    const ym = ymFromDateStr(fecha_compra);
-    const seq = await nextMonthlyOcSeq(client, ym);
-    const numero_oc = buildNumeroOC(fecha_compra, seq);
-
-    const { rows: ocRows } = await client.query(
-      `INSERT INTO oc (numero_oc, id_proveedor, fecha_compra, num_cotizacion, neto, iva_rate, iva_monto, total)
-       VALUES ($1,$2,$3,$4, 0, 0.19, 0, 0)
-       RETURNING id_oc, numero_oc`,
-      [numero_oc, id_proveedor, fecha_compra, num_cotizacion]
-    );
-    const oc = ocRows[0];
-
-    const toUpdate = { pmt: new Set(), perno: new Set(), componente: new Set() };
-
-    let sumNeto = 0;
-
-    for (const it of items) {
-      const {
-        tipo, id_item, ids_asociados,
-        ot = "", equipo = "", categoria = "", mat_o_caract = "", unidad = "",
-        cantidad, precio_unit, kg_total,
-        ancho_mm = null, alto_mm = null, espesor_label = null, ref_cotiz_plancha = null
-      } = it || {};
-
-      if (!validTipos.has(tipo)) throw new Error(`Tipo inválido: ${tipo}`);
-
-      const qty = Number(cantidad);
-      const pu = Number(precio_unit);
-      if (!Number.isFinite(qty) || qty <= 0) throw new Error(`Cantidad inválida: ${cantidad}`);
-      if (!Number.isFinite(pu) || pu < 0) throw new Error(`Precio unitario inválido: ${precio_unit}`);
-
-      let idItemForLine = id_item ?? null;
-      if ((idItemForLine == null || idItemForLine === "") && Array.isArray(ids_asociados) && ids_asociados.length > 0) {
-        idItemForLine = Number(ids_asociados[0]);
-      }
-      if (idItemForLine == null || idItemForLine === "" || Number.isNaN(Number(idItemForLine))) {
-        throw new Error(`id_item faltante en línea ${JSON.stringify(it)}`);
-      }
-
-      let kg_unitario = null;
-      if (kg_total != null && kg_total !== "") {
-        const kgt = Number(kg_total);
-        if (Number.isFinite(kgt) && kgt > 0) kg_unitario = kgt / qty;
-      }
-
-      const { rows: detRows } = await client.query(
-        `INSERT INTO oc_detalle
-           (id_oc, tipo, id_item, ot, equipo, categoria, mat_o_caract, unidad,
-            cantidad, precio_unit, kg_unitario,
-            ancho_mm, alto_mm, espesor_label, ref_cotiz_plancha)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,
-                 $9,$10,$11,
-                 $12,$13,$14,$15)
-         RETURNING id_detalle`,
-        [
-          oc.id_oc, tipo, idItemForLine, ot, equipo, categoria, mat_o_caract, unidad,
-          qty, pu, kg_unitario,
-          ancho_mm, alto_mm, espesor_label, ref_cotiz_plancha,
-        ]
-      );
-      const id_detalle = detRows[0].id_detalle;
-
-
-      if (Array.isArray(ids_asociados) && ids_asociados.length) {
-        for (const realId of ids_asociados) {
-          await client.query(
-            `INSERT INTO oc_detalle_item(id_detalle, tipo, id_item)
-             VALUES ($1,$2,$3)
-             ON CONFLICT DO NOTHING`,
-            [id_detalle, tipo, Number(realId)]
-          );
-          toUpdate[tipo].add(Number(realId));
-        }
-      } else if (id_item) {
-        await client.query(
-          `INSERT INTO oc_detalle_item(id_detalle, tipo, id_item)
-           VALUES ($1,$2,$3)
-           ON CONFLICT DO NOTHING`,
-          [id_detalle, tipo, Number(id_item)]
-        );
-        toUpdate[tipo].add(Number(id_item));
-      }
-
-      if (ref_cotiz_plancha) {
-        await client.query(
-          `UPDATE cotiz_plancha
-              SET estado='cerrada', cerrada_por_oc_id=$2
-            WHERE id_cotiz_plancha=$1`,
-          [ref_cotiz_plancha, oc.id_oc]
-        );
-      }
-
-      sumNeto += roundCLP(qty * pu);
-    }
-
-    await updateEstadoMasivo(client, 'pmt', Array.from(toUpdate.pmt), 'Comprado');
-    await updateEstadoMasivo(client, 'perno', Array.from(toUpdate.perno), 'Comprado');
-    await updateEstadoMasivo(client, 'componente', Array.from(toUpdate.componente), 'Comprado');
-
-    const iva_rate = 0.19;
-    const iva_monto = roundCLP(sumNeto * iva_rate);
-    const total = sumNeto + iva_monto;
-
-    // === Snapshot + versión y bodega de despacho ===
-    const dir_key = normalizeDir(dir_key_raw || "taller_1"); const { rows: provRows } = await client.query(
-      `SELECT nombre, rut, contacto, forma_pago FROM proveedor WHERE id_proveedor=$1`,
-      [id_proveedor]
-    );
-    const direccion = (DIRECCIONES[dir_key] || DIRECCIONES.taller_1);
-    const snapshot = {
-      proveedor: provRows[0] || null,
-      direccion,
-      num_cotizacion,
-      iva_rate
-    };
-    await client.query(
-      `UPDATE oc
-          SET neto=$1, iva_rate=$2, iva_monto=$3, total=$4,
-              dir_key=$5, template_ver=$6, snapshot=$7
-        WHERE id_oc=$8`,
-      [sumNeto, iva_rate, iva_monto, total, dir_key, CURRENT_TEMPLATE_VER, snapshot, oc.id_oc]
-    );
-
-    // === Acumular costo por equipo para esta OC ===
-    await client.query(`
-WITH det AS (
-  SELECT d.id_detalle,
-         (d.cantidad * d.precio_unit)::numeric AS costo_linea
-  FROM oc_detalle d
-  WHERE d.id_oc = $1
-),
-map AS (
-  SELECT DISTINCT det.id_detalle, l.id_equipo, det.costo_linea
-  FROM det
-  JOIN oc_detalle_item di ON di.id_detalle = det.id_detalle
-  LEFT JOIN pmt        p  ON (di.tipo = 'pmt'        AND p.id_pmt        = di.id_item)
-  LEFT JOIN componente c  ON (di.tipo = 'componente' AND c.id_componente = di.id_item)
-  LEFT JOIN pernos     pr ON (di.tipo = 'perno'      AND pr.id_pernos    = di.id_item)
-  JOIN listado l ON l.id_listado = COALESCE(p.id_listado, c.id_listado, pr.id_listado)
-),
-sumas_equipo AS (
-  SELECT id_equipo, CEIL(SUM(costo_linea))::numeric(18,0) AS delta
-  FROM map
-  GROUP BY id_equipo
-),
-upd_equipo AS (
-  UPDATE equipo e
-  SET costo = COALESCE(e.costo,0) + s.delta
-  FROM sumas_equipo s
-  WHERE e.id_equipo = s.id_equipo
-  RETURNING e.id_equipo, e.id_ot, s.delta
-),
-sumas_ot AS (
-  SELECT u.id_ot, SUM(u.delta)::numeric(18,0) AS delta_ot
-  FROM upd_equipo u
-  GROUP BY u.id_ot
-)
-UPDATE ot o
-SET coste_ot = COALESCE(o.coste_ot,0) + s.delta_ot
-FROM sumas_ot s
-WHERE o.id_ot = s.id_ot;
-`, [oc.id_oc]);
-
-    await client.query("COMMIT");
-    res.status(201).json({ id_oc: oc.id_oc, numero_oc: oc.numero_oc, neto: sumNeto, iva_rate, iva_monto, total });
-  } catch (e) {
-    await client.query("ROLLBACK");
-    console.error(e);
-    res.status(500).send("Error al crear la Orden de Compra");
-  } finally {
-    client.release();
-  }
-};
-
-
 function padSeq(n) {
   return String(n).padStart(3, "0");
 }
@@ -292,14 +108,403 @@ async function nextMonthlyOcSeq(client, ym) {
     RETURNING last_seq;
   `;
   const { rows } = await client.query(q, [ym]);
-  return rows[0].last_seq;  // 1, 2, 3, ...
+  return rows[0].last_seq; 
 }
 
 function buildNumeroOC(fechaCompra, seq) {
-  const ym = ymFromDateStr(fechaCompra); // 'YYYY-MM'
-  return `${ym}${padSeq(seq)}`;          // 'YYYY-MM' + '001'
+  const ym = ymFromDateStr(fechaCompra); 
+  return `${ym}${padSeq(seq)}`; 
 }
 
+export const crearOC = async (req, res) => {
+  const planchasTocadas = new Set();
+  const client = await pool.connect();
+  try {
+    const { 
+      id_proveedor, 
+      fecha_compra, 
+      num_cotizacion = null, 
+      items = [], 
+      dir_key: dir_key_raw = "coronel",
+      usar_template_servicio = false 
+    } = req.body || {};
+    
+    if (!id_proveedor || !fecha_compra || !Array.isArray(items) || items.length === 0) {
+      return res.status(400).send("Faltan datos: id_proveedor, fecha_compra, items[]");
+    }
+
+    await client.query("BEGIN");
+
+    const ym = ymFromDateStr(fecha_compra);
+    const seq = await nextMonthlyOcSeq(client, ym);
+    const numero_oc = buildNumeroOC(fecha_compra, seq);
+
+    const { rows: ocRows } = await client.query(
+      `INSERT INTO oc (numero_oc, id_proveedor, fecha_compra, num_cotizacion, neto, iva_rate, iva_monto, total)
+       VALUES ($1,$2,$3,$4, 0, 0.19, 0, 0)
+       RETURNING id_oc, numero_oc`,
+      [numero_oc, id_proveedor, fecha_compra, num_cotizacion]
+    );
+    const oc = ocRows[0];
+
+    let sumNeto = 0;
+
+    for (const it of items) {
+      const {
+        tipo, id_item, ids_asociados,
+        ot = "", equipo = "", categoria = "", mat_o_caract = "", unidad = "",
+        cantidad, precio_unit, kg_total,
+        ancho_mm = null, alto_mm = null, espesor_label = null, ref_cotiz_plancha = null
+      } = it || {};
+
+      let idItemForLine = id_item ?? null;
+
+      const isPlancha = (unidad === 'plancha') && Number(ref_cotiz_plancha);
+      if (isPlancha) {
+        idItemForLine = Number(ref_cotiz_plancha);
+      }
+
+      if (isPlancha) {
+        const a = Number(ancho_mm), b = Number(alto_mm);
+        if (!Number.isFinite(a) || !Number.isFinite(b) || a <= 0 || b <= 0) {
+          await client.query("ROLLBACK");
+          return res.status(400).send("Dimensiones de plancha inválidas (deben ser > 0).");
+        }
+      }
+
+      if (!validTipos.has(tipo)) throw new Error(`Tipo inválido: ${tipo}`);
+
+      const qty = Number(cantidad);
+      const pu = Number(precio_unit);
+      if (!Number.isFinite(qty) || qty <= 0) throw new Error(`Cantidad inválida: ${cantidad}`);
+      if (!Number.isFinite(pu) || pu < 0) throw new Error(`Precio unitario inválido: ${precio_unit}`);
+
+      if ((idItemForLine == null || idItemForLine === "") && Array.isArray(ids_asociados) && ids_asociados.length > 0) {
+        idItemForLine = Number(ids_asociados[0]);
+      }
+      if (idItemForLine == null || idItemForLine === "" || Number.isNaN(Number(idItemForLine))) {
+        throw new Error(`id_item faltante en línea ${JSON.stringify(it)}`);
+      }
+
+      let kg_unitario = null;
+      if (kg_total != null && kg_total !== "") {
+        const kgt = Number(kg_total);
+        if (Number.isFinite(kgt) && kgt > 0) kg_unitario = kgt / qty;
+      }
+
+      const { rows: detRows } = await client.query(
+        `INSERT INTO oc_detalle
+           (id_oc, tipo, id_item, ot, equipo, categoria, mat_o_caract, unidad,
+            cantidad, precio_unit, kg_unitario,
+            ancho_mm, alto_mm, espesor_label, ref_cotiz_plancha)
+         VALUES ($1, $2, $3::int, $4, $5, $6, $7, $8,
+                 $9, $10, $11,
+                 $12, $13, $14, $15)
+         RETURNING id_detalle`,
+        [
+          oc.id_oc, 'material', idItemForLine, ot, equipo, categoria, mat_o_caract, unidad,
+          qty, pu, kg_unitario,
+          ancho_mm, alto_mm, espesor_label, ref_cotiz_plancha,
+        ]
+      );
+
+      const id_detalle = detRows[0].id_detalle;
+
+      if (isPlancha) {
+        const { rows: [cp] } = await client.query(
+          `SELECT cantidad AS requerido, ids_pmt
+             FROM cotiz_plancha
+            WHERE id_cotiz_plancha = $1`,
+          [idItemForLine]
+        );
+        const requerido = Number(cp?.requerido || 0);
+        const idsPmt = Array.isArray(cp?.ids_pmt) ? cp.ids_pmt : [];
+
+        const { rows: [ac] } = await client.query(
+          `SELECT COALESCE(SUM(d.cantidad),0) AS comprado
+             FROM oc_detalle d
+             JOIN oc o ON o.id_oc = d.id_oc
+            WHERE d.unidad = 'plancha'
+              AND d.id_item::int = $1::int
+              AND COALESCE(o.estado,'') <> 'Anulada'`,
+          [idItemForLine]
+        );
+        const comprado = Number(ac?.comprado || 0);
+
+        planchasTocadas.add(idItemForLine);
+
+        if (idsPmt.length) {
+          for (const pmtId of idsPmt) {
+            await client.query(
+              `INSERT INTO oc_detalle_item (id_detalle, tipo, id_item, cantidad)
+               VALUES ($1, 'pmt', $2::int, $3)`,
+              [id_detalle, Number(pmtId), qty]
+            );
+            await client.query(
+              `SELECT recompute_estado_compra('pmt', $1::int)`,
+              [Number(pmtId)]
+            );
+          }
+        }
+      } else {
+        let distrib = [];
+
+        if (tipo === 'pmt' && Array.isArray(ids_asociados) && ids_asociados.length > 0) {
+          const { rows: pendRows } = await client.query(`
+          WITH comprado AS (
+            SELECT di.id_item AS id_pmt, COALESCE(SUM(di.cantidad),0) AS comprado
+            FROM oc_detalle_item di
+            JOIN oc_detalle d ON d.id_detalle = di.id_detalle
+            JOIN oc        o ON o.id_oc      = d.id_oc
+            WHERE di.tipo = 'pmt'
+              AND di.id_item::int = ANY($1::int[])
+              AND COALESCE(o.estado,'') <> 'Anulada'
+            GROUP BY di.id_item
+          ),
+          base AS (
+            SELECT p.id_pmt,
+                   COALESCE(NULLIF(TRIM(p.largo), '')::numeric, 0) AS largo_mm,
+                   GREATEST(COALESCE(p.requerido,1), 1)::numeric AS req,
+                   COALESCE(c.comprado,0)::numeric AS comprado
+            FROM pmt p
+            LEFT JOIN comprado c ON c.id_pmt = p.id_pmt
+            WHERE p.id_pmt = ANY($1::int[])
+          )
+          SELECT id_pmt,
+                 largo_mm,
+                 GREATEST(req - comprado, 0)::numeric AS pendiente_piezas
+          FROM base
+          ORDER BY largo_mm DESC, id_pmt          
+        `, [ids_asociados.map(Number)]);
+
+          let capacidadMM = Math.floor(Number(cantidad) * 6000);
+          for (const r of pendRows) {
+            if (capacidadMM <= 0) break;
+            const largo = Number(r.largo_mm) || 0;
+            let pendPzas = Number(r.pendiente_piezas) || 0;
+            if (largo <= 0 || pendPzas <= 0) continue;
+
+            const cubre = Math.min(pendPzas, Math.floor(capacidadMM / largo));
+            if (cubre > 0) {
+              distrib.push({ id_item: Number(r.id_pmt), cantidad: cubre });
+              capacidadMM -= cubre * largo;
+            }
+          }
+
+        } else if (tipo === 'pmt' && Number.isFinite(Number(idItemForLine))) {
+          distrib.push({ id_item: Number(idItemForLine), cantidad: Number(cantidad) });
+        } else if (tipo === 'componente' && Number.isFinite(Number(idItemForLine))) {
+          distrib.push({ id_item: Number(idItemForLine), cantidad: Number(cantidad) });
+        } else if (tipo === 'perno' && Number.isFinite(Number(idItemForLine))) {
+          distrib.push({ id_item: Number(idItemForLine), cantidad: Number(cantidad) });
+        }
+
+        for (const part of distrib) {
+          await client.query(
+            `INSERT INTO oc_detalle_item (id_detalle, tipo, id_item, cantidad)
+             VALUES ($1, $2, $3::int, $4)`,
+            [id_detalle, tipo, part.id_item, part.cantidad]
+          );
+          await client.query(
+            `SELECT recompute_estado_compra($1::text, $2::int)`, 
+            [tipo, part.id_item]
+          );
+        }
+      }
+
+      sumNeto += roundCLP(qty * pu);
+    }
+
+    for (const idCP of Array.from(planchasTocadas)) {
+      const { rows: base } = await client.query(
+        `SELECT cantidad, ids_pmt FROM cotiz_plancha WHERE id_cotiz_plancha = $1`,
+        [idCP]
+      );
+      if (!base.length) continue;
+      const req = Number(base[0].cantidad || 0);
+      const idsPMT = (base[0].ids_pmt || []).map(Number);
+
+      const { rows: tot } = await client.query(
+        `SELECT COALESCE(SUM(d.cantidad),0) AS comprado
+        FROM oc_detalle d
+        JOIN oc o ON o.id_oc = d.id_oc AND COALESCE(o.estado,'') <> 'Anulada'
+        WHERE d.unidad='plancha' AND d.id_item::int =$1::int`,
+        [idCP]
+      );
+      const comprado = Number(tot[0]?.comprado || 0);
+
+      let estadoCP = 'abierta';
+      if (comprado >= req && req > 0) {
+        estadoCP = 'cerrada';
+      }
+
+      await client.query(
+        `UPDATE cotiz_plancha
+        SET estado = $2,
+            cerrada_por_oc_id = CASE WHEN $2 = 'cerrada' THEN $3::int ELSE NULL END,
+            updated_at = NOW()
+        WHERE id_cotiz_plancha = $1`,
+        [idCP, estadoCP, oc.id_oc]
+      );
+      if (idsPMT.length) {
+        for (const pmtId of idsPMT) {
+          await client.query(
+            `SELECT recompute_estado_compra('pmt', $1::int)`,
+            [pmtId]
+          );
+        }
+      }
+    }
+
+    const iva_rate = 0.19;
+    const iva_monto = roundCLP(sumNeto * iva_rate);
+    const total = sumNeto + iva_monto;
+
+    const dir_key = normalizeDir(dir_key_raw || "taller_1"); 
+    const { rows: provRows } = await client.query(
+      `SELECT nombre, rut, contacto, forma_pago FROM proveedor WHERE id_proveedor=$1`,
+      [id_proveedor]
+    );
+    const direccion = (DIRECCIONES[dir_key] || DIRECCIONES.taller_1);
+    const snapshot = {
+      proveedor: provRows[0] || null,
+      direccion,
+      num_cotizacion,
+      iva_rate
+    };
+    
+    const templateVerToUse = usar_template_servicio ? CURRENT_TEMPLATE_VER_SERVICIO : CURRENT_TEMPLATE_VER;
+    
+    await client.query(
+      `UPDATE oc
+      SET neto=$1, iva_rate=$2, iva_monto=$3, total=$4,
+          dir_key=$5, template_ver=$6, snapshot=$7
+      WHERE id_oc=$8`,
+      [sumNeto, iva_rate, iva_monto, total, dir_key, templateVerToUse, snapshot, oc.id_oc]
+    );
+
+    await client.query("COMMIT");
+    res.status(201).json({ id_oc: oc.id_oc, numero_oc: oc.numero_oc, neto: sumNeto, iva_rate, iva_monto, total });
+  } catch (e) {
+    await client.query("ROLLBACK");
+    console.error(e);
+    res.status(500).send("Error al crear la Orden de Compra");
+  } finally {
+    client.release();
+  }
+};
+
+export const crearOCServicio = async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const {
+      id_proveedor,
+      fecha_compra,
+      num_cotizacion = null,
+      items = [],
+      dir_key: dir_key_raw = "taller_1",
+      tipo_oc = "servicio" 
+    } = req.body || {};
+
+    if (!['servicio', 'importacion'].includes(tipo_oc)) {
+      return res.status(400).send("tipo_oc debe ser 'servicio' o 'importacion'");
+    }
+
+    if (!id_proveedor || !fecha_compra || !Array.isArray(items) || items.length === 0){
+      return res.status(400).send("Faltan datos: id_proveedor, fecha_compra, items[]");
+    }
+
+    await client.query("BEGIN");
+
+    const ym = ymFromDateStr(fecha_compra);
+    const seq = await nextMonthlyOcSeq(client, ym);
+    const numero_oc = buildNumeroOC(fecha_compra, seq);
+
+    const { rows: ocRows } = await client.query(
+     `INSERT INTO oc (numero_oc, id_proveedor, fecha_compra, num_cotizacion, neto, iva_rate, iva_monto, total)
+      VALUES ($1, $2, $3, $4, 0, 0.19, 0, 0)
+      RETURNING id_oc, numero_oc`,
+      [numero_oc, id_proveedor, fecha_compra, num_cotizacion]
+    );
+
+    const oc = ocRows[0];
+
+    let sumNeto = 0;
+
+    for (const it of items) {
+      const {
+        ot_id,
+        ot_nombre = "",
+        equipo_id,
+        equipo_nombre = "",
+        descripcion,
+        cantidad,
+        unidad = "Servicio",
+        precio_unit,
+      } = it || {};
+
+      const qty = Number(cantidad);
+      const pu = Number(precio_unit);
+
+      if(!Number.isFinite(qty) || qty <= 0){
+        throw new Error(`Cantidad inválida: ${cantidad}`);
+      }
+      if(!Number.isFinite(pu) || pu < 0){
+        throw new Error(`Precio unitario inválido: ${precio_unit}`);
+      }
+
+      await client.query(
+       `INSERT INTO oc_detalle
+          (id_oc, tipo, id_item, ot, equipo, categoria, mat_o_caract, unidad, cantidad, precio_unit)
+        VALUES ($1, $2, NULL, $3, $4, '', $5, $6, $7, $8)`,
+        [oc.id_oc, tipo_oc, ot_nombre, equipo_nombre, descripcion, unidad, qty, pu]
+      );
+
+      sumNeto += roundCLP(qty * pu);
+    }
+
+    const iva_rate = 0.19;
+    const iva_monto = roundCLP(sumNeto * iva_rate);
+    const total = sumNeto + iva_monto;
+
+    const dir_key = normalizeDir(dir_key_raw || "taller_1");
+    const { rows: provRows} = await client.query(
+     `SELECT nombre, rut, contacto, forma_pago FROM proveedor WHERE id_proveedor = $1`,
+     [id_proveedor]
+    );
+    const direccion = (DIRECCIONES[dir_key] || DIRECCIONES.taller_1);
+    const snapshot = {
+      proveedor: provRows[0] || null,
+      direccion,
+      num_cotizacion,
+      iva_rate
+    };
+
+    await client.query(
+      `UPDATE oc
+        SET neto=$1, iva_rate=$2, iva_monto=$3, total=$4,
+          dir_key=$5, template_ver=$6, snapshot=$7
+      WHERE id_oc=$8`,
+      [sumNeto, iva_rate, iva_monto, total, dir_key, CURRENT_TEMPLATE_VER_SERVICIO, snapshot, oc.id_oc]
+    );
+
+    await client.query("COMMIT");
+    res.status(201).json({
+      id_oc: oc.id_oc,
+      numero_oc: oc.numero_oc,
+      neto: sumNeto,
+      iva_rate,
+      iva_monto,
+      total
+    });
+  } catch (e) {
+    await client.query("ROLLBACK");
+    console.error(e);
+    res.status(500).send("Error al crear la Orden de Compra de Servicio/Importación");
+  } finally {
+    client.release();
+  }
+};
 
 
 export const crearRecepciones = async (req, res) => {
@@ -311,33 +516,70 @@ export const crearRecepciones = async (req, res) => {
     await client.query('BEGIN');
 
     for (const r of recepciones) {
-      const { id_detalle, fecha, documento = null, obs = null, recepcionado_por = null } = r;
+      const { 
+        id_detalle, 
+        fecha, 
+        documento = null, 
+        tipo_documento= null,
+        obs = null, 
+        recepcionado_por = null 
+      } = r;
 
-      // A) cabecera
       const { rows: rec } = await client.query(
-        `INSERT INTO oc_recepcion(id_detalle, fecha, documento, obs, recepcionado_por)
-         VALUES ($1,$2,$3,$4,$5)
+        `INSERT INTO oc_recepcion(id_detalle, fecha, documento, tipo_documento, obs, recepcionado_por)
+         VALUES ($1,$2,$3,$4,$5,$6)
          RETURNING id_recep`,
-        [id_detalle, fecha, documento, obs, recepcionado_por]
+        [id_detalle, fecha, documento, tipo_documento, obs, recepcionado_por]
       );
       const id_recep = rec[0].id_recep;
 
-      // B) líneas por ítem (si no viene items, aplicamos a todos los ítems asociados al detalle)
       let items = Array.isArray(r.items) ? r.items : null;
-      if (!items || items.length === 0) {
+      
+      if (!items || items.length === 0 || !items[0].tipo) {
         const { rows } = await client.query(
-          `SELECT tipo, id_item
-             FROM oc_detalle_item
-            WHERE id_detalle = $1`,
+          `SELECT tipo, id_item, cantidad
+          FROM oc_detalle_item
+          WHERE id_detalle = $1`,
           [id_detalle]
         );
-        // por defecto, si no envías cantidad por ítem, NO insertamos nada; envíala desde el front
-        // o decide aquí una regla (p.ej., 1 barra por ítem):
-        items = rows.map(x => ({ tipo: x.tipo, id_item: x.id_item, cantidad: 1 }));
+        items = rows;
+      }
+      if (!items || items.length === 0) {
+        const { rows: planchaRows } = await client.query(
+          `SELECT d.unidad, d.ref_cotiz_plancha, d.cantidad
+          FROM oc_detalle d
+          WHERE d.id_detalle = $1 AND d.unidad = 'plancha'`,
+          [id_detalle]
+        );
+
+        if (planchaRows.length > 0 && planchaRows[0].ref_cotiz_plancha) {
+          const idCotizPlancha = Number(planchaRows[0].ref_cotiz_plancha);
+          const cantidadRecibida = Number(r.cantidad || planchaRows[0].cantidad);
+
+          await client.query(
+            `INSERT INTO oc_recepcion_item(id_recep, tipo, id_item, cantidad)
+            VALUES ($1,'plancha', $2, $3)`,
+            [id_recep, idCotizPlancha, cantidadRecibida]
+          );
+
+          await client.query(
+            `SELECT recompute_estado_planchas($1::int)`,
+            [idCotizPlancha]
+          );
+        } else {
+          const cantRecibida = Number(r.cantidad || 1);
+          await client.query(
+            `INSERT INTO oc_recepcion_item(id_recep, tipo, id_item, cantidad)
+            VALUES ($1, 'servicio', $2, $3)`,
+            [id_recep, id_detalle, cantRecibida]
+          );
+        }
+        continue;
       }
 
       for (const it of items) {
-        if (!validTipos.has(it.tipo)) continue;
+        const tiposEspeciales = ['plancha', 'servicio', 'importacion'];
+        if (!validTipos.has(it.tipo) && !tiposEspeciales.includes(it.tipo)) continue;
         const cant = Number(it.cantidad) || 0;
         if (!it.id_item || cant <= 0) continue;
 
@@ -346,7 +588,18 @@ export const crearRecepciones = async (req, res) => {
            VALUES ($1,$2,$3,$4)`,
           [id_recep, it.tipo, Number(it.id_item), cant]
         );
-        // No necesitamos actualizar estados aquí: el TRIGGER lo hace automáticamente
+
+        if (it.tipo === 'plancha') {
+          await client.query(
+            `SELECT recompute_estado_planchas($1::int)`,
+            [Number(it.id_item)]
+          );
+        } else if (validTipos.has(it.tipo)) {  
+          await client.query(
+            `SELECT recompute_estado_recepcion($1::text, $2::int)`,
+            [it.tipo, Number(it.id_item)]
+          );
+        }
       }
     }
 
@@ -358,6 +611,258 @@ export const crearRecepciones = async (req, res) => {
     res.status(500).send(e.message || 'Error al registrar recepciones');
   } finally {
     client.release();
+  }
+};
+
+
+export const listarOCsParaRecepcion = async (req, res) => {
+  try{
+    const { rows } = await pool.query(`
+      WITH recepcion_status AS (
+        SELECT
+          d.id_oc,
+          SUM(d.cantidad) AS total_ordenado,
+          COALESCE(SUM(ri.cantidad), 0) AS total_recibido
+        FROM oc_detalle d
+        LEFT JOIN oc_recepcion r ON r.id_detalle = d.id_detalle
+        LEFT JOIN oc_recepcion_item ri ON ri.id_recep = r.id_recep
+        JOIN oc o ON o.id_oc = d.id_oc
+        WHERE COALESCE(o.estado, '') <> 'Anulada'
+        GROUP BY d.id_oc
+      )
+      SELECT
+        o.id_oc,
+        o.numero_oc,
+        o.fecha_compra,
+        p.nombre AS proveedor,
+        (SELECT DISTINCT tipo FROM oc_detalle WHERE id_oc = o.id_oc LIMIT 1) AS tipo_oc,
+        CASE
+          WHEN rs.total_recibido = 0 THEN 'Sin recibir'
+          WHEN rs.total_recibido >= rs.total_ordenado THEN 'Recibido Completo'
+          ELSE 'Recibido Parcial'
+        END AS estado_recepcion
+      FROM oc o
+      JOIN proveedor p ON p.id_proveedor = o.id_proveedor
+      LEFT JOIN recepcion_status rs ON rs.id_oc = o.id_oc
+      WHERE EXISTS (
+        SELECT 1 FROM oc_detalle WHERE id_oc = o.id_oc
+      )
+        AND COALESCE(o.estado, '') <> 'Anulada'
+        AND (rs.total_recibido IS NULL OR rs.total_recibido < rs.total_ordenado)
+      ORDER BY o.fecha_compra DESC, o.numero_oc DESC
+    `);
+    res.json(rows);
+  } catch (e) {
+    console.error(e);
+    res.status(500).send('Error al listar OCs para recepción');
+  }
+};
+
+
+export const detalleOCParaRecepcion = async (req, res) => {
+  const { id_oc } = req.params;
+  try {
+    const { rows } = await pool.query(`
+      SELECT
+        d.id_detalle,
+        d.tipo,
+        d.ot,
+        d.equipo,
+        d.categoria,
+        d.mat_o_caract,
+        d.unidad,
+        d.cantidad AS ordenado,
+        d.ancho_mm,
+        d.alto_mm,
+        d.espesor_label,
+        d.ref_cotiz_plancha,
+        COALESCE(
+          (SELECT SUM(ri.cantidad)
+          FROM oc_recepcion r
+          JOIN oc_recepcion_item ri ON ri.id_recep = r.id_recep
+          WHERE r.id_detalle = d.id_detalle),
+          0
+        ) AS recibido,
+        d.cantidad - COALESCE(
+          (SELECT SUM(ri.cantidad)
+          FROM oc_recepcion r
+          JOIN oc_recepcion_item ri ON ri.id_recep = r.id_recep
+          WHERE r.id_detalle = d.id_detalle),
+          0
+        ) AS pendiente,
+        CASE
+          WHEN d.unidad = 'plancha' AND d.ref_cotiz_plancha IS NOT NULL THEN
+            (SELECT json_agg(
+              json_build_object(
+                'tipo', 'plancha',
+                'id_item', cp.id_cotiz_plancha,
+                'cantidad', d.cantidad
+              )
+            )
+            FROM cotiz_plancha cp
+            WHERE cp.id_cotiz_plancha = d.ref_cotiz_plancha::int)
+          WHEN d.tipo IN ('servicio', 'importacion') THEN
+            json_build_array(json_build_object(
+              'tipo', d.tipo,
+              'id_item', d.id_detalle,
+              'cantidad', d.cantidad
+            ))
+          ELSE
+            (SELECT json_agg(
+              json_build_object(
+                'tipo', di.tipo,
+                'id_item', di.id_item,
+                'cantidad', di.cantidad
+              )
+            )
+            FROM oc_detalle_item di
+            WHERE di.id_detalle = d.id_detalle)
+        END AS items
+      FROM oc_detalle d
+      WHERE d.id_oc = $1
+      ORDER BY d.id_detalle
+    `, [id_oc]);
+
+    res.json(rows);
+  } catch (e) {
+    console.error(e);
+    res.status(500).send('Error al obtener detalle de OC');
+  }
+};
+
+
+export const updateDetalleOC = async (req, res) => {
+  const { id_oc } = req.params;
+  const { items = [] } = req.body;
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const { rows: ocRows } = await client.query(
+      `SELECT o.id_oc, o.estado,
+              (SELECT DISTINCT tipo FROM oc_detalle WHERE id_oc = o.id_oc LIMIT 1) AS tipo_oc
+       FROM oc o WHERE o.id_oc = $1`,
+      [id_oc]
+    );
+
+    if (!ocRows.length) {
+      await client.query("ROLLBACK");
+      return res.status(404).send("OC no encontrada");
+    }
+
+    if (ocRows[0].estado === 'Anulada') {
+      await client.query("ROLLBACK");
+      return res.status(400).send("No se puede modificar una OC anulada");
+    }
+
+    if (ocRows[0].tipo_oc !== 'importacion') {
+      await client.query("ROLLBACK");
+      return res.status(400).send("Solo se pueden modificar OCs de tipo importación");
+    }
+
+    let sumNeto = 0;
+
+    for (const item of items) {
+      const { id_detalle, cantidad, precio_unit } = item;
+      
+      if (!id_detalle) continue;
+      
+      const qty = Number(cantidad) || 0;
+      const pu = Number(precio_unit) || 0;
+
+      await client.query(
+        `UPDATE oc_detalle 
+         SET cantidad = $1, precio_unit = $2, updated_at = NOW()
+         WHERE id_detalle = $3 AND id_oc = $4`,
+        [qty, pu, id_detalle, id_oc]
+      );
+
+      sumNeto += roundCLP(qty * pu);
+    }
+
+    const iva_rate = 0.19;
+    const iva_monto = roundCLP(sumNeto * iva_rate);
+    const total = sumNeto + iva_monto;
+
+    await client.query(
+      `UPDATE oc SET neto = $1, iva_monto = $2, total = $3, updated_at = NOW()
+       WHERE id_oc = $4`,
+      [sumNeto, iva_monto, total, id_oc]
+    );
+
+    await client.query("COMMIT");
+    res.json({ ok: true, neto: sumNeto, iva_monto, total });
+  } catch (e) {
+    await client.query("ROLLBACK");
+    console.error(e);
+    res.status(500).send("Error al actualizar items de OC");
+  } finally {
+    client.release();
+  }
+};
+
+
+export const getRecepcionesOC = async (req, res) => {
+  const { id_oc } = req.params;
+  try {
+    const { rows } = await pool.query(`
+      SELECT 
+        r.id_recep,
+        r.id_detalle,
+        r.fecha,
+        r.documento,
+        r.tipo_documento,
+        r.obs,
+        r.recepcionado_por,
+        r.created_at,
+        d.mat_o_caract,
+        d.ot,
+        d.equipo,
+        d.unidad,
+        COALESCE(
+          (SELECT SUM(ri.cantidad) FROM oc_recepcion_item ri WHERE ri.id_recep = r.id_recep),
+          0
+        ) AS cantidad_recibida
+      FROM oc_recepcion r
+      JOIN oc_detalle d ON d.id_detalle = r.id_detalle
+      WHERE d.id_oc = $1
+      ORDER BY r.created_at DESC
+    `, [id_oc]);
+
+    res.json(rows);
+  } catch (e) {
+    console.error(e);
+    res.status(500).send("Error al obtener recepciones de OC");
+  }
+};
+
+
+export const getAnulacionOC = async (req, res) => {
+  const { id_oc } = req.params;
+  try {
+    const { rows } = await pool.query(`
+      SELECT 
+        a.id_oc,
+        a.motivo,
+        a.anulada_por,
+        a.anulada_at,
+        u.nombre_usuario AS anulada_por_nombre
+      FROM oc_anulacion a
+      LEFT JOIN usuario u ON u.id_usuario = a.anulada_por::int
+      WHERE a.id_oc = $1
+      ORDER BY a.anulada_at DESC
+      LIMIT 1
+    `, [id_oc]);
+
+    if (rows.length === 0) {
+      return res.json(null);
+    }
+
+    res.json(rows[0]);
+  } catch (e) {
+    console.error(e);
+    res.status(500).send("Error al obtener info de anulación");
   }
 };
 
@@ -381,16 +886,16 @@ export async function exportarOcPdf(req, res) {
     if (!hdr.length) return res.status(404).send("OC no encontrada");
     const oc = hdr[0];
 
-    // 2) Ítems
     const { rows: det } = await client.query(
-      `SELECT id_detalle, tipo, ot, equipo, categoria, mat_o_caract, unidad, cantidad, precio_unit, kg_unitario
-       FROM oc_detalle
-       WHERE id_oc = $1
-       ORDER BY id_detalle`,
+      ` SELECT id_detalle, tipo, ot, equipo, categoria, mat_o_caract, unidad, cantidad,
+          precio_unit, kg_unitario,
+          ancho_mm, alto_mm, espesor_label
+        FROM oc_detalle
+        WHERE id_oc = $1
+        ORDER BY id_detalle`,
       [id]
     );
 
-    // 3) Dirección hardcodeada por query (?dir=coronel|los_angeles)
     const snap = oc.snapshot || null;
     const dirKey = normalizeDir(oc.dir_key || req.query.dir || "taller_1");
     const despacho = snap?.direccion || DIRECCIONES[dirKey] || DIRECCIONES.taller_1;
@@ -401,9 +906,11 @@ export async function exportarOcPdf(req, res) {
       forma_pago: oc.proveedor_forma_pago
     };
 
-    // 4) Rellenar plantilla
-    const tplVer = oc.template_ver || CURRENT_TEMPLATE_VER;
+    const esTipoServicioOImportacion = det.length > 0 && (det[0].tipo === 'servicio' || det[0].tipo === 'importacion');
+    const tplVer = oc.template_ver || (esTipoServicioOImportacion ? CURRENT_TEMPLATE_VER_SERVICIO : CURRENT_TEMPLATE_VER);
     const tplPath = getTemplatePath(tplVer);
+    const usaTemplateSinKg = (tplVer === CURRENT_TEMPLATE_VER_SERVICIO);
+
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.readFile(tplPath);
     const ws = wb.getWorksheet(1);
@@ -414,33 +921,29 @@ export async function exportarOcPdf(req, res) {
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
-      margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.5, header: 0, footer: 0 }, // pulgadas
+      margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.5, header: 0, footer: 0 },
     };
 
     ws.getCell("E4").value = oc.numero_oc;
 
-    // Proveedor / Fecha / Rut / Contacto (ajusta a tus celdas)
     ws.getCell("B9").value = (proveedor.nombre || "").toUpperCase();
     ws.getCell("E9").value = ddmmyyyy(oc.fecha_compra);
     ws.getCell("B10").value = proveedor.rut || "-";
     ws.getCell("E10").value = proveedor.contacto || "-";
 
-    //Direccion despacho
     ws.getCell("B7").value = `Dirección de Despacho: ${despacho.linea1}`;
 
-    // --- Coordenadas base según tu plantilla ---
-    const START_ROW = 14;           // primera fila de ítems (donde tienes el formato)
-    const COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G']; // A..G (incluye $ Kilo y OT)
+    const START_ROW = 14;           
+    const COLS = usaTemplateSinKg
+     ? ['A', 'B', 'C', 'D', 'E', 'F']
+     : ['A', 'B', 'C', 'D', 'E', 'F', 'G'];  
 
-    // 1) Insertar filas para que los bloques de abajo (Forma de pago, Totales) se desplacen
     const nItems = det.length;
     const extra = Math.max(nItems - 1, 0);
     if (extra > 0) {
-      // inserta filas vacías debajo de la fila 14
       ws.spliceRows(START_ROW + 1, 0, ...Array(extra).fill([]));
     }
 
-    // 2) Capturar el ESTILO de la fila plantilla (A14..G14) para clonarlo
     const deepClone = (o) => (o ? JSON.parse(JSON.stringify(o)) : o);
     const templateRow = ws.getRow(START_ROW);
     const templateHeight = templateRow.height;
@@ -449,22 +952,29 @@ export async function exportarOcPdf(req, res) {
       tplStyle[c] = deepClone(ws.getCell(`${c}${START_ROW}`).style);
     }
 
-    // Si en tu plantilla NO dejaste formato de números, definimos los que quieres
-    const qtyFmt = ws.getCell(`C${START_ROW}`).numFmt || '#,##0';       // Cant.
+    const qtyFmt = ws.getCell(`C${START_ROW}`).numFmt || '#,##0';
     const moneyFmt = ws.getCell(`D${START_ROW}`).numFmt || '#,##0';
 
-    // 3) Rellenar tabla CLONANDO el estilo en cada fila
+    const calcRowHeight = (text, baseHeight = 15, charPerLine = 50) => {
+      if (!text) return baseHeight;
+      const textLen = String(text).length;
+      const lines = Math.ceil(textLen / charPerLine);
+      return Math.min(80, Math.max(baseHeight, lines * 13));
+    };
+
+
     let row = START_ROW;
     det.forEach((it, idx) => {
-      const desc = `${it.categoria ? it.categoria + " " : ""}${it.mat_o_caract || ""}`.trim();
+      const isPlancha = (it.unidad || "").toLowerCase().includes("plancha");
+      const desc = (isPlancha && (it.ancho_mm || it.alto_mm || it.espesor_label))
+        ? `${(it.espesor_label || "").trim()} — ${Number(it.ancho_mm) || 0} x ${Number(it.alto_mm) || 0} mm`
+        : `${it.categoria ? it.categoria + " " : ""}${it.mat_o_caract || ""}`.trim();
       const qty = Number(it.cantidad) || 0;
       const pu = Number(it.precio_unit) || 0;
       const pt = qty * pu;
 
-      // $/Kilo (solo si kg_unitario > 0)
       const kgUnit = Number(it.kg_unitario);
       const precioPorKilo = (Number.isFinite(kgUnit) && kgUnit > 0) ? Math.ceil(pu / kgUnit) : null;
-      // OT-equipo => "OT - EQ"
       const otClean = String(it.ot || "").replace(/^OT\s*/i, "");
       let eqNum = "";
       if (it.equipo) {
@@ -473,36 +983,51 @@ export async function exportarOcPdf(req, res) {
       }
       const otEq = (otClean && eqNum) ? `${otClean} - ${eqNum}` : (otClean || eqNum || "");
 
-      // CLONAR estilo de la fila plantilla a esta fila
       const r = ws.getRow(row);
-      if (templateHeight) r.height = templateHeight;
+
+      const dynamicHeight = calcRowHeight(desc, templateHeight || 15, 50);
+      r.height = dynamicHeight;
+      
       for (const c of COLS) {
         const cell = ws.getCell(`${c}${row}`);
-        cell.style = deepClone(tplStyle[c]);  // bordes, alineación, fuente, etc.
+        cell.style = deepClone(tplStyle[c]);  
       }
-      // Aseguramos formatos si la plantilla no los trae
+
       ws.getCell(`C${row}`).numFmt = qtyFmt;
       ws.getCell(`D${row}`).numFmt = moneyFmt;
       ws.getCell(`E${row}`).numFmt = moneyFmt;
-      if (precioPorKilo != null) ws.getCell(`F${row}`).numFmt = moneyFmt;
-      // Wrap de descripción (por si no lo tenías activado)
+      
       const descCell = ws.getCell(`B${row}`);
-      descCell.alignment = { ...(descCell.alignment || {}), wrapText: true, vertical: 'middle' };
+      descCell.alignment = { 
+        wrapText: true, 
+        vertical: 'middle',
+        horizontal: 'left'
+      };
 
-      // Escribir valores
-      ws.getCell(`A${row}`).value = idx + 1;   // Item
-      ws.getCell(`B${row}`).value = desc;      // Descripción
-      ws.getCell(`C${row}`).value = qty;       // Cant.
-      ws.getCell(`D${row}`).value = pu;        // Precio unit.
-      ws.getCell(`E${row}`).value = pt;        // Total
-      ws.getCell(`F${row}`).value = (precioPorKilo != null) ? precioPorKilo : null; // $/Kilo
-      ws.getCell(`G${row}`).value = otEq;      // OT
+      ws.getCell(`A${row}`).value = idx + 1;   
+      ws.getCell(`B${row}`).value = desc;      
+      ws.getCell(`C${row}`).value = qty;       
+      ws.getCell(`D${row}`).value = pu;        
+      ws.getCell(`E${row}`).value = pt;    
+      
+      if (usaTemplateSinKg) {
+        const otEqCell = ws.getCell(`F${row}`);
+        otEqCell.value = otEq;
+        otEqCell.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' };
+      } else {
+        if (precioPorKilo != null) {
+          ws.getCell(`F${row}`).numFmt = moneyFmt;
+          ws.getCell(`F${row}`).value = precioPorKilo;
+        }
+        const otEqCellG = ws.getCell(`G${row}`);
+        otEqCellG.value = otEq;
+        otEqCellG.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' };
+      }
 
       row++;
     });
 
-    // 4) Totales y área de impresión (dinámicos)
-    const T = row + 2; // debajo de la tabla
+    const T = row + 2; 
     ws.getCell(`D${T}`).value = "Precio Neto";
     ws.getCell(`E${T}`).value = Number(oc.neto) || 0;
     ws.getCell(`E${T}`).numFmt = moneyFmt;
@@ -518,12 +1043,10 @@ export async function exportarOcPdf(req, res) {
     ws.getCell(`A${foot + 1}`).value = `Incluir N° de OC en Factura`;
     ws.getCell(`A${foot + 2}`).value = `Según Cotización N° ${oc.num_cotizacion || "-"}`;
 
-
-
+    const lastCol = usaTemplateSinKg ? 'F' : 'G';
     const lastRowForPrint = Math.max(T + 4, 40);
-    ws.pageSetup.printArea = `A1:G${lastRowForPrint}`;
+    ws.pageSetup.printArea = `A1:${lastCol}${lastRowForPrint}`;
 
-    // 5) Guardar XLSX temporal y convertir a PDF con LibreOffice
     const tmpBase = path.join(os.tmpdir(), `oc-${oc.numero_oc}-${Date.now()}`);
     const xlsxPath = `${tmpBase}.xlsx`;
     await wb.xlsx.writeFile(xlsxPath);
@@ -551,7 +1074,6 @@ export async function exportarOcPdf(req, res) {
     res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
     res.send(file);
 
-    // limpieza
     await fs.unlink(xlsxPath).catch(() => { });
     await fs.unlink(pdfPath).catch(() => { });
   } catch (e) {
@@ -572,42 +1094,85 @@ export async function listarOCs(req, res) {
 
     const where = [];
     const params = [];
-    const add = (sql, val) => { params.push(val); where.push(sql.replaceAll('$?', `$${params.length}`)); };
+    const add = (sql, val) => { 
+      params.push(val); 
+      where.push(sql.replaceAll('$?', `$${params.length}`)); 
+    };
 
     if (req.query.proveedor) add("o.id_proveedor = $?", Number(req.query.proveedor));
     if (req.query.estado) add("o.estado = $?", String(req.query.estado));
     if (req.query.search) add("(o.numero_oc ILIKE $? OR o.num_cotizacion ILIKE $?)", `%${req.query.search}%`);
+    
+    if (req.query.ot) {
+      const otSearch = String(req.query.ot).trim();
+      add("EXISTS (SELECT 1 FROM oc_detalle d2 WHERE d2.id_oc = o.id_oc AND d2.ot ILIKE $?)", `%${otSearch}%`);
+    }
+    
+    if (req.query.equipo) {
+      const equipoSearch = String(req.query.equipo).trim();
+      add("EXISTS (SELECT 1 FROM oc_detalle d4 WHERE d4.id_oc = o.id_oc AND d4.equipo ILIKE $?)", `%${equipoSearch}%`);
+    }
+    
+    if (req.query.tipo && ['material', 'servicio', 'importacion'].includes(req.query.tipo)){
+      add("EXISTS (SELECT 1 FROM oc_detalle WHERE id_oc = o.id_oc AND tipo = $?)", req.query.tipo);
+    }
+    
+    if (req.query.categoria) {
+      add("EXISTS (SELECT 1 FROM oc_detalle d3 WHERE d3.id_oc = o.id_oc AND d3.categoria = $?)", req.query.categoria);
+    }
 
     const W = where.length ? `WHERE ${where.join(' AND ')}` : "";
 
     const rowsQ = `
-      SELECT o.id_oc, o.numero_oc, o.fecha_compra, o.total, o.estado,
-             o.num_cotizacion, o.dir_key, o.template_ver,
-             p.nombre AS proveedor,
-             COALESCE(r.cnt, 0) AS recepciones
+      WITH recepcion_status AS (
+        SELECT
+          d.id_oc,
+          SUM(d.cantidad) AS total_ordenado,
+          COALESCE(SUM(ri.cantidad), 0) AS total_recibido
+        FROM oc_detalle d
+        LEFT JOIN oc_recepcion r ON r.id_detalle = d.id_detalle
+        LEFT JOIN oc_recepcion_item ri ON ri.id_recep = r.id_recep
+        GROUP BY d.id_oc
+      )
+      SELECT
+        o.id_oc, o.numero_oc, o.fecha_compra, o.total, o.estado,
+        o.num_cotizacion, o.dir_key, o.template_ver,
+        p.nombre AS proveedor,
+        (SELECT DISTINCT tipo FROM oc_detalle WHERE id_oc = o.id_oc LIMIT 1) AS tipo_oc,
+        CASE
+          WHEN o.estado = 'Anulada' THEN NULL
+          WHEN rs.total_recibido = 0 OR rs.total_recibido IS NULL THEN 'Sin recibir'
+          WHEN rs.total_recibido >= rs.total_ordenado THEN 'Recibido Completo'
+          ELSE 'Recibido Parcial'
+        END AS estado_recepcion
       FROM oc o
       JOIN proveedor p ON p.id_proveedor = o.id_proveedor
-      LEFT JOIN (
-        SELECT d.id_oc, COUNT(*)::int AS cnt
-        FROM oc_recepcion r
-        JOIN oc_detalle d ON d.id_detalle = r.id_detalle
-        GROUP BY d.id_oc
-      ) r ON r.id_oc = o.id_oc
+      LEFT JOIN recepcion_status rs ON rs.id_oc = o.id_oc
       ${W}
       ORDER BY o.fecha_compra DESC, o.id_oc DESC
       LIMIT $${params.push(limit)} OFFSET $${params.push(off)}
     `;
+
     const cntQ = `SELECT COUNT(*)::int AS c FROM oc o ${W}`;
 
     const [{ rows }, { rows: [c] }] = await Promise.all([
       client.query(rowsQ, params),
       client.query(cntQ, params.slice(0, params.length - 2)),
     ]);
-    res.json({ data: rows, total: c?.c || 0, page, totalPages: Math.ceil((c?.c || 0) / limit) });
+
+    res.json({ 
+      data: rows, 
+      total: c?.c || 0, 
+      page, 
+      totalPages: Math.ceil((c?.c || 0) / limit) 
+    });
   } catch (e) {
     console.error(e); res.status(500).send("No se pudo listar OCs");
-  } finally { client.release(); }
+  } finally { 
+    client.release(); 
+  }
 }
+
 
 export async function anularOC(req, res) {
   const { id } = req.params;
@@ -620,10 +1185,15 @@ export async function anularOC(req, res) {
       "SELECT id_oc, estado FROM oc WHERE id_oc=$1 FOR UPDATE",
       [id]
     );
-    if (!ocRows.length) { await client.query("ROLLBACK"); return res.status(404).send("OC no encontrada"); }
-    if (ocRows[0].estado === "Anulada") { await client.query("ROLLBACK"); return res.status(200).json({ ok: true, msg: "Ya estaba anulada" }); }
+    if (!ocRows.length) { 
+      await client.query("ROLLBACK"); 
+      return res.status(404).send("OC no encontrada"); 
+    }
+    if (ocRows[0].estado === "Anulada") { 
+      await client.query("ROLLBACK");
+      return res.status(200).json({ ok: true, msg: "Ya estaba anulada" }); 
+    }
 
-    // ¿tiene recepciones?
     const { rows: [r] } = await client.query(
       `SELECT COUNT(*)::int AS cnt
        FROM oc_recepcion r
@@ -636,7 +1206,14 @@ export async function anularOC(req, res) {
       return res.status(409).send("No se puede anular: la OC ya tiene recepciones registradas.");
     }
 
-    // Juntar ítems asociados a esta OC
+    const { rows: planchas } = await client.query(
+      `SELECT DISTINCT d.id_item::int AS id_cotiz_plancha
+      FROM oc_detalle d
+      WHERE d.id_oc = $1
+      AND d.unidad = 'plancha'`,
+      [id]
+    );
+
     const { rows: items } = await client.query(
       `SELECT di.tipo, di.id_item
        FROM oc_detalle_item di
@@ -645,63 +1222,80 @@ export async function anularOC(req, res) {
       [id]
     );
 
+    await client.query(`UPDATE oc SET estado='Anulada' WHERE id_oc = $1`, [id]);
+
+    await client.query(
+      `INSERT INTO oc_anulacion(id_oc, motivo, anulada_por)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (id_oc) DO UPDATE SET motivo = $2, anulada_por = $3, anulada_at = NOW()`,
+      [id, motivo, anulada_por]
+    );
+
+    for (const it of items){
+      if (validTipos.has(it.tipo)){
+        await client.query(
+          `SELECT recompute_estado_recepcion($1::text, $2::int)`,
+          [it.tipo, Number(it.id_item)]
+        );
+      }
+    }
+
     const byTipo = { pmt: [], perno: [], componente: [] };
     for (const it of items) if (byTipo[it.tipo]) byTipo[it.tipo].push(Number(it.id_item));
 
-    // Revertir estados a "En cotización"
     await updateEstadoMasivo(client, 'pmt', byTipo.pmt, 'En cotización');
     await updateEstadoMasivo(client, 'perno', byTipo.perno, 'En cotización');
     await updateEstadoMasivo(client, 'componente', byTipo.componente, 'En cotización');
 
-    // Marcar OC como Anulada + guardar motivo
-    await client.query(`UPDATE oc SET estado='Anulada' WHERE id_oc=$1`, [id]);
-    if (motivo || anulada_por) {
-      await client.query(
-        `INSERT INTO oc_anulacion(id_oc, motivo, anulada_por) VALUES ($1,$2,$3)`,
-        [id, motivo, anulada_por]
+    for (const row of planchas) {
+      const idCP = Number(row.id_cotiz_plancha);
+      if (!idCP) continue;
+
+      const { rows: base } = await client.query(
+        `SELECT cantidad, ids_pmt
+           FROM cotiz_plancha
+          WHERE id_cotiz_plancha = $1`,
+        [idCP]
       );
+      if (!base.length) continue;
+
+      const req = Number(base[0].cantidad || 0);
+      const idsPMT = (base[0].ids_pmt || [])
+        .map(Number)
+        .filter(Number.isFinite);
+
+      const { rows: tot } = await client.query(
+        `SELECT COALESCE(SUM(d.cantidad),0) AS comprado
+           FROM oc_detalle d
+           JOIN oc o ON o.id_oc = d.id_oc
+          WHERE d.unidad = 'plancha'
+            AND d.id_item::int = $1::int
+            AND COALESCE(o.estado,'') <> 'Anulada'`,
+        [idCP]
+      );
+      const comprado = Number(tot[0]?.comprado || 0);
+
+      let estadoCP = 'abierta';
+      if (req > 0 && comprado >= req) estadoCP = 'cerrada';
+
+      await client.query(
+        `UPDATE cotiz_plancha
+            SET estado = $2,
+                cerrada_por_oc_id = CASE WHEN $2 = 'abierta' THEN NULL ELSE cerrada_por_oc_id END,
+                updated_at = NOW()
+          WHERE id_cotiz_plancha = $1`,
+        [idCP, estadoCP]
+      );
+
+      if (idsPMT.length) {
+        for (const pmtId of idsPMT) {
+          await client.query(
+            `SELECT recompute_estado_compra('pmt', $1::int)`,
+            [pmtId]
+          );
+        }
+      }
     }
-
-    // === Revertir costo en equipos por esta OC anulada ===
-    await client.query(`
-WITH det AS (
-  SELECT d.id_detalle,
-         (d.cantidad * d.precio_unit)::numeric AS costo_linea
-  FROM oc_detalle d
-  WHERE d.id_oc = $1
-),
-map AS (
-  SELECT DISTINCT det.id_detalle, l.id_equipo, det.costo_linea
-  FROM det
-  JOIN oc_detalle_item di ON di.id_detalle = det.id_detalle
-  LEFT JOIN pmt        p  ON (di.tipo = 'pmt'        AND p.id_pmt        = di.id_item)
-  LEFT JOIN componente c  ON (di.tipo = 'componente' AND c.id_componente = di.id_item)
-  LEFT JOIN pernos     pr ON (di.tipo = 'perno'      AND pr.id_pernos    = di.id_item)
-  JOIN listado l ON l.id_listado = COALESCE(p.id_listado, c.id_listado, pr.id_listado)
-),
-sumas_equipo AS (
-  SELECT id_equipo, CEIL(SUM(costo_linea))::numeric(18,0) AS delta
-  FROM map
-  GROUP BY id_equipo
-),
-upd_equipo AS (
-  UPDATE equipo e
-  SET costo = GREATEST(0, COALESCE(e.costo,0) - s.delta)
-  FROM sumas_equipo s
-  WHERE e.id_equipo = s.id_equipo
-  RETURNING e.id_equipo, e.id_ot, s.delta
-),
-sumas_ot AS (
-  SELECT u.id_ot, SUM(u.delta)::numeric(18,0) AS delta_ot
-  FROM upd_equipo u
-  GROUP BY u.id_ot
-)
-UPDATE ot o
-SET coste_ot = GREATEST(0, COALESCE(o.coste_ot,0) - s.delta_ot)
-FROM sumas_ot s
-WHERE o.id_ot = s.id_ot;
-`, [id]);
-
 
     await client.query("COMMIT");
     res.json({ ok: true });
@@ -711,14 +1305,16 @@ WHERE o.id_ot = s.id_ot;
   } finally { client.release(); }
 }
 
+
+
 export async function detalleOC(req, res) {
   const { id } = req.params;
   const client = await pool.connect();
   try {
-    // Cabecera
     const { rows: hdr } = await client.query(
       `SELECT o.id_oc, o.numero_oc, o.fecha_compra, o.estado, o.total,
-              p.nombre AS proveedor
+              p.nombre AS proveedor,
+              (SELECT DISTINCT tipo FROM oc_detalle WHERE id_oc = o.id_oc LIMIT 1) AS tipo_oc
        FROM oc o
        JOIN proveedor p ON p.id_proveedor = o.id_proveedor
        WHERE o.id_oc = $1`,
@@ -726,7 +1322,6 @@ export async function detalleOC(req, res) {
     );
     if (!hdr.length) return res.status(404).send("OC no encontrada");
 
-    // Ítems + recepciones acumuladas
     const { rows: det } = await client.query(
       `SELECT d.id_detalle, d.tipo, d.ot, d.equipo, d.categoria, d.mat_o_caract, d.unidad,
               d.cantidad, d.precio_unit, d.kg_unitario,
@@ -760,3 +1355,92 @@ export async function detalleOC(req, res) {
     client.release();
   }
 }
+
+
+export const compradoPorPmt = async (req, res) => {
+  try {
+    const id_equipo = req.query.id_equipo ? Number(req.query.id_equipo) : null;
+
+    const q = `
+      SELECT di.id_item AS id_pmt,
+             COALESCE(SUM(di.cantidad),0)::int AS comprado
+      FROM oc_detalle_item di
+      JOIN oc_detalle d ON d.id_detalle = di.id_detalle
+      JOIN oc        o ON o.id_oc      = d.id_oc AND COALESCE(o.estado,'') <> 'Anulada'
+      LEFT JOIN pmt p ON (di.tipo = 'pmt' AND p.id_pmt = di.id_item::int)
+      LEFT JOIN listado l ON l.id_listado = p.id_listado
+      WHERE di.tipo = 'pmt'
+        AND ($1::int IS NULL OR l.id_equipo = $1::int)
+      GROUP BY di.id_item
+    `;
+    const { rows } = await pool.query(q, [id_equipo]);
+    const map = Object.fromEntries(rows.map(r => [String(r.id_pmt), Number(r.comprado || 0)]));
+    res.json(map);
+  } catch (e) {
+    console.error(e);
+    res.status(500).send('Error en compradoPorPmt');
+  }
+};
+
+
+export async function compradoPorPlancha(req, res) {
+  try {
+    const id_equipo = req.query.id_equipo ? Number(req.query.id_equipo) : null;
+
+    const q = `
+      SELECT d.id_item AS id_cotiz_plancha,
+             COALESCE(SUM(d.cantidad),0)::int AS comprado
+      FROM oc_detalle d
+      JOIN oc o ON o.id_oc = d.id_oc AND COALESCE(o.estado,'') <> 'Anulada'
+      LEFT JOIN cotiz_plancha cp ON cp.id_cotiz_plancha = d.id_item::int
+      WHERE d.unidad = 'plancha'
+        AND ($1::int IS NULL OR cp.id_equipo = $1)
+      GROUP BY d.id_item
+    `;
+    const { rows } = await pool.query(q, [id_equipo]);
+    res.json(Object.fromEntries(rows.map(r => [String(r.id_cotiz_plancha), Number(r.comprado)])));
+  } catch (e) {
+    console.error(e);
+    res.status(500).send('Error en compradoPorPlancha');
+  }
+};
+
+export const compradoPorComponente = async (req, res) => {
+  try {
+    const q = `
+      SELECT di.id_item AS id_componente,
+             COALESCE(SUM(di.cantidad),0)::int AS comprado
+      FROM oc_detalle_item di
+      JOIN oc_detalle d ON d.id_detalle = di.id_detalle
+      JOIN oc        o ON o.id_oc      = d.id_oc AND COALESCE(o.estado,'') <> 'Anulada'
+      WHERE di.tipo = 'componente'
+      GROUP BY di.id_item
+    `;
+    const { rows } = await pool.query(q);
+    const map = Object.fromEntries(rows.map(r => [String(r.id_componente), Number(r.comprado || 0)]));
+    res.json(map);
+  } catch (e) {
+    console.error(e);
+    res.status(500).send('Error en compradoPorComponente');
+  }
+};
+
+export const compradoPorPerno = async (req, res) => {
+  try {
+    const q = `
+      SELECT di.id_item AS id_pernos,
+             COALESCE(SUM(di.cantidad),0)::int AS comprado
+      FROM oc_detalle_item di
+      JOIN oc_detalle d ON d.id_detalle = di.id_detalle
+      JOIN oc        o ON o.id_oc      = d.id_oc AND COALESCE(o.estado,'') <> 'Anulada'
+      WHERE di.tipo = 'perno'
+      GROUP BY di.id_item
+    `;
+    const { rows } = await pool.query(q);
+    const map = Object.fromEntries(rows.map(r => [String(r.id_pernos), Number(r.comprado || 0)]));
+    res.json(map);
+  } catch (e) {
+    console.error(e);
+    res.status(500).send('Error en compradoPorPerno');
+  }
+};

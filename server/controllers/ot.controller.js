@@ -1,6 +1,5 @@
 import pool from "../db.js";
 
-// Crear un solo registro
 export const createOne = async (req, res) => {
   const {
     ot,
@@ -20,16 +19,13 @@ export const createOne = async (req, res) => {
     res.status(200).send("OT registrada exitosamente");
   } catch (err) {
 		if (err.code === "23505") {
-			// Clave duplicada
 			res.status(409).send("Ya existe una OT con ese número");
 		} else {
-			// Otro error
 			res.status(500).send("Error al crear la OT");
 		}
 	}
 };
 
-// Crear múltiples registros en una transacción
 export const createMultiple = async (req, res) => {
   const registros = req.body;
   const client = await pool.connect();
@@ -61,7 +57,7 @@ export const createMultiple = async (req, res) => {
         if (err.code === "23505") {
           duplicados.push(ot);
         } else {
-          throw err; // aborta el batch por errores no-duplicado
+          throw err;
         }
       }
     }
@@ -76,7 +72,6 @@ export const createMultiple = async (req, res) => {
   }
 };
 
-// Obtener con paginación
 export const getPaged = async (req, res) => {
   const page = parseInt(req.query.page) || 1;
   const limit = parseInt(req.query.limit) || 10;
@@ -98,7 +93,6 @@ export const getPaged = async (req, res) => {
   }
 };
 
-// Buscar OTs
 export const search = async (req, res) => {
   const { q = "",estado="", page = 1, limit = 10 } = req.query;
   const offset = (page - 1) * limit;
@@ -116,12 +110,10 @@ export const search = async (req, res) => {
   }
 
   try {
-    // Total
     const totalQuery = `SELECT COUNT(*) FROM ot WHERE ${whereClause}`;
     const totalResult = await pool.query(totalQuery, params);
     const totalPages = Math.ceil(totalResult.rows[0].count / limit);
 
-    // Datos
     const dataQuery = `SELECT * FROM ot WHERE ${whereClause} ORDER BY id_ot ASC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
     const dataParams = [...params, limit, offset];
     const dataResult = await pool.query(dataQuery, dataParams);
@@ -133,7 +125,6 @@ export const search = async (req, res) => {
   }
 };
 
-// Actualizar
 export const update = async (req, res) => {
   const { id_ot } = req.params;
   const { ot, nombre, cliente, fecha_inicio, fecha_fin, presupuesto, coste_ot, estado_ot } = req.body;
@@ -155,7 +146,6 @@ export const update = async (req, res) => {
   }
 };
 
-// Nueva versión para eliminar OT solo si no tiene equipos
 export const remove = async (req, res) => {
   const { id_ot } = req.params;
 
@@ -178,7 +168,7 @@ export const remove = async (req, res) => {
 export const findActive = async (req, res) => {
   try {
     const result = await pool.query(
-      'SELECT id_ot, ot FROM ot WHERE estado_ot = true ORDER BY id_ot ASC'
+      'SELECT id_ot, ot, nombre FROM ot WHERE estado_ot = true ORDER BY id_ot ASC'
     );
     res.status(200).json(result.rows);
   } catch (err) {

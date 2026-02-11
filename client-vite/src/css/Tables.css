@@ -1,33 +1,138 @@
-/* Contenedor con scroll horizontal */
-.table-wrap,
-.table-responsive-lg {
-  overflow-anchor: none;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
 
-/* Solo forzar min-width en tablas "grandes" y solo bajo lg */
-@media (max-width: 992px) {   /* < lg */
-  .table-wide-sm {
-    min-width: 1000px;        /* ajusta 900–1200px según tu contenido */
+   .table-compact-wrap {
+    width: 100%;
+    padding: 0 0.5rem;
   }
-}
+  
+  .table-compact {
+    width: 100%;
+    table-layout: fixed;
+    font-size: 0.8rem;
+    border-collapse: collapse;
+  }
+  
+  .table-compact th,
+  .table-compact td {
+    padding: 0.35rem 0.4rem;
+    vertical-align: middle;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    word-break: normal;
+    line-height: 1.3;
+  }
+  
+  .table-compact th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    background-color: #f8f9fa;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
 
-/* Opcional: que fechas y números no salten de línea si les pones la clase */
-.text-nowrap {
-  white-space: nowrap;
-}
+  .col-acciones {
+    width: 55px !important;
+    min-width: 55px !important;
+    max-width: 55px !important;
+    text-align: center;
+    white-space: nowrap;
+  }
+  
+  .col-acciones-3 {
+    width: 80px !important;
+    min-width: 80px !important;
+    max-width: 80px !important;
+    text-align: center;
+    white-space: nowrap;
+  }
+  
+  .col-acciones-4 {
+    width: 105px !important;
+    min-width: 105px !important;
+    max-width: 105px !important;
+    text-align: center;
+    white-space: nowrap;
+  }
+  
+  .btn-group-h {
+    display: inline-flex;
+    flex-direction: row;
+    gap: 2px;
+    justify-content: center;
+    flex-wrap: nowrap;
+  }
+  
+  .btn-group-h .btn {
+    padding: 2px 5px;
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+  
+  .btn-icon {
+    padding: 2px 5px !important;
+    font-size: 0.8rem !important;
+    line-height: 1 !important;
+  }
 
-
-.table-wide th,
-.table-wide td {
-  white-space: nowrap; /* Evita que el texto se parta en varias líneas */
-}
-
-/* (Opcional) Cabecera pegajosa si hay scroll vertical */
-.table-sticky thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--bs-body-bg);
-}
+  .table-compact input.form-control-sm,
+  .table-compact select.form-select-sm {
+    padding: 2px 4px;
+    font-size: 0.75rem;
+    height: auto;
+    min-height: 24px;
+  }
+  
+  .table-compact tr.table-warning td {
+    padding: 0.25rem 0.3rem;
+  }
+  
+  @media (max-width: 1200px) {
+    .table-compact { font-size: 0.75rem; }
+    .table-compact th, .table-compact td { padding: 0.3rem 0.35rem; }
+    .table-compact th { font-size: 0.7rem; }
+  }
+  
+  @media (max-width: 992px) {
+    .table-compact { font-size: 0.7rem; }
+    .table-compact th, .table-compact td { padding: 0.25rem 0.3rem; }
+    .btn-group-h .btn { padding: 2px 4px; font-size: 0.7rem; }
+  }
+  
+  .table-compact tbody tr:hover {
+    background-color: rgba(0, 123, 255, 0.05);
+  }
+  
+  .table-compact tbody tr.table-warning:hover {
+    background-color: #fff3cd;
+  }
+  
+  .estado-listo { color: #198754; font-weight: 600; }
+  .estado-pendiente { color: #dc3545; font-weight: 500; }
+  
+  .estado-sin-cotizar { background-color: #f8d7da; color: #721c24; font-weight: 500; }
+  .estado-en-cotizacion { background-color: #fff3cd; color: #856404; font-weight: 500; }
+  .estado-compra-incompleta { background-color: #ffe0b2; color: #e65100; font-weight: 500; }
+  .estado-comprado { background-color: #d1ecf1; color: #0c5460; font-weight: 500; }
+  .estado-recibido-parcial { background-color: #ffe0b2; color: #e65100; font-weight: 500; }
+  .estado-recibido-completo { background-color: #c3e6cb; color: #155724; font-weight: 600; }
+  
+  .check-centered {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+  }
+  .check-centered input[type="checkbox"] {
+    margin: 0;
+  }
+  
+ 
+  .table-wrap {
+    width: 100%;
+    padding: 0 0.5rem;
+  }
+  
+  .table-wide {
+    width: 100%;
+    table-layout: fixed;
+  }
