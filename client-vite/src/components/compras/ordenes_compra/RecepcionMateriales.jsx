@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { api } from "../../../context/api";
 import Swal from "sweetalert2";
 
@@ -14,6 +14,12 @@ const RecepcionMateriales = () => {
 	const [recepcionadoPor, setRecepcionadoPor] = useState("");
 	const [cantidadesRecibidas, setCantidadesRecibidas] = useState({});
 	const [filtroTipo, setFiltroTipo] = useState("todos");
+	
+	// Estados para búsqueda de OC
+	const [busquedaOC, setBusquedaOC] = useState("");
+	const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
+	const inputRef = useRef(null);
+	const sugerenciasRef = useRef(null);
 
 	const cargarOCsDisponibles = async () => {
 		try {
@@ -24,12 +30,39 @@ const RecepcionMateriales = () => {
 
 	useEffect(() => { cargarOCsDisponibles(); }, []);
 
-	const ocsFiltradas = ocsDisponibles.filter(oc => filtroTipo === "todos" || oc.tipo_oc === filtroTipo);
+	// Filtrar OCs por tipo y búsqueda
+	const ocsFiltradas = useMemo(() => {
+		let resultado = ocsDisponibles;
+		
+		// Filtrar por tipo
+		if (filtroTipo !== "todos") {
+			resultado = resultado.filter(oc => oc.tipo_oc === filtroTipo);
+		}
+		
+		// Filtrar por búsqueda (número de OC o proveedor)
+		if (busquedaOC.trim()) {
+			const termino = busquedaOC.toLowerCase().trim();
+			resultado = resultado.filter(oc => 
+				oc.numero_oc?.toLowerCase().includes(termino) ||
+				oc.proveedor?.toLowerCase().includes(termino)
+			);
+		}
+		
+		return resultado;
+	}, [ocsDisponibles, filtroTipo, busquedaOC]);
 
 	const handleSelectOC = async (idOc) => {
-		if (!idOc) { setOcSeleccionada(null); setDetalleItems([]); setCantidadesRecibidas({}); return; }
+		if (!idOc) { 
+			setOcSeleccionada(null); 
+			setDetalleItems([]); 
+			setCantidadesRecibidas({}); 
+			return; 
+		}
 		const oc = ocsDisponibles.find(o => o.id_oc === Number(idOc));
 		setOcSeleccionada(oc);
+		setBusquedaOC(oc ? `${oc.numero_oc} - ${oc.proveedor}` : "");
+		setMostrarSugerencias(false);
+		
 		try {
 			const { data } = await api.get(`/oc/${idOc}/detalle-recepcion`);
 			setDetalleItems(data || []);
@@ -40,6 +73,48 @@ const RecepcionMateriales = () => {
 			console.error("Error al cargar detalle:", err);
 			await Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo cargar el detalle de la OC' });
 		}
+	};
+
+	// Manejar cambios en el input de búsqueda
+	const handleBusquedaChange = (e) => {
+		const valor = e.target.value;
+		setBusquedaOC(valor);
+		setMostrarSugerencias(true);
+		
+		// Si se borra el campo, limpiar selección
+		if (!valor.trim()) {
+			setOcSeleccionada(null);
+			setDetalleItems([]);
+			setCantidadesRecibidas({});
+		}
+	};
+
+	// Manejar click en sugerencia
+	const handleClickSugerencia = (oc) => {
+		handleSelectOC(oc.id_oc);
+	};
+
+	// Cerrar sugerencias al hacer click fuera
+	useEffect(() => {
+		const handleClickOutside = (event) => {
+			if (
+				inputRef.current && !inputRef.current.contains(event.target) &&
+				sugerenciasRef.current && !sugerenciasRef.current.contains(event.target)
+			) {
+				setMostrarSugerencias(false);
+			}
+		};
+		document.addEventListener('mousedown', handleClickOutside);
+		return () => document.removeEventListener('mousedown', handleClickOutside);
+	}, []);
+
+	// Limpiar búsqueda al cambiar filtro de tipo
+	const handleFiltroTipoChange = (e) => {
+		setFiltroTipo(e.target.value);
+		setBusquedaOC("");
+		setOcSeleccionada(null);
+		setDetalleItems([]);
+		setCantidadesRecibidas({});
 	};
 
 	const incrementar = (idDetalle, max) => {
@@ -65,8 +140,12 @@ const RecepcionMateriales = () => {
 		const itemsConCantidad = detalleItems
 			.filter(item => (cantidadesRecibidas[item.id_detalle] || 0) > 0)
 			.map(item => ({
-				id_detalle: item.id_detalle, fecha, documento: numDocumento || null,
-				tipoDocumento: tipoDocumento || null, obs: obs || null, recepcionado_por: recepcionadoPor || null,
+				id_detalle: item.id_detalle, 
+				fecha, 
+				documento: numDocumento || null,
+				tipo_documento: tipoDocumento || null, 
+				obs: obs || null, 
+				recepcionado_por: recepcionadoPor || null,
 				cantidad: cantidadesRecibidas[item.id_detalle],
 				items: (item.items && item.items.length > 0 && item.items[0].tipo)
 					? item.items.map(i => ({ tipo: i.tipo, id_item: i.id_item, cantidad: cantidadesRecibidas[item.id_detalle] }))
@@ -89,8 +168,14 @@ const RecepcionMateriales = () => {
 				timer: 2000, showConfirmButton: false
 			});
 			localStorage.setItem('smartek-recepciones-timestamp', Date.now().toString());
-			setOcSeleccionada(null); setDetalleItems([]); setCantidadesRecibidas({});
-			setTipoDocumento(""); setNumDocumento(""); setObs(""); setRecepcionadoPor("");
+			setOcSeleccionada(null); 
+			setDetalleItems([]); 
+			setCantidadesRecibidas({});
+			setBusquedaOC("");
+			setTipoDocumento(""); 
+			setNumDocumento(""); 
+			setObs(""); 
+			setRecepcionadoPor("");
 			cargarOCsDisponibles();
 		} catch (err) {
 			await Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo registrar la recepción' });
@@ -120,8 +205,11 @@ const RecepcionMateriales = () => {
 					<div className="row g-3 mb-4">
 						<div className="col-md-2">
 							<label className="form-label">Filtrar por tipo</label>
-							<select className="form-select form-select-sm" value={filtroTipo}
-								onChange={(e) => { setFiltroTipo(e.target.value); setOcSeleccionada(null); setDetalleItems([]); setCantidadesRecibidas({}); }}>
+							<select 
+								className="form-select form-select-sm" 
+								value={filtroTipo}
+								onChange={handleFiltroTipoChange}
+							>
 								<option value="todos">— Todos —</option>
 								<option value="material">Material</option>
 								<option value="servicio">Servicio</option>
@@ -129,15 +217,91 @@ const RecepcionMateriales = () => {
 							</select>
 						</div>
 						<div className="col-md-4">
-							<label className="form-label">Orden de Compra *</label>
-							<select className="form-select form-select-sm" value={ocSeleccionada?.id_oc || ""} onChange={(e) => handleSelectOC(e.target.value)}>
-								<option value="">— Seleccionar OC —</option>
-								{ocsFiltradas.map(oc => (
-									<option key={oc.id_oc} value={oc.id_oc}>
-										{oc.numero_oc} - {oc.proveedor} ({oc.estado_recepcion}) {oc.tipo_oc !== 'material' ? ` [${oc.tipo_oc}]` : ''}
-									</option>
-								))}
-							</select>
+							<label className="form-label">Buscar Orden de Compra *</label>
+							<div className="position-relative">
+								<input
+									ref={inputRef}
+									type="text"
+									className="form-control form-control-sm"
+									placeholder="Escriba N° OC o proveedor..."
+									value={busquedaOC}
+									onChange={handleBusquedaChange}
+									onFocus={() => setMostrarSugerencias(true)}
+									autoComplete="off"
+								/>
+								{/* Lista de sugerencias */}
+								{mostrarSugerencias && ocsFiltradas.length > 0 && !ocSeleccionada && (
+									<div 
+										ref={sugerenciasRef}
+										className="position-absolute w-100 bg-white border rounded shadow-sm mt-1"
+										style={{ 
+											maxHeight: '250px', 
+											overflowY: 'auto', 
+											zIndex: 1050 
+										}}
+									>
+										{ocsFiltradas.slice(0, 15).map(oc => (
+											<div
+												key={oc.id_oc}
+												className="px-3 py-2 border-bottom"
+												style={{ cursor: 'pointer' }}
+												onClick={() => handleClickSugerencia(oc)}
+												onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f8f9fa'}
+												onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
+											>
+												<div className="d-flex justify-content-between align-items-center">
+													<div>
+														<strong>{oc.numero_oc}</strong>
+														<span className="text-muted ms-2">- {oc.proveedor}</span>
+													</div>
+													<div>
+														{getTipoBadge(oc.tipo_oc)}
+														<span className={`badge ms-1 ${
+															oc.estado_recepcion === 'Recibido' ? 'bg-success' :
+															oc.estado_recepcion === 'Parcial' ? 'bg-warning text-dark' :
+															'bg-secondary'
+														}`}>
+															{oc.estado_recepcion}
+														</span>
+													</div>
+												</div>
+											</div>
+										))}
+										{ocsFiltradas.length > 15 && (
+											<div className="px-3 py-2 text-muted text-center small bg-light">
+												... y {ocsFiltradas.length - 15} más (escriba para filtrar)
+											</div>
+										)}
+									</div>
+								)}
+								{/* Mensaje si no hay resultados */}
+								{mostrarSugerencias && busquedaOC.trim() && ocsFiltradas.length === 0 && (
+									<div 
+										className="position-absolute w-100 bg-white border rounded shadow-sm mt-1 px-3 py-2 text-muted"
+										style={{ zIndex: 1050 }}
+									>
+										No se encontraron OCs con ese criterio
+									</div>
+								)}
+							</div>
+							{ocSeleccionada && (
+								<small className="text-success">
+									<i className="bi bi-check-circle me-1"></i>
+									OC seleccionada: {ocSeleccionada.numero_oc}
+									<button 
+										type="button" 
+										className="btn btn-link btn-sm p-0 ms-2 text-danger"
+										onClick={() => {
+											setOcSeleccionada(null);
+											setBusquedaOC("");
+											setDetalleItems([]);
+											setCantidadesRecibidas({});
+										}}
+									>
+										(cambiar)
+									</button>
+								</small>
+							)}
 						</div>
 						<div className="col-md-2">
 							<label className="form-label">Tipo de documento</label>
@@ -181,7 +345,7 @@ const RecepcionMateriales = () => {
 											<tr><td colSpan={8} className="text-center">Sin ítems</td></tr>
 										) : detalleItems.map(item => {
 											const desc = `${item.categoria ? item.categoria + " " : ""}${item.mat_o_caract}`.trim();
-											const pendiente = Number(item.pendiente) || 0;
+											const pendiente = Math.round(Number(item.pendiente) || 0);
 											const recibiendo = cantidadesRecibidas[item.id_detalle] || 0;
 											return (
 												<tr key={item.id_detalle}>
@@ -189,8 +353,8 @@ const RecepcionMateriales = () => {
 													<td>{item.equipo}</td>
 													<td>{desc}</td>
 													<td>{item.unidad}</td>
-													<td className="text-center">{item.ordenado}</td>
-													<td className="text-center">{item.recibido}</td>
+													<td className="text-center">{Math.round(item.ordenado)}</td>
+													<td className="text-center">{Math.round(item.recibido)}</td>
 													<td className="text-center">
 														<span className={`badge ${pendiente > 0 ? 'bg-warning' : 'bg-success'}`}>{pendiente}</span>
 													</td>

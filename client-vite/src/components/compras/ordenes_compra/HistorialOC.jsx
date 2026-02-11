@@ -668,8 +668,7 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 																	</small>
 																</td>
 																<td className="text-center">
-																	<span className="badge bg-success">{rec.cantidad_recibida}</span>
-																</td>
+																	<span className="badge bg-success">{Math.round(rec.cantidad_recibida)}</span>																</td>
 																<td>
 																	{rec.tipo_documento ? (
 																		<span>

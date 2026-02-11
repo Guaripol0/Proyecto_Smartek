@@ -578,7 +578,8 @@ export const crearRecepciones = async (req, res) => {
       }
 
       for (const it of items) {
-        if (!validTipos.has(it.tipo) && it.tipo !== 'plancha' && it.tipo !== 'servicio') continue;
+        const tiposEspeciales = ['plancha', 'servicio', 'importacion'];
+        if (!validTipos.has(it.tipo) && !tiposEspeciales.includes(it.tipo)) continue;
         const cant = Number(it.cantidad) || 0;
         if (!it.id_item || cant <= 0) continue;
 

@@ -140,7 +140,6 @@ const CNC = ({
       }));
   };
 
-  // Obtener opciones de conjunto por fila (usando /all)
   useEffect(() => {
     const fetchOpciones = async () => {
       const nuevasOpciones = {};
@@ -152,7 +151,6 @@ const CNC = ({
         }
         const conjuntosExistentes = conjuntosPorEquipo[equipoId] || [];
         
-        // Usar endpoint /all con filtro de material L
         const res = await api.get(`/listado/pmt/${equipoId}/all?materiales=L`);
         const datos = res.data || [];
         
@@ -173,7 +171,6 @@ const CNC = ({
     fetchOpciones();
   }, [combinaciones, conjuntosPorEquipo]);
 
-  // Obtener PMT usando endpoint /all (sin paginación)
   const obtenerPMTData = useCallback(async () => {
     const combosValid = combinaciones.filter(c => c.ot && c.equipo);
     if (!combosValid.length) return;
@@ -185,19 +182,22 @@ const CNC = ({
       )
     );
 
-    const datos = resps.flatMap(({ datos, otId, eqId }, idx) =>
-      datos
-        .filter(p => {
-          const combo = combosValid[idx];
-          return !combo.conjuntos || p.conjunto === combo.conjuntos.value;
-        })
+    const datos = resps.flatMap(({ datos, otId, eqId }, idx) => {
+      const combo = combosValid[idx];
+      const nroEquipo = combo.equipo?.raw?.nro_equipo || 
+                        combo.equipo?.label?.split(' - ')[0] || 
+                        "";
+      
+      return datos
+        .filter(p => !combo.conjuntos || p.conjunto === combo.conjuntos.value)
         .map(p => ({
           ...p,
           ot_id: otId,
           equipo_id: eqId,
           otNombre: getOtLabel(otId),
-        }))
-    );
+          nroEquipo: nroEquipo,  
+        }));
+    });
 
     if (esTaller) {
       setLocalRows(datos);

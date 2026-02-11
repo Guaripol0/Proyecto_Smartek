@@ -37,8 +37,18 @@ const TablaCNC = ({ pmtData = [], onLocalUpdate, esTaller }) => {
     return ordenDescendente ? carB.localeCompare(carA) : carA.localeCompare(carB);
   });
 
+  const formatOtEq = (pmt) => {
+    const otNum = (pmt.otNombre || "").replace(/^OT\s*/i, "").trim();
+    const eqNum = pmt.nroEquipo || "";
+    
+    if (otNum && eqNum) {
+      return `${otNum}-${eqNum}`;
+    }
+    return otNum || pmt.otNombre || "";
+  };
+
   const colWidths = {
-    ot: '65px', marca: '55px', caracteristicas: '25%', largo: '55px',
+    otEq: '75px', marca: '55px', caracteristicas: '25%', largo: '55px',
     requerido: '55px', conjunto: '70px', cortado: '85px', estado: '70px'
   };
 
@@ -47,7 +57,7 @@ const TablaCNC = ({ pmtData = [], onLocalUpdate, esTaller }) => {
       <table className="table table-bordered table-sm table-compact">
         <thead>
           <tr>
-            <th style={{width: colWidths.ot}}>OT</th>
+            <th style={{width: colWidths.otEq}}>OT-EQ</th>
             <th style={{width: colWidths.marca}}>Marca</th>
             <th style={{width: colWidths.caracteristicas, cursor: "pointer"}} onClick={handleOrdenar}>
               Características {ordenDescendente ? "↓" : "↑"}
@@ -62,7 +72,7 @@ const TablaCNC = ({ pmtData = [], onLocalUpdate, esTaller }) => {
         <tbody>
           {rows.length > 0 ? pmtDataOrdenado.map(pmt => (
             <tr key={pmt.id_pmt}>
-              <td>{pmt.otNombre}</td>
+              <td>{formatOtEq(pmt)}</td>
               <td>{pmt.marca}</td>
               <td>{pmt.caracteristicas}</td>
               <td>{pmt.largo}</td>
