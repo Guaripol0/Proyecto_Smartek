@@ -11,7 +11,7 @@ const OrdenesCompra = () => {
   const [showModalProv, setShowModalProv] = useState(false);
 
   const cargarProveedores = async () => {
-    try{
+    try {
       const { data } = await api.get("/proveedor/get");
       setProveedores(data || []);
     } catch (err) {
@@ -19,7 +19,7 @@ const OrdenesCompra = () => {
     }
   };
 
-  const onProveedorCreado = (nuevoProveedor) =>{
+  const onProveedorCreado = (nuevoProveedor) => {
     if (!nuevoProveedor) return;
     setProveedores(prev => [nuevoProveedor, ...prev]);
   };
@@ -29,13 +29,16 @@ const OrdenesCompra = () => {
   }, []);
 
   return (
-    <div className="container">
-      <div className="card text-center">
+    <div className="container mt-2">
+      <div className="card shadow">
+        {/* Header unificado con tabs */}
         <div className="card-header">
-          <h5 className="card-title">Órdenes de compra</h5>
-        </div>
-        <div className="card-body">
-          <ul className="nav nav-tabs mb-3">
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h5 className="my-0 font-weight-normal">Órdenes de Compra</h5>
+          </div>
+          
+          {/* Tabs */}
+          <ul className="nav nav-tabs card-header-tabs">
             <li className="nav-item">
               <button 
                 className={`nav-link ${tab === 'materiales' ? 'active' : ''}`}
@@ -61,27 +64,28 @@ const OrdenesCompra = () => {
               </button>
             </li>
           </ul>
+        </div>
 
+        <div className="card-body">
           {tab === 'materiales' && (
             <OrdenesCompraMateriales
-              proveedores = {proveedores}
-              onNuevoProveedor = {() => setShowModalProv(true)}
-              onProveedorCreado = {onProveedorCreado}
+              proveedores={proveedores}
+              onNuevoProveedor={() => setShowModalProv(true)}
+              onProveedorCreado={onProveedorCreado}
             />
           )}
 
           {tab === 'servicios' && (
             <OrdenesCompraServicios
-              proveedores = {proveedores}
-              onNuevoProveedor = {() => setShowModalProv(true)}
-              onProveedorCreado = {onProveedorCreado}
+              proveedores={proveedores}
+              onNuevoProveedor={() => setShowModalProv(true)}
+              onProveedorCreado={onProveedorCreado}
             />
           )}
 
           {tab === 'historial' && (
-            <HistorialOC proveedores = {proveedores}/>
+            <HistorialOC proveedores={proveedores} />
           )}
-
         </div>
       </div>
 

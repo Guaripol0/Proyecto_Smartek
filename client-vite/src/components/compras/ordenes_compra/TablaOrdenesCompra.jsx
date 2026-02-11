@@ -24,6 +24,7 @@ const TablaOrdenesCompra = ({
   onSelectionChange,
   onFieldChange,
   totalSeleccion,
+  mostrarColumnaKG = true,
 }) => {
   const allChecked = useMemo(
     () => rows.length > 0 && rows.every(r => selectedKeys.has(r.key)),
@@ -44,161 +45,141 @@ const TablaOrdenesCompra = ({
     onSelectionChange(next);
   };
 
-  const calcularPrecioKg = (precioTotal, kgTotal) =>{
+  const calcularPrecioKg = (precioTotal, kgTotal) => {
     const pt = Number(precioTotal);
     const kg = Number(kgTotal);
-    if (Number.isFinite(pt) && Number.isFinite(kg) && kg > 0){
+    if (Number.isFinite(pt) && Number.isFinite(kg) && kg > 0) {
       return Math.ceil(pt / kg);
     }
     return null;
-  }
+  };
+
+  const colWidths = mostrarColumnaKG ? {
+    check: '30px', ot: '55px', equipo: '70px', material: '18%',
+    cantidad: '65px', unidad: '50px', ancho: '55px', alto: '55px',
+    pUnit: '70px', pTotal: '75px', kgTotal: '60px', precioKg: '55px'
+  } : {
+    check: '30px', ot: '60px', equipo: '80px', material: '25%',
+    cantidad: '70px', unidad: '60px', ancho: '55px', alto: '55px',
+    pUnit: '85px', pTotal: '90px'
+  };
+
+  const inputStyle = { padding: '2px 4px', fontSize: '0.75rem' };
+
+  const totalCols = mostrarColumnaKG ? 12 : 10;
 
   return (
-    <div className="table-responsive">
-      <table className="table table-sm table-bordered">
+    <div className="table-compact-wrap">
+      <table className="table table-bordered table-sm table-compact">
         <thead>
           <tr>
-            <th style={{ width: '3%' }} className="text-center">
-              <input
-                type="checkbox"
-                checked={allChecked}
-                onChange={(e) => toggleAll(e.target.checked)}
-              />
+            <th style={{ width: colWidths.check }} className="text-center">
+              <input type="checkbox" checked={allChecked} onChange={(e) => toggleAll(e.target.checked)} />
             </th>
-            <th style={{ width: '8%' }}>OT</th>
-            <th style={{ width: '10%' }}>Equipo</th>
-            <th style={{ width: '18%' }}>Material / Característica</th>
-            <th style={{ width: '8%' }}>Cantidad</th>
-            <th style={{ width: '8%' }}>Unidad</th>
-            <th style={{ width: '7%' }}>Ancho (mm)</th>
-            <th style={{ width: '7%' }}>Alto (mm)</th>
-            <th style={{ width: '9%' }}>P. Unit.</th>
-            <th style={{ width: '9%' }}>P. Total</th>
-            <th style={{ width: '7%' }}>Kg Total</th>
-            <th style={{ width: '6%' }}>$ / Kg</th>
+            <th style={{ width: colWidths.ot }}>OT</th>
+            <th style={{ width: colWidths.equipo }}>Equipo</th>
+            <th style={{ width: colWidths.material }}>Material / Caract.</th>
+            <th style={{ width: colWidths.cantidad }}>Cant.</th>
+            <th style={{ width: colWidths.unidad }}>Unid.</th>
+            <th style={{ width: colWidths.ancho }}>Ancho</th>
+            <th style={{ width: colWidths.alto }}>Alto</th>
+            <th style={{ width: colWidths.pUnit }}>P. Unit.</th>
+            <th style={{ width: colWidths.pTotal }}>P. Total</th>
+            {mostrarColumnaKG && (
+              <>
+                <th style={{ width: colWidths.kgTotal }}>Kg</th>
+                <th style={{ width: colWidths.precioKg }}>$/Kg</th>
+              </>
+            )}
           </tr>
         </thead>
-
         <tbody>
           {loading ? (
-            <tr><td colSpan={12} className="text-center">Cargando...</td></tr>
+            <tr><td colSpan={totalCols} className="text-center">Cargando...</td></tr>
           ) : rows.length === 0 ? (
-            <tr><td colSpan={12} className="text-center">Sin datos</td></tr>
-          ) : (
-            rows.map((r, i) => {
-              const checked = selectedKeys.has(r.key);
-              const maxStable = Number(r.cantidad_original ?? r.cantidad) || 1;
-              const value = Number(r.cantidad) || 1;
-              const dimsUnchanged = r._isPlancha &&
-                Number(r.ancho_mm) === Number(r.ancho_mm_original) &&
-                Number(r.alto_mm) === Number(r.alto_mm_original);
-              const precioKgCalculado = calcularPrecioKg(r.precio_total, r.kg_total);
+            <tr><td colSpan={totalCols} className="text-center">Sin datos</td></tr>
+          ) : rows.map((r, i) => {
+            const checked = selectedKeys.has(r.key);
+            const maxStable = Number(r.cantidad_original ?? r.cantidad) || 1;
+            const value = Number(r.cantidad) || 1;
+            const dimsUnchanged = r._isPlancha &&
+              Number(r.ancho_mm) === Number(r.ancho_mm_original) &&
+              Number(r.alto_mm) === Number(r.alto_mm_original);
+            const precioKgCalculado = calcularPrecioKg(r.precio_total, r.kg_total);
 
-              return (
-                <tr key={r.key ?? `ROW|${i}`}>
-                  <td className="text-center">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(e) => toggleOne(r.key, e.target.checked)}
-                    />
-                  </td>
-                  <td>{r.ot}</td>
-                  <td>{r.equipo}</td>
-                  <td>{r.mat_o_caract}</td>
-                  <td>
-                    <input
-                      type="number"
-                      className="form-control form-control-sm text-end"
-                      min={1}
-                      max={(!r._isPlancha || dimsUnchanged) ? maxStable : undefined}
-                      value={value}
-                      onChange={(e) => onFieldChange(r.key, "cantidad", e.target.value)}
-                    />
-                    {(!r._isPlancha || dimsUnchanged) && (
-                      <small className="form-text text-muted">máx: {maxStable}</small>
-                    )}
-                  </td>
+            const esAcero = r.tipo === "Acero";
 
-                  <td>{r.unidad}</td>
-
-                  <td className="text-end">
-                    {r._isPlancha ? (
-                      <input
-                        className="form-control form-control-sm text-end"
-                        type="number"
-                        min={1}
-                        step={1}
-                        onKeyDown={blockSigns}
-                        value={numberOrEmpty(r.ancho_mm)}
-                        onChange={(e) => onFieldChange(r.key, "ancho_mm", e.target.value)}
-                        onBlur={(e) => onFieldChange(r.key, "ancho_mm", positiveOrEmpty(e.target.value))}
-                      />
-                    ) : null}
-                  </td>
-                  <td className="text-end">
-                    {r._isPlancha ? (
-                      <input
-                        className="form-control form-control-sm text-end"
-                        type="number"
-                        min={1}
-                        step={1}
-                        onKeyDown={blockSigns}
-                        value={numberOrEmpty(r.alto_mm)}
-                        onChange={(e) => onFieldChange(r.key, "alto_mm", e.target.value)}
-                        onBlur={(e) => onFieldChange(r.key, "alto_mm", positiveOrEmpty(e.target.value))}
-                      />
-                    ) : null}
-                  </td>
-                  <td className="text-end">
-                    <input
-                      type="number"
-                      className="form-control form-control-sm text-end"
-                      value={numberOrEmpty(r.precio_unit)}
-                      onChange={(e) => onFieldChange(r.key, "precio_unit", e.target.value)}
-                    />
-                  </td>
-
-                  <td className="text-end">
-                    <input
-                      type="number"
-                      className="form-control form-control-sm text-end"
-                      value={numberOrEmpty(r.precio_total)}
-                      onChange={(e) => onFieldChange(r.key, "precio_total", e.target.value)}
-                    />
-                  </td>
-
-                  <td className="text-end">
-                    <input
-                      type="number"
-                      className="form-control form-control-sm text-end"
-                      value={numberOrEmpty(r.kg_total)}
-                      onChange={(e) => onFieldChange(r.key, "kg_total", e.target.value)}
-                    />
-                  </td>
-
-                  <td className="text-end">
-                    <input
-                      type="number"
-                      className="form-control form-control-sm text-end"
-                      value={numberOrEmpty(precioKgCalculado ?? r.precio_kg)}
-                      onChange={(e) => onFieldChange(r.key, "precio_kg", e.target.value)}
-                      style={{ 
-                        backgroundColor: precioKgCalculado ? '#e9ecef' : 'white'
-                      }}
-                      title={precioKgCalculado ? 'Calculado automáticamente' : 'Manual'}
-                    />
-                  </td>
-                </tr>
-              );
-            })
-          )}
+            return (
+              <tr key={r.key ?? `ROW|${i}`}>
+                <td className="text-center">
+                  <input type="checkbox" checked={checked} onChange={(e) => toggleOne(r.key, e.target.checked)} />
+                </td>
+                <td>{r.ot}</td>
+                <td>{r.equipo}</td>
+                <td>{r.mat_o_caract}</td>
+                <td>
+                  <input type="number" className="form-control form-control-sm text-end" style={inputStyle}
+                    min={1} max={(!r._isPlancha || dimsUnchanged) ? maxStable : undefined}
+                    value={value} onChange={(e) => onFieldChange(r.key, "cantidad", e.target.value)} />
+                  {(!r._isPlancha || dimsUnchanged) && <small className="text-muted">máx: {maxStable}</small>}
+                </td>
+                <td>{r.unidad}</td>
+                <td className="text-end">
+                  {r._isPlancha && (
+                    <input className="form-control form-control-sm text-end" style={inputStyle}
+                      type="number" min={1} step={1} onKeyDown={blockSigns}
+                      value={numberOrEmpty(r.ancho_mm)}
+                      onChange={(e) => onFieldChange(r.key, "ancho_mm", e.target.value)}
+                      onBlur={(e) => onFieldChange(r.key, "ancho_mm", positiveOrEmpty(e.target.value))} />
+                  )}
+                </td>
+                <td className="text-end">
+                  {r._isPlancha && (
+                    <input className="form-control form-control-sm text-end" style={inputStyle}
+                      type="number" min={1} step={1} onKeyDown={blockSigns}
+                      value={numberOrEmpty(r.alto_mm)}
+                      onChange={(e) => onFieldChange(r.key, "alto_mm", e.target.value)}
+                      onBlur={(e) => onFieldChange(r.key, "alto_mm", positiveOrEmpty(e.target.value))} />
+                  )}
+                </td>
+                <td className="text-end">
+                  <input type="number" className="form-control form-control-sm text-end" style={inputStyle}
+                    value={numberOrEmpty(r.precio_unit)} onChange={(e) => onFieldChange(r.key, "precio_unit", e.target.value)} />
+                </td>
+                <td className="text-end">
+                  <input type="number" className="form-control form-control-sm text-end" style={inputStyle}
+                    value={numberOrEmpty(r.precio_total)} onChange={(e) => onFieldChange(r.key, "precio_total", e.target.value)} />
+                </td>
+                {mostrarColumnaKG && (
+                  <>
+                    <td className="text-end">
+                      {esAcero ? (
+                        <input type="number" className="form-control form-control-sm text-end" style={inputStyle}
+                          value={numberOrEmpty(r.kg_total)} onChange={(e) => onFieldChange(r.key, "kg_total", e.target.value)} />
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                    <td className="text-end">
+                      {esAcero ? (
+                        <input type="number" className="form-control form-control-sm text-end" style={{...inputStyle, backgroundColor: precioKgCalculado ? '#e9ecef' : 'white'}}
+                          value={numberOrEmpty(precioKgCalculado ?? r.precio_kg)}
+                          onChange={(e) => onFieldChange(r.key, "precio_kg", e.target.value)}
+                          title={precioKgCalculado ? 'Calculado automáticamente' : 'Manual'} />
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                  </>
+                )}
+              </tr>
+            );
+          })}
         </tbody>
-
         <tfoot>
           <tr>
-            <td colSpan="10" className="text-end"><strong>Total seleccionado:</strong></td>
-            <td colSpan="2" className="text-end"><strong>{fmtCL(totalSeleccion)}</strong></td>
+            <td colSpan={mostrarColumnaKG ? 10 : 8} className="text-end"><strong>Total seleccionado:</strong></td>
+            <td colSpan={2} className="text-end"><strong>{fmtCL(totalSeleccion)}</strong></td>
           </tr>
         </tfoot>
       </table>

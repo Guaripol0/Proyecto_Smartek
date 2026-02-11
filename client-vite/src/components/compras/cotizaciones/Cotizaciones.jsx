@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { api } from "../../../context/api";
 import SelectCotizaciones from "./SelectCotizaciones";
 import TablaCotizaciones, {getEstadoStyle} from "./TablaCotizaciones";
+import TablaPlanchasCotizacion from "./TablaPlanchaCotizacion";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -150,6 +151,7 @@ const Cotizaciones = () => {
           if (table === "pmt") return api.put(`/listado/pmt/update-estado/${idNum}`, { estado_compra: "En cotización" });
           if (table === "perno") return api.put(`/listado/pernos/update-estado/${idNum}`, { estado_compra: "En cotización" });
           if (table === "componente") return api.put(`/listado/componente/update-estado/${idNum}`, { estado_compra: "En cotización" });
+          if (table === "electrico") return api.put(`/listado/electrico/update-estado/${idNum}`, { estado_compra: "En cotización" });
           return Promise.resolve();
         })
       );
@@ -355,10 +357,14 @@ const Cotizaciones = () => {
         const otObj = combo?.ot;
         const equipoObj = combo?.equipo;
 
-        const [pmt, componentes, pernos] = await Promise.all([
+        // ══════════════════════════════════════════════════════════════
+        // MODIFICADO: Agregamos carga de eléctricos
+        // ══════════════════════════════════════════════════════════════
+        const [pmt, componentes, pernos, electricos] = await Promise.all([
           fetchAll(`/listado/pmt/${id_equipo}/all`),
           fetchAll(`/listado/componentes/${id_equipo}/all`),
           fetchAll(`/listado/pernos/${id_equipo}/all`),
+          fetchAll(`/listado/electricos/${id_equipo}/all`),
         ]);
 
         resultados.push({
@@ -369,6 +375,7 @@ const Cotizaciones = () => {
           pmt,
           componentes,
           pernos,
+          electricos, // Nuevo campo
         });
       }
 
@@ -542,12 +549,35 @@ const Cotizaciones = () => {
         });
       }
 
+      const electricosRows = [];
+      for (const r of resultados) {
+        (r.electricos || []).forEach((e, i) => {
+          const anyId =
+            firstId(e, ["id", "id_componente", "id_listado_componente"]) ??
+            `${r.id_equipo}-ELEC-${i}`;
+          const listIdElec = firstId(e, ["id_listado", "id_listado_componente"]);
+          
+          electricosRows.push({
+            key: `ELEC|${r.id_equipo}|${anyId}${listIdElec ? `|L${listIdElec}` : ""}`,
+            ot: r.ot,
+            equipo: r.equipo,
+            tipo: "Eléctrico",
+            categoria: e?.categoria ?? e?.uso ?? "Eléctrico",
+            mat_o_caract: e?.material ?? "",
+            cantidad: e?.cantidad ?? "",
+            unidad: e?.unidad ?? "",
+            estado: e?.estado_compra ?? "Sin cotizar",
+            ops: [{ table: "electrico", id: anyId }],
+          });
+        });
+      }
       setRows(
         ensureUniqueRowKeys([
           ...pmtsCubicadosRows,
           ...pmtsNoFMRows,
           ...componentesRows,
           ...pernosRows,
+          ...electricosRows,
         ])
       );
       localStorage.setItem(STORAGE_KEY_COTIZACIONES, Date.now().toString());
@@ -725,133 +755,14 @@ const Cotizaciones = () => {
           onClear={clearSelection}
         />
 
-{rows.length > 0 && planchasGrupos.length > 0 && (
-          <div className="mt-4">
-            <h6 className="mb-2">Planchas (L) para cotizar — selección rápida</h6>
-            <div className="table-wrap">
-              <table className="table table-sm table-bordered align-middle">
-                <thead>
-                  <tr>
-                    <th style={{ width: 36 }} className="text-center">Incluir</th>
-                    <th>OT</th>
-                    <th>Equipo</th>
-                    <th>Espesor</th>
-                    <th className="text-end">Ancho (mm)</th>
-                    <th className="text-end">Alto (mm)</th>
-                    <th className="text-end">Cantidad</th>
-                    <th>Estado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {planchasGrupos.map((g, idx) => {
-                    const estadoPlancha = g.estado || estadoPlanchasByEsp[g.espesor_label] || 'Sin cotizar';
-                    return (
-                      <tr key={`${g.id_equipo}|${g.espesor_label}`}>
-                        <td className="text-center">
-                          <input
-                            type="checkbox"
-                            checked={!!g.incluir}
-                            disabled={
-                              estadoPlancha.trim().toLowerCase() !== "sin cotizar"
-                            }
-                            title={
-                              estadoPlancha.trim().toLowerCase() !== "sin cotizar"
-                                ? 'No seleccionable: estado ≠ "Sin cotizar"'
-                                : ""
-                            }
-                            onChange={(e) => togglePlanchaSeleccion(idx, e.target.checked)}
-                            aria-label={`Incluir ${g.espesor_label}`}
-                          />
-                        </td>
-
-                        <td>{g.ot}</td>
-                        <td>{g.equipo}</td>
-                        <td>{g.espesor_label}</td>
-                        <td className="text-end">
-                          <input
-                            className="form-control form-control-sm text-end"
-                            type="number"
-                            min={1}
-                            step={1}
-                            onKeyDown={blockNumSigns}
-                            onPaste={blockPasteNonDigits}
-                            value={g.ancho_mm}
-                            onChange={(e) =>
-                              setPlanchasGrupos(prev =>
-                                prev.map((x, i) => i === idx ? { ...x, ancho_mm: e.target.value } : x)
-                              )
-                            }
-                            onBlur={(e) =>
-                              setPlanchasGrupos(prev =>
-                                prev.map((x, i) => i === idx ? { ...x, ancho_mm: posIntOrEmpty(e.target.value) } : x)
-                              )
-                            }
-                            placeholder="Ancho"
-                          />
-                        </td>
-                        <td className="text-end">
-                          <input
-                            className="form-control form-control-sm text-end"
-                            type="number"
-                            min={1}
-                            step={1}
-                            onKeyDown={blockNumSigns}
-                            onPaste={blockPasteNonDigits}
-                            value={g.alto_mm}
-                            onChange={(e) =>
-                              setPlanchasGrupos(prev =>
-                                prev.map((x, i) => i === idx ? { ...x, alto_mm: e.target.value } : x)
-                              )
-                            }
-                            onBlur={(e) =>
-                              setPlanchasGrupos(prev =>
-                                prev.map((x, i) => i === idx ? { ...x, alto_mm: posIntOrEmpty(e.target.value) } : x)
-                              )
-                            }
-                            placeholder="Alto"
-                          />
-                        </td>
-                        <td className="text-end">
-                          <input
-                            className="form-control form-control-sm text-end"
-                            type="number"
-                            min={1}
-                            step={1}
-                            onKeyDown={blockNumSigns}
-                            onPaste={blockPasteNonDigits}
-                            value={g.cantidad}
-                            onChange={(e) =>
-                              setPlanchasGrupos(prev =>
-                                prev.map((x, i) => i === idx ? { ...x, cantidad: e.target.value } : x)
-                              )
-                            }
-                            onBlur={(e) =>
-                              setPlanchasGrupos(prev =>
-                                prev.map((x, i) => i === idx ? { ...x, cantidad: posIntOrEmpty(e.target.value) } : x)
-                              )
-                            }
-                            placeholder="Cant."
-                          />
-                        </td>
-                        <td 
-                          className="align-middle text-center"
-                          style={{
-                            ...getEstadoStyle(estadoPlancha),
-                            borderRadius: '4px',
-                            padding: '4px 8px',
-                          }}
-                        >
-                          {estadoPlancha}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
+      {rows.length > 0 && planchasGrupos.length > 0 && (
+        <TablaPlanchasCotizacion
+          planchasGrupos={planchasGrupos}
+          setPlanchasGrupos={setPlanchasGrupos}
+          estadoPlanchasByEsp={estadoPlanchasByEsp}
+          togglePlanchaSeleccion={togglePlanchaSeleccion}
+        />
+      )}
 
         <div className="d-flex justify-content-center mt-3">
           <button

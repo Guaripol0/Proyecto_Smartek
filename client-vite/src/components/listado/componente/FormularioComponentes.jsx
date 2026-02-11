@@ -2,13 +2,14 @@ import React, { useRef, useEffect } from "react";
 import { handlePasteEnCampo } from './FuncionesComponentes';
 
 const camposConfig = [
-  { key: 'pieza', label: 'Pieza', flex: 1.5 },
-  { key: 'categoria', label: 'Categoría', flex: 1.5 },
-  { key: 'uso', label: 'Uso', flex: 1 },
-  { key: 'cantidad', label: 'Cant.', flex: 0.7, type: 'number' },
-  { key: 'unidad', label: 'Unidad', flex: 0.8 },
-  { key: 'material', label: 'Material/Características', flex: 2 },
-  { key: 'conjunto', label: 'Conjunto', flex: 1 }
+  { key: 'pieza', label: 'Pieza', flex: 1.2 },
+  { key: 'categoria', label: 'Categoría', flex: 1 },
+  { key: 'uso', label: 'Uso', flex: 0.7 },
+  { key: 'cantidad', label: 'Cant.', flex: 0.5, type: 'number' },
+  { key: 'unidad', label: 'Unidad', flex: 0.6 },
+  { key: 'material', label: 'Material/Caract.', flex: 1.3 },
+  { key: 'marca', label: 'Marca', flex: 0.8 },
+  { key: 'conjunto', label: 'Conjunto', flex: 0.8 }
 ];
 
 const FormularioComponentes = ({ 
@@ -93,6 +94,7 @@ const FormularioComponentes = ({
 
   return (
     <div className="formulario-compacto mt-2">
+      {/* Header con labels */}
       <div className="d-flex gap-1 mb-1 align-items-end" style={{ paddingRight: masivo ? '32px' : '0' }}>
         {camposConfig.map(({ key, label, flex }) => (
           <div key={`header-${key}`} style={{ flex: flex, minWidth: 0 }}>
@@ -103,6 +105,7 @@ const FormularioComponentes = ({
         ))}
       </div>
 
+      {/* Filas de inputs */}
       {registros.map((registro, index) => (
         <div className="d-flex gap-1 align-items-center mb-1" key={index}>
           {camposConfig.map(({ key, flex, type }) => (

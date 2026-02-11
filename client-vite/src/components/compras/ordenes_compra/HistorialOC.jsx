@@ -6,7 +6,10 @@ const HistorialOC = ({ proveedores }) => {
 	const [provId, setProvId] = useState("");
 	const [search, setSearch] = useState("");
 	const [estado, setEstado] = useState("");
-	const [otFilter, setOtFilter] = useState(""); // NUEVO: filtro por OT
+	const [otFilter, setOtFilter] = useState("");
+	const [equipoFilter, setEquipoFilter] = useState("");
+	const [tipoOC, setTipoOC] = useState("");
+	const [tipoMaterial, setTipoMaterial] = useState("");
 	const [page, setPage] = useState(1);
 	const [rows, setRows] = useState([]);
 	const [totalPages, setTotalPages] = useState(1);
@@ -15,7 +18,15 @@ const HistorialOC = ({ proveedores }) => {
 	const [showOC, setShowOC] = useState(false);
 	const [modalOC, setModalOC] = useState({ oc: null, items: [], pdfUrl: null, recepciones: [], anulacion: null });
 	const [loadingOC, setLoadingOC] = useState(false);
-	const [tipoOC, setTipoOC] = useState("");
+
+	const TIPOS_MATERIAL = [
+		"Perfil Acero",
+		"Acero Redondo",
+		"Plancha Acero",
+		"Componente",
+		"Perno",
+		"Eléctrico"
+	];
 
 	const cerrarOC = () => {
 		try {
@@ -32,14 +43,12 @@ const HistorialOC = ({ proveedores }) => {
 		setShowOC(true);
 
 		try {
-			// Cargar PDF, detalle, recepciones y anulación en paralelo
 			const promises = [
 				api.get(`/oc/${oc.id_oc}/pdf`, { responseType: "blob" }),
 				api.get(`/oc/${oc.id_oc}/detalle`),
 				api.get(`/oc/${oc.id_oc}/recepciones-historial`),
 			];
 			
-			// Solo cargar anulación si está anulada
 			if (oc.estado === 'Anulada') {
 				promises.push(api.get(`/oc/${oc.id_oc}/anulacion`));
 			}
@@ -80,7 +89,9 @@ const HistorialOC = ({ proveedores }) => {
 					search: search || undefined,
 					estado: estado || undefined,
 					tipo: tipoOC || undefined,
-					ot: otFilter || undefined, // NUEVO: filtro por OT
+					ot: otFilter || undefined,
+					equipo: equipoFilter || undefined, 
+					categoria: tipoMaterial || undefined,
 					page, 
 					limit: 25
 				}
@@ -94,7 +105,7 @@ const HistorialOC = ({ proveedores }) => {
 
 	useEffect(() => { 
 		load(); 
-	}, [provId, estado, tipoOC, otFilter, page]);
+	}, [provId, estado, tipoOC, tipoMaterial, otFilter, equipoFilter, page]);
 
 	const anular = async (oc) => {
 		const { value: motivo } = await Swal.fire({
@@ -108,7 +119,6 @@ const HistorialOC = ({ proveedores }) => {
 		});
 		if (motivo === undefined) return;
 		try {
-			// TODO: Obtener id de usuario actual
 			await api.post(`/oc/${oc.id_oc}/anular`, { motivo, anulada_por: null });
 			await Swal.fire({ 
 				icon: "success", 
@@ -128,7 +138,6 @@ const HistorialOC = ({ proveedores }) => {
 		}
 	};
 
-	// Helper para badge de tipo
 	const getTipoBadge = (tipo) => {
 		switch(tipo) {
 			case 'servicio':
@@ -140,35 +149,78 @@ const HistorialOC = ({ proveedores }) => {
 		}
 	};
 
+	const getDireccion = (dirKey) => {
+		switch(dirKey) {
+			case 'taller_1':
+				return 'Parque Industrial';
+			case 'taller_2':
+				return 'Villa Italia';
+			default:
+				return dirKey || '—';
+		}
+	};
+
+	const limpiarFiltros = () => {
+		setProvId("");
+		setEstado("");
+		setTipoOC("");
+		setTipoMaterial("");
+		setOtFilter("");
+		setEquipoFilter("");
+		setSearch("");
+		setPage(1);
+	};
+
+	const filtrosActivos = [provId, estado, tipoOC, tipoMaterial, otFilter, equipoFilter, search].filter(Boolean).length;
+
+	const colWidths = {
+		nroOC: '80px',
+		fecha: '75px',
+		proveedor: '14%',
+		tipo: '80px',
+		direccion: '12%',
+		total: '90px',
+		estado: '70px',
+		recepciones: '90px',
+		acciones: '120px'
+	};
+
 	return (
 		<>
 			<div className="row g-2 align-items-end mb-2">
 				<div className="col-6 col-md-2">
-					<label className="form-label mb-1">Proveedor</label>
+					<label className="form-label mb-1 small">Proveedor</label>
 					<select className="form-select form-select-sm" value={provId} onChange={e => { setProvId(e.target.value); setPage(1); }}>
 						<option value="">— Todos —</option>
 						{proveedores.map(p => <option key={p.id_proveedor} value={p.id_proveedor}>{p.nombre}</option>)}
 					</select>
 				</div>
-				<div className="col-6 col-md-2">
-					<label className="form-label mb-1">Estado</label>
+				<div className="col-6 col-md-1">
+					<label className="form-label mb-1 small">Estado</label>
 					<select className="form-select form-select-sm" value={estado} onChange={e => { setEstado(e.target.value); setPage(1); }}>
-						<option value="">— Todos —</option>
+						<option value="">Todos</option>
 						<option value="Emitida">Emitida</option>
 						<option value="Anulada">Anulada</option>
 					</select>
 				</div>
-				<div className="col-6 col-md-2">
-					<label className="form-label mb-1">Tipo</label>
-					<select className="form-select form-select-sm" value={tipoOC} onChange={e => {setTipoOC(e.target.value); setPage(1); }}>
-						<option value="">— Todos —</option>
+				<div className="col-6 col-md-1">
+					<label className="form-label mb-1 small">Tipo OC</label>
+					<select className="form-select form-select-sm" value={tipoOC} onChange={e => { setTipoOC(e.target.value); setPage(1); }}>
+						<option value="">Todos</option>
 						<option value="material">Material</option>
 						<option value="servicio">Servicio</option>
 						<option value="importacion">Importación</option>
 					</select>
 				</div>
-				<div className="col-6 col-md-1">
-					<label className="form-label mb-1">OT</label>
+				<div className="col-6 col-md-2">
+					<label className="form-label mb-1 small">Tipo Material</label>
+					<select className="form-select form-select-sm" value={tipoMaterial} onChange={e => { setTipoMaterial(e.target.value); setPage(1); }}>
+						<option value="">— Todos —</option>
+						{TIPOS_MATERIAL.map(t => <option key={t} value={t}>{t}</option>)}
+					</select>
+				</div>
+				<div className="col-4 col-md-1">
+					<label className="form-label mb-1 small">OT</label>
 					<input 
 						className="form-control form-control-sm" 
 						placeholder="Ej: 123"
@@ -177,8 +229,18 @@ const HistorialOC = ({ proveedores }) => {
 						onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); load(); } }} 
 					/>
 				</div>
-				<div className="col-6 col-md-2">
-					<label className="form-label mb-1">Buscar N° OC</label>
+				<div className="col-4 col-md-1">
+					<label className="form-label mb-1 small">Equipo</label>
+					<input 
+						className="form-control form-control-sm" 
+						placeholder="Ej: 01"
+						value={equipoFilter} 
+						onChange={e => setEquipoFilter(e.target.value)} 
+						onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); load(); } }} 
+					/>
+				</div>
+				<div className="col-4 col-md-2">
+					<label className="form-label mb-1 small">Buscar N° OC</label>
 					<input 
 						className="form-control form-control-sm" 
 						value={search} 
@@ -186,38 +248,57 @@ const HistorialOC = ({ proveedores }) => {
 						onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); load(); } }} 
 					/>
 				</div>
-				<div className="col-12 col-md-1">
-					<button className="btn btn-primary btn-sm w-100" onClick={() => { setPage(1); load(); }}>
+				<div className="col-4 col-md-1 d-flex gap-1">
+					<button className="btn btn-primary btn-sm flex-grow-1" onClick={() => { setPage(1); load(); }}>
 						Buscar
 					</button>
+					{filtrosActivos > 0 && (
+						<button 
+							className="btn btn-outline-secondary btn-sm" 
+							onClick={limpiarFiltros}
+							title="Limpiar filtros"
+						>
+							×
+						</button>
+					)}
 				</div>
 			</div>
 
-			<div className="table-responsive">
-				<table className="table table-sm table-bordered align-middle">
+			{filtrosActivos > 0 && (
+				<div className="mb-2">
+					<small className="text-muted">
+						{filtrosActivos} filtro{filtrosActivos > 1 ? 's' : ''} activo{filtrosActivos > 1 ? 's' : ''}
+					</small>
+				</div>
+			)}
+
+			<div className="table-compact-wrap">
+				<table className="table table-bordered table-sm table-compact">
 					<thead>
 						<tr>
-							<th>N° OC</th>
-							<th>Fecha</th>
-							<th>Proveedor</th>
-							<th>Tipo</th>
-							<th className="text-end">Total</th>
-							<th>Estado</th>
-							<th>Recepciones</th>
-							<th>Acciones</th>
+							<th style={{ width: colWidths.nroOC }}>N° OC</th>
+							<th style={{ width: colWidths.fecha }}>Fecha</th>
+							<th style={{ width: colWidths.proveedor }}>Proveedor</th>
+							<th style={{ width: colWidths.tipo }}>Tipo</th>
+							<th style={{ width: colWidths.direccion }}>Dirección</th>
+							<th style={{ width: colWidths.total }} className="text-end">Total</th>
+							<th style={{ width: colWidths.estado }}>Estado</th>
+							<th style={{ width: colWidths.recepciones }}>Recepc.</th>
+							<th style={{ width: colWidths.acciones }}>Acciones</th>
 						</tr>
 					</thead>
 					<tbody>
 						{loading ? (
-							<tr><td colSpan={8} className="text-center">Cargando…</td></tr>
+							<tr><td colSpan={9} className="text-center">Cargando…</td></tr>
 						) : rows.length === 0 ? (
-							<tr><td colSpan={8} className="text-center">Sin resultados</td></tr>
+							<tr><td colSpan={9} className="text-center">Sin resultados</td></tr>
 						) : rows.map(oc => (
 							<tr key={oc.id_oc}>
 								<td>{oc.numero_oc}</td>
 								<td>{new Date(oc.fecha_compra).toLocaleDateString("es-CL")}</td>
 								<td>{oc.proveedor}</td>
 								<td>{getTipoBadge(oc.tipo_oc)}</td>
+								<td>{getDireccion(oc.dir_key)}</td>
 								<td className="text-end">{(Number(oc.total) || 0).toLocaleString("es-CL")}</td>
 								<td>
 									<span className={`badge ${oc.estado === 'Anulada' ? 'bg-danger' : 'bg-success'}`}>
@@ -237,18 +318,20 @@ const HistorialOC = ({ proveedores }) => {
 										</span>
 									)}
 								</td>
-								<td className="d-flex justify-content-center align-items-center gap-2">
-									<button className="btn btn-outline-secondary btn-sm" onClick={() => abrirOC(oc)}>
-										Detalle
-									</button>
-									<button
-										className="btn btn-outline-danger btn-sm"
-										onClick={() => anular(oc)}
-										disabled={oc.estado === 'Anulada' || (oc.recepciones || 0) > 0}
-										title={(oc.recepciones || 0) > 0 ? "No se puede anular: tiene recepciones" : ""}
-									>
-										Anular
-									</button>
+								<td className="col-acciones">
+									<div className="btn-group-h">
+										<button className="btn btn-outline-secondary btn-sm btn-icon" onClick={() => abrirOC(oc)}>
+											Detalle
+										</button>
+										<button
+											className="btn btn-outline-danger btn-sm btn-icon"
+											onClick={() => anular(oc)}
+											disabled={oc.estado === 'Anulada' || (oc.recepciones || 0) > 0}
+											title={(oc.recepciones || 0) > 0 ? "No se puede anular: tiene recepciones" : ""}
+										>
+											Anular
+										</button>
+									</div>
 								</td>
 							</tr>
 						))}
@@ -257,7 +340,7 @@ const HistorialOC = ({ proveedores }) => {
 			</div>
 
 			<div className="d-flex justify-content-between align-items-center mt-2">
-				<div>Página {page} de {totalPages}</div>
+				<div className="small text-muted">Página {page} de {totalPages}</div>
 				<div className="btn-group">
 					<button className="btn btn-outline-secondary btn-sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>«</button>
 					<button className="btn btn-outline-secondary btn-sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>»</button>
@@ -269,7 +352,7 @@ const HistorialOC = ({ proveedores }) => {
 					data={modalOC} 
 					onClose={cerrarOC} 
 					loading={loadingOC}
-					onItemsUpdated={() => abrirOC(modalOC.oc)} // Recargar al guardar
+					onItemsUpdated={() => abrirOC(modalOC.oc)}
 				/>
 			)}
 		</>
@@ -279,14 +362,10 @@ const HistorialOC = ({ proveedores }) => {
 export default HistorialOC;
 
 
-// ============================================================
-// MODAL OC CON TABS ADICIONALES
-// ============================================================
 function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 	const { oc, items, pdfUrl, recepciones, anulacion } = data || {};
 	const [tab, setTab] = useState("pdf");
 	
-	// Estado para edición de items (solo importación)
 	const [editableItems, setEditableItems] = useState([]);
 	const [saving, setSaving] = useState(false);
 	const [hasChanges, setHasChanges] = useState(false);
@@ -294,7 +373,6 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 	const fmt = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL"));
 	const fmt2 = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-	// Inicializar items editables cuando cambian los items
 	useEffect(() => {
 		if (items && oc?.tipo_oc === 'importacion') {
 			setEditableItems(items.map(it => ({
@@ -307,6 +385,8 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 
 	const esImportacion = oc?.tipo_oc === 'importacion';
 	const esAnulada = oc?.estado === 'Anulada';
+	
+	const tieneKG = items?.some(it => it.kg_unitario != null || it.precio_kg != null);
 
 	const descargar = () => {
 		if (!pdfUrl || !oc) return;
@@ -316,7 +396,6 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 		document.body.appendChild(a); a.click(); a.remove();
 	};
 
-	// Actualizar item editable
 	const updateEditableItem = (index, field, value) => {
 		setEditableItems(prev => {
 			const updated = [...prev];
@@ -326,7 +405,6 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 		setHasChanges(true);
 	};
 
-	// Guardar cambios (solo importación)
 	const guardarCambios = async () => {
 		setSaving(true);
 		try {
@@ -437,28 +515,28 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 								)}
 
 								{tab === 'items' && (
-									<div className="table-responsive">
+									<div className="table-compact-wrap">
 										{esImportacion && !esAnulada && (
 											<div className="alert alert-warning py-2 mb-2">
 												<small>Puede modificar cantidades y precios de esta OC de importación</small>
 											</div>
 										)}
-										<table className="table table-sm table-bordered align-middle">
+										<table className="table table-bordered table-sm table-compact">
 											<thead>
 												<tr>
-													<th>#</th>
-													<th>OT/Equipo</th>
+													<th style={{ width: '30px' }}>#</th>
+													<th style={{ width: '12%' }}>OT/Equipo</th>
 													<th>Descripción</th>
-													<th>Unidad</th>
-													<th className="text-end">Cant.</th>
-													<th className="text-end">Recibido</th>
-													<th className="text-end">Pendiente</th>
-													<th className="text-end">P.Unit</th>
-													<th className="text-end">P.Total</th>
-													{!esImportacion && (
+													<th style={{ width: '55px' }}>Unidad</th>
+													<th style={{ width: '65px' }} className="text-end">Cant.</th>
+													<th style={{ width: '65px' }} className="text-end">Recib.</th>
+													<th style={{ width: '65px' }} className="text-end">Pend.</th>
+													<th style={{ width: '80px' }} className="text-end">P.Unit</th>
+													<th style={{ width: '85px' }} className="text-end">P.Total</th>
+													{tieneKG && !esImportacion && (
 														<>
-															<th className="text-end">Kg/Unit</th>
-															<th className="text-end">$ / Kg</th>
+															<th style={{ width: '65px' }} className="text-end">Kg/Unit</th>
+															<th style={{ width: '65px' }} className="text-end">$/Kg</th>
 														</>
 													)}
 												</tr>
@@ -480,10 +558,11 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 																<td>{otEq}</td>
 																<td>{desc}</td>
 																<td>{it.unidad}</td>
-																<td className="text-end" style={{ width: '100px' }}>
+																<td className="text-end">
 																	<input
 																		type="number"
 																		className="form-control form-control-sm text-end"
+																		style={{ padding: '2px 4px', fontSize: '0.75rem' }}
 																		value={it.cantidad_edit}
 																		onChange={(e) => updateEditableItem(i, 'cantidad_edit', e.target.value)}
 																		min="0"
@@ -491,10 +570,11 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 																</td>
 																<td className="text-end">{fmt(it.recepcionado)}</td>
 																<td className="text-end">{fmt(Math.max(0, qty - (it.recepcionado || 0)))}</td>
-																<td className="text-end" style={{ width: '120px' }}>
+																<td className="text-end">
 																	<input
 																		type="number"
 																		className="form-control form-control-sm text-end"
+																		style={{ padding: '2px 4px', fontSize: '0.75rem' }}
 																		value={it.precio_unit_edit}
 																		onChange={(e) => updateEditableItem(i, 'precio_unit_edit', e.target.value)}
 																		min="0"
@@ -515,7 +595,7 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 																<td className="text-end">{fmt(it.pendiente)}</td>
 																<td className="text-end">{fmt(it.precio_unit)}</td>
 																<td className="text-end">{fmt(it.precio_total)}</td>
-																{!esImportacion && (
+																{tieneKG && !esImportacion && (
 																	<>
 																		<td className="text-end">{it.kg_unitario != null ? fmt2(it.kg_unitario) : "—"}</td>
 																		<td className="text-end">{it.precio_kg != null ? fmt(Math.ceil(it.precio_kg)) : "—"}</td>
@@ -526,7 +606,7 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 													}
 												}) : (
 													<tr>
-														<td colSpan={esImportacion ? 9 : 11} className="text-center">Sin ítems</td>
+														<td colSpan={tieneKG && !esImportacion ? 11 : 9} className="text-center">Sin ítems</td>
 													</tr>
 												)}
 											</tbody>
@@ -565,15 +645,15 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 												No hay recepciones registradas para esta OC
 											</div>
 										) : (
-											<div className="table-responsive">
-												<table className="table table-sm table-bordered">
+											<div className="table-compact-wrap">
+												<table className="table table-bordered table-sm table-compact">
 													<thead>
 														<tr>
-															<th>Fecha</th>
+															<th style={{ width: '75px' }}>Fecha</th>
 															<th>Ítem</th>
-															<th>Cant. Recibida</th>
-															<th>Documento</th>
-															<th>Recepcionado por</th>
+															<th style={{ width: '70px' }} className="text-center">Cant.</th>
+															<th style={{ width: '14%' }}>Documento</th>
+															<th style={{ width: '14%' }}>Recepcionado por</th>
 															<th>Observaciones</th>
 														</tr>
 													</thead>

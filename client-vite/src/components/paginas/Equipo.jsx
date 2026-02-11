@@ -164,94 +164,94 @@ const Equipo = ({ otInicial = null }) => {
   };
 
   return (
-    <div className='card text-center'>
-      <div className="card-header">
-        <h5 className='card-title'>Gestión de equipos</h5>
-      </div>
-      <div className="card-body">
-        <div className="text-start border-bottom pb-2 mb-3">
-          <h5 className="text-center">Registro de Equipos</h5>
-        </div>
-        <div className="mb-3 d-flex justify-content-start">
-          <div className="dropdown">
-            <button
-              className="btn btn-secondary dropdown-toggle btn-sm"
-              type="button"
-              id="dropdownMenuButton1"
-              data-bs-toggle="dropdown"
-              aria-expanded="false"
-            >
-              {otSeleccionada ? `OT seleccionada: ${otSeleccionada.ot}` : "Seleccione una OT"}
-            </button>
-            <ul
-              className="dropdown-menu"
-              aria-labelledby="dropdownMenuButton1"
-              style={{ maxHeight: '200px', overflowY: 'auto' }}
-            >
-              {otsDisponibles.map((ot) => (
-                <li key={ot.id_ot}>
-                  <button
-                    className="dropdown-item"
-                    onClick={() => {
-                      setOtSeleccionada(ot);
-                      setPaginaEquipos(1);
-                    }}
-                  >
-                    OT {ot.ot}
-                  </button>
-                </li>
-              ))}
-            </ul>
+    <div className="container mt-2">
+      <div className="card shadow">
+        {/* Header unificado */}
+        <div className="card-header">
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 className="my-0 font-weight-normal">Gestión de Equipos</h5>
+            
+            {/* Dropdown OT */}
+            <div className="dropdown">
+              <button
+                className="btn btn-secondary dropdown-toggle btn-sm"
+                type="button"
+                id="dropdownMenuButton1"
+                data-bs-toggle="dropdown"
+                aria-expanded="false"
+              >
+                {otSeleccionada ? `OT: ${otSeleccionada.ot}` : "Seleccione una OT"}
+              </button>
+              <ul
+                className="dropdown-menu"
+                aria-labelledby="dropdownMenuButton1"
+                style={{ maxHeight: '200px', overflowY: 'auto' }}
+              >
+                {otsDisponibles.map((ot) => (
+                  <li key={ot.id_ot}>
+                    <button
+                      className="dropdown-item"
+                      onClick={() => {
+                        setOtSeleccionada(ot);
+                        setPaginaEquipos(1);
+                      }}
+                    >
+                      OT {ot.ot} - {ot.nombre}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
-        </div>
 
+          {esAdmin && (
+            <FormularioEquipo
+              registros={registros}
+              masivo={masivo}
+              actualizarCampo={actualizarCampo}
+              handlePasteEnCampo={handlePasteEnCampo}
+              setRegistros={setRegistros}
+              registroVacio={registroVacio}
+              setMasivo={setMasivo}
+            />
+          )}
+        </div>
+        
         {esAdmin && (
-          <FormularioEquipo
-            registros={registros}
-            masivo={masivo}
-            actualizarCampo={actualizarCampo}
-            handlePasteEnCampo={handlePasteEnCampo}
-            setRegistros={setRegistros}
-            registroVacio={registroVacio}
-            setMasivo={setMasivo}
-          />
+          <div className="card-footer text-muted">
+            <AccionesFormularioEquipo
+              masivo={masivo}
+              registrar={registrar}
+              limpiarCampos={limpiarCampos}
+              registros={registros}
+              setMasivo={setMasivo}
+              setRegistros={setRegistros}
+              registroVacio={registroVacio}
+            />
+          </div>
+        )}
+      
+        {otSeleccionada ? (
+          <>
+            <TablaEquipo
+              equipoList={equiposPaginados}
+              eliminarDatos={eliminarDatos}
+              esAdmin={esAdmin}
+              otSeleccionada={otSeleccionada}
+              onUpdateSuccess={cargarEquipos}
+            />
+            <PaginacionEquipo
+              paginaActual={paginaEquipos}
+              totalPaginas={totalPaginasEquipos}
+              setPaginaActual={setPaginaEquipos}
+            />
+          </>
+        ) : (
+          <div className="text-center my-4">
+            <span className="text-muted">Seleccione una OT para ver sus equipos</span>
+          </div>
         )}
       </div>
-      
-      {esAdmin && (
-        <div className="card-footer text-muted">
-          <AccionesFormularioEquipo
-            masivo={masivo}
-            registrar={registrar}
-            limpiarCampos={limpiarCampos}
-            registros={registros}
-            setMasivo={setMasivo}
-            setRegistros={setRegistros}
-            registroVacio={registroVacio}
-          />
-        </div>
-      )}
-      
-      {otSeleccionada ? (
-        <>
-          <TablaEquipo
-            equipoList={equiposPaginados}
-            eliminarDatos={eliminarDatos}
-            esAdmin={esAdmin}
-            otSeleccionada={otSeleccionada}
-            onUpdateSuccess={cargarEquipos}
-          />
-          <PaginacionEquipo
-            paginaActual={paginaEquipos}
-            totalPaginas={totalPaginasEquipos}
-            setPaginaActual={setPaginaEquipos}
-          />
-        </>
-      ) : (
-        <div className="text-center my-3">
-          <span className="text-muted">Seleccione una OT para ver sus equipos</span>
-        </div>
-      )}
     </div>
   );
 };

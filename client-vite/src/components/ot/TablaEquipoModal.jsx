@@ -36,14 +36,8 @@ const TablaEquipoModal = ({ equipoList, editarDatos, eliminarDatos, simple = fal
           modalEl.removeAttribute('aria-modal');
         }
       }
-      
       setTimeout(() => {
-        navigate('/reportes', { 
-          state: { 
-            equipoPreseleccionado: equipo,
-            otPreseleccionada: otData 
-          } 
-        });
+        navigate('/reportes', { state: { equipoPreseleccionado: equipo, otPreseleccionada: otData } });
       }, 50);
     };
 
@@ -52,22 +46,13 @@ const TablaEquipoModal = ({ equipoList, editarDatos, eliminarDatos, simple = fal
       if (modalElement) {
         const modalInstance = window.bootstrap.Modal.getInstance(modalElement);
         if (modalInstance) {
-          const handleHidden = () => {
-            modalElement.removeEventListener('hidden.bs.modal', handleHidden);
-            limpiarYNavegar();
-          };
+          const handleHidden = () => { modalElement.removeEventListener('hidden.bs.modal', handleHidden); limpiarYNavegar(); };
           modalElement.addEventListener('hidden.bs.modal', handleHidden);
-          
-          try {
-            modalInstance.hide();
-          } catch (e) {
-            limpiarYNavegar();
-          }
+          try { modalInstance.hide(); } catch (e) { limpiarYNavegar(); }
           return;
         }
       }
     }
-    
     limpiarYNavegar();
   };
 
@@ -77,29 +62,30 @@ const TablaEquipoModal = ({ equipoList, editarDatos, eliminarDatos, simple = fal
     return 'bg-info';
   };
 
+  const colWidths = {
+    nroEquipo: '70px', nombreEquipo: '25%',
+    presupuesto: '95px', costo: '95px', avance: '120px'
+  };
+
   return (
-    <table className="table table-bordered table-sm">
-      <thead>
-        <tr>
-          <th>Nro Equipo</th>
-          <th>Nombre Equipo</th>
-          <th>Presupuesto</th>
-          <th>Costo</th>
-          <th style={{ minWidth: 130 }}>% Avance</th>
-        </tr>
-      </thead>
-      <tbody>
-        {equipoList.length === 0 ? (
+    <div className="table-compact-wrap">
+      <table className="table table-bordered table-sm table-compact">
+        <thead>
           <tr>
-            <td colSpan={5} className="text-center">
-              No hay equipos registrados para esta OT.
-            </td>
+            <th style={{width: colWidths.nroEquipo}}>Nro Eq.</th>
+            <th style={{width: colWidths.nombreEquipo}}>Nombre Equipo</th>
+            <th style={{width: colWidths.presupuesto}}>Presupuesto</th>
+            <th style={{width: colWidths.costo}}>Costo</th>
+            <th style={{width: colWidths.avance}}>% Avance</th>
           </tr>
-        ) : (
-          equipoList.map((equipo, i) => {
+        </thead>
+        <tbody>
+          {equipoList.length === 0 ? (
+            <tr><td colSpan={5} className="text-center">No hay equipos registrados para esta OT.</td></tr>
+          ) : equipoList.map((equipo, i) => {
             const avance = calcularAvanceEquipo(equipo);
             return (
-              <tr key={i}>
+              <tr key={equipo.id_equipo ?? i}>
                 <td>{equipo.nro_equipo}</td>
                 <td>{equipo.nombre_equipo}</td>
                 <td className='text-end'>${fmt(equipo.presupuesto)}</td>
@@ -107,29 +93,21 @@ const TablaEquipoModal = ({ equipoList, editarDatos, eliminarDatos, simple = fal
                 <td>
                   <div className="d-flex align-items-center gap-2">
                     <div className="progress flex-grow-1" style={{ height: 16 }}>
-                      <div
-                        className={`progress-bar ${getColorClase(avance)}`}
-                        role="progressbar"
-                        style={{ width: `${avance}%` }}
-                      >
+                      <div className={`progress-bar ${getColorClase(avance)}`} role="progressbar" style={{ width: `${avance}%` }}>
                         {avance}%
                       </div>
                     </div>
-                    <button
-                      className="btn btn-sm btn-outline-primary py-0 px-1"
-                      onClick={() => cerrarModalYNavegar(equipo)}
-                      title="Ver detalle en Dashboard"
-                    >
+                    <button className="btn btn-sm btn-outline-primary btn-icon py-0 px-1" onClick={() => cerrarModalYNavegar(equipo)} title="Ver detalle en Dashboard">
                       <i className="bi bi-graph-up"></i>
                     </button>
                   </div>
                 </td>
               </tr>
             );
-          })
-        )}
-      </tbody>
-    </table>
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 };
 

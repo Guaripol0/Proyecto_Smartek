@@ -1,6 +1,5 @@
 import pool from "../../db.js";
 
-// Función helper para obtener iniciales desde nombre_usuario
 const getInicialesQuery = () => `
   COALESCE(
     CASE 
@@ -15,9 +14,9 @@ const getInicialesQuery = () => `
 `;
 
 export const create_componente = async (req, res) => {
-  const { registros, id_equipo } = req.body;
+  const { registros, id_equipo, tipo_componente = 'material' } = req.body;
   const usuario = req.user?.id_usuario || 1;
-  const tipo = "componente";
+  const tipoListado = tipo_componente === 'electrico' ? 'electrico' : 'componente';
 
   const client = await pool.connect();
   try {
@@ -25,7 +24,7 @@ export const create_componente = async (req, res) => {
 
     const result = await client.query(
       `SELECT id_listado FROM listado WHERE id_equipo = $1 AND tipo = $2 LIMIT 1`,
-      [id_equipo, tipo]
+      [id_equipo, tipoListado]
     );
 
     let id_listado;
@@ -34,21 +33,21 @@ export const create_componente = async (req, res) => {
     } else {
       const nuevoListado = await client.query(
         `INSERT INTO listado (id_equipo, tipo) VALUES ($1, $2) RETURNING id_listado`,
-        [id_equipo, tipo]
+        [id_equipo, tipoListado]
       );
       id_listado = nuevoListado.rows[0].id_listado;
     }
 
     for (const r of registros) {
       await client.query(
-        `INSERT INTO componente (pieza, categoria, uso, cantidad, unidad, material, conjunto, id_listado, ingresa)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [r.pieza, r.categoria, r.uso, r.cantidad, r.unidad, r.material, r.conjunto, id_listado, usuario]
+        `INSERT INTO componente (pieza, categoria, uso, cantidad, unidad, material, conjunto, marca, tipo_componente, id_listado, ingresa)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [r.pieza, r.categoria, r.uso, r.cantidad, r.unidad, r.material, r.conjunto, r.marca || null, tipo_componente, id_listado, usuario]
       );
     }
 
     await client.query("COMMIT");
-    res.status(200).send("Componentes registrados correctamente");
+    res.status(200).send(`${tipo_componente === 'electrico' ? 'Componentes eléctricos' : 'Componentes'} registrados correctamente`);
   } catch (err) {
     await client.query("ROLLBACK");
     console.error(err);
@@ -69,7 +68,7 @@ export const get_componentesByEquipoIdAll = async (req, res) => {
        FROM componente c
        JOIN listado l ON c.id_listado = l.id_listado
        LEFT JOIN usuario u ON c.ingresa = u.id_usuario
-       WHERE l.id_equipo = $1 AND l.tipo = $2
+       WHERE l.id_equipo = $1 AND l.tipo = $2 AND COALESCE(c.tipo_componente, 'material') = 'material'
        ORDER BY c.id_componente ASC`,
       [id_equipo, tipo]
     );
@@ -80,6 +79,30 @@ export const get_componentesByEquipoIdAll = async (req, res) => {
     res.status(500).send("Error al obtener componentes");
   }
 };
+
+export const get_electricosByEquipoIdAll = async (req, res) => {
+  const { id_equipo } = req.params;
+  const tipo = "electrico";
+
+  try {
+    const result = await pool.query(
+      `SELECT c.*, l.id_equipo,
+              ${getInicialesQuery()}
+       FROM componente c
+       JOIN listado l ON c.id_listado = l.id_listado
+       LEFT JOIN usuario u ON c.ingresa = u.id_usuario
+       WHERE l.id_equipo = $1 AND l.tipo = $2 AND c.tipo_componente = 'electrico'
+       ORDER BY c.id_componente ASC`,
+      [id_equipo, tipo]
+    );
+
+    res.status(200).json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error al obtener componentes eléctricos");
+  }
+};
+
 
 export const delete_componente = async (req, res) => {
   const { id_componente } = req.params;
@@ -96,12 +119,12 @@ export const delete_componente = async (req, res) => {
 
 export const update_componente = async (req, res) => {
   const { id_componente } = req.params;
-  const { pieza, categoria, uso, cantidad, unidad, material, conjunto } = req.body;
+  const { pieza, categoria, uso, cantidad, unidad, material, conjunto, marca } = req.body;
 
   try {
     await pool.query(
-      `UPDATE componente SET pieza = $1, categoria = $2, uso = $3, cantidad = $4, unidad = $5, material = $6, conjunto = $7 WHERE id_componente = $8`,
-      [pieza, categoria, uso, cantidad, unidad, material, conjunto, id_componente]
+      `UPDATE componente SET pieza = $1, categoria = $2, uso = $3, cantidad = $4, unidad = $5, material = $6, conjunto = $7, marca = $8 WHERE id_componente = $9`,
+      [pieza, categoria, uso, cantidad, unidad, material, conjunto, marca || null, id_componente]
     );
     res.status(200).send("Componente actualizado correctamente");
   } catch (err) {
@@ -119,7 +142,7 @@ export const get_conjuntosUnicosByEquipo = async (req, res) => {
       `SELECT DISTINCT c.conjunto
        FROM componente c
        JOIN listado l ON c.id_listado = l.id_listado
-       WHERE l.id_equipo = $1 AND l.tipo = $2
+       WHERE l.id_equipo = $1 AND l.tipo = $2 AND COALESCE(c.tipo_componente, 'material') = 'material'
        AND c.conjunto IS NOT NULL AND c.conjunto <> ''`,
       [id_equipo, tipo]
     );
@@ -129,6 +152,28 @@ export const get_conjuntosUnicosByEquipo = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).send("Error al obtener conjuntos únicos");
+  }
+};
+
+export const get_conjuntosUnicosElectricoByEquipo = async (req, res) => {
+  const { id_equipo } = req.params;
+  const tipo = "electrico";
+
+  try {
+    const result = await pool.query(
+      `SELECT DISTINCT c.conjunto
+       FROM componente c
+       JOIN listado l ON c.id_listado = l.id_listado
+       WHERE l.id_equipo = $1 AND l.tipo = $2 AND c.tipo_componente = 'electrico'
+       AND c.conjunto IS NOT NULL AND c.conjunto <> ''`,
+      [id_equipo, tipo]
+    );
+
+    const conjuntos = result.rows.map((r) => r.conjunto);
+    res.status(200).json(conjuntos);
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Error al obtener conjuntos únicos de eléctricos");
   }
 };
 

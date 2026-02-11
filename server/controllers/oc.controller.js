@@ -120,7 +120,15 @@ export const crearOC = async (req, res) => {
   const planchasTocadas = new Set();
   const client = await pool.connect();
   try {
-    const { id_proveedor, fecha_compra, num_cotizacion = null, items = [], dir_key: dir_key_raw = "coronel" } = req.body || {};
+    const { 
+      id_proveedor, 
+      fecha_compra, 
+      num_cotizacion = null, 
+      items = [], 
+      dir_key: dir_key_raw = "coronel",
+      usar_template_servicio = false 
+    } = req.body || {};
+    
     if (!id_proveedor || !fecha_compra || !Array.isArray(items) || items.length === 0) {
       return res.status(400).send("Faltan datos: id_proveedor, fecha_compra, items[]");
     }
@@ -227,6 +235,11 @@ export const crearOC = async (req, res) => {
 
         if (idsPmt.length) {
           for (const pmtId of idsPmt) {
+            await client.query(
+              `INSERT INTO oc_detalle_item (id_detalle, tipo, id_item, cantidad)
+               VALUES ($1, 'pmt', $2::int, $3)`,
+              [id_detalle, Number(pmtId), qty]
+            );
             await client.query(
               `SELECT recompute_estado_compra('pmt', $1::int)`,
               [Number(pmtId)]
@@ -359,12 +372,15 @@ export const crearOC = async (req, res) => {
       num_cotizacion,
       iva_rate
     };
+    
+    const templateVerToUse = usar_template_servicio ? CURRENT_TEMPLATE_VER_SERVICIO : CURRENT_TEMPLATE_VER;
+    
     await client.query(
       `UPDATE oc
       SET neto=$1, iva_rate=$2, iva_monto=$3, total=$4,
           dir_key=$5, template_ver=$6, snapshot=$7
       WHERE id_oc=$8`,
-      [sumNeto, iva_rate, iva_monto, total, dir_key, CURRENT_TEMPLATE_VER, snapshot, oc.id_oc]
+      [sumNeto, iva_rate, iva_monto, total, dir_key, templateVerToUse, snapshot, oc.id_oc]
     );
 
     await client.query("COMMIT");
@@ -889,9 +905,10 @@ export async function exportarOcPdf(req, res) {
       forma_pago: oc.proveedor_forma_pago
     };
 
-    const esServicioOImportacion = det.length > 0 && (det[0].tipo === 'servicio' || det[0].tipo === 'importacion');
-    const tplVer = oc.template_ver || (esServicioOImportacion ? CURRENT_TEMPLATE_VER_SERVICIO : CURRENT_TEMPLATE_VER);
+    const esTipoServicioOImportacion = det.length > 0 && (det[0].tipo === 'servicio' || det[0].tipo === 'importacion');
+    const tplVer = oc.template_ver || (esTipoServicioOImportacion ? CURRENT_TEMPLATE_VER_SERVICIO : CURRENT_TEMPLATE_VER);
     const tplPath = getTemplatePath(tplVer);
+    const usaTemplateSinKg = (tplVer === CURRENT_TEMPLATE_VER_SERVICIO);
 
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.readFile(tplPath);
@@ -916,9 +933,9 @@ export async function exportarOcPdf(req, res) {
     ws.getCell("B7").value = `Dirección de Despacho: ${despacho.linea1}`;
 
     const START_ROW = 14;           
-    const COLS = esServicioOImportacion
+    const COLS = usaTemplateSinKg
      ? ['A', 'B', 'C', 'D', 'E', 'F']
-     : ['A', 'B', 'C', 'D', 'E', 'F', 'G']; 
+     : ['A', 'B', 'C', 'D', 'E', 'F', 'G'];  
 
     const nItems = det.length;
     const extra = Math.max(nItems - 1, 0);
@@ -936,6 +953,14 @@ export async function exportarOcPdf(req, res) {
 
     const qtyFmt = ws.getCell(`C${START_ROW}`).numFmt || '#,##0';
     const moneyFmt = ws.getCell(`D${START_ROW}`).numFmt || '#,##0';
+
+    const calcRowHeight = (text, baseHeight = 15, charPerLine = 50) => {
+      if (!text) return baseHeight;
+      const textLen = String(text).length;
+      const lines = Math.ceil(textLen / charPerLine);
+      return Math.min(80, Math.max(baseHeight, lines * 13));
+    };
+
 
     let row = START_ROW;
     det.forEach((it, idx) => {
@@ -958,7 +983,10 @@ export async function exportarOcPdf(req, res) {
       const otEq = (otClean && eqNum) ? `${otClean} - ${eqNum}` : (otClean || eqNum || "");
 
       const r = ws.getRow(row);
-      if (templateHeight) r.height = templateHeight;
+
+      const dynamicHeight = calcRowHeight(desc, templateHeight || 15, 50);
+      r.height = dynamicHeight;
+      
       for (const c of COLS) {
         const cell = ws.getCell(`${c}${row}`);
         cell.style = deepClone(tplStyle[c]);  
@@ -967,23 +995,32 @@ export async function exportarOcPdf(req, res) {
       ws.getCell(`C${row}`).numFmt = qtyFmt;
       ws.getCell(`D${row}`).numFmt = moneyFmt;
       ws.getCell(`E${row}`).numFmt = moneyFmt;
-      if (precioPorKilo != null) ws.getCell(`F${row}`).numFmt = moneyFmt;
+      
       const descCell = ws.getCell(`B${row}`);
-      descCell.alignment = { ...(descCell.alignment || {}), wrapText: true, vertical: 'middle' };
+      descCell.alignment = { 
+        wrapText: true, 
+        vertical: 'middle',
+        horizontal: 'left'
+      };
 
       ws.getCell(`A${row}`).value = idx + 1;   
       ws.getCell(`B${row}`).value = desc;      
       ws.getCell(`C${row}`).value = qty;       
       ws.getCell(`D${row}`).value = pu;        
       ws.getCell(`E${row}`).value = pt;    
-      if (esServicioOImportacion){
-        ws.getCell(`F${row}`).value = otEq;
+      
+      if (usaTemplateSinKg) {
+        const otEqCell = ws.getCell(`F${row}`);
+        otEqCell.value = otEq;
+        otEqCell.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' };
       } else {
-        if (precioPorKilo != null){
+        if (precioPorKilo != null) {
           ws.getCell(`F${row}`).numFmt = moneyFmt;
           ws.getCell(`F${row}`).value = precioPorKilo;
         }
-        ws.getCell(`G${row}`).value = otEq;    
+        const otEqCellG = ws.getCell(`G${row}`);
+        otEqCellG.value = otEq;
+        otEqCellG.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' };
       }
 
       row++;
@@ -1005,7 +1042,7 @@ export async function exportarOcPdf(req, res) {
     ws.getCell(`A${foot + 1}`).value = `Incluir N° de OC en Factura`;
     ws.getCell(`A${foot + 2}`).value = `Según Cotización N° ${oc.num_cotizacion || "-"}`;
 
-    const lastCol = esServicioOImportacion ? 'F' : 'G';
+    const lastCol = usaTemplateSinKg ? 'F' : 'G';
     const lastRowForPrint = Math.max(T + 4, 40);
     ws.pageSetup.printArea = `A1:${lastCol}${lastRowForPrint}`;
 
@@ -1064,12 +1101,23 @@ export async function listarOCs(req, res) {
     if (req.query.proveedor) add("o.id_proveedor = $?", Number(req.query.proveedor));
     if (req.query.estado) add("o.estado = $?", String(req.query.estado));
     if (req.query.search) add("(o.numero_oc ILIKE $? OR o.num_cotizacion ILIKE $?)", `%${req.query.search}%`);
+    
     if (req.query.ot) {
       const otSearch = String(req.query.ot).trim();
       add("EXISTS (SELECT 1 FROM oc_detalle d2 WHERE d2.id_oc = o.id_oc AND d2.ot ILIKE $?)", `%${otSearch}%`);
     }
+    
+    if (req.query.equipo) {
+      const equipoSearch = String(req.query.equipo).trim();
+      add("EXISTS (SELECT 1 FROM oc_detalle d4 WHERE d4.id_oc = o.id_oc AND d4.equipo ILIKE $?)", `%${equipoSearch}%`);
+    }
+    
     if (req.query.tipo && ['material', 'servicio', 'importacion'].includes(req.query.tipo)){
       add("EXISTS (SELECT 1 FROM oc_detalle WHERE id_oc = o.id_oc AND tipo = $?)", req.query.tipo);
+    }
+    
+    if (req.query.categoria) {
+      add("EXISTS (SELECT 1 FROM oc_detalle d3 WHERE d3.id_oc = o.id_oc AND d3.categoria = $?)", req.query.categoria);
     }
 
     const W = where.length ? `WHERE ${where.join(' AND ')}` : "";

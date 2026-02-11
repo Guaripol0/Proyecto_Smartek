@@ -3,7 +3,7 @@ import { handlePasteEnCampo } from './FuncionesPMT';
 
 const camposConfig = [
   { key: 'marca', label: 'Marca', flex: 1 },
-  { key: 'conjunto', label: 'Conjunto', flex: 1 },
+  { key: 'conjunto', label: 'Conj.', flex: 1 },
   { key: 'plano', label: 'Plano', flex: 1 },
   { key: 'material', label: 'Mat.', flex: 0.6 },
   { key: 'proceso', label: 'Proceso', flex: 1.2 },

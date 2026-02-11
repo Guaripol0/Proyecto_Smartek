@@ -168,49 +168,50 @@ const Ot = ({ onVerEquipos }) => {
   };
 
   return (
-    <div className="card text-center">
-      <div className="card-header">
-        <h5 className="card-title">Gestión de OTs</h5>
-      </div>
-
-      <div className="card-body">
-        <h5 className="card-title">Registro de OTs</h5>
-        {esAdmin && (
-          <FormularioOT
-            registros={registros}
-            masivo={masivo}
-            actualizarCampo={actualizarCampo}
-            handlePasteEnCampo={handlePasteEnCampo}
-            setRegistros={setRegistros}
-            registroVacio={registroVacio}
-            setMasivo={setMasivo}
-          />
-        )}
-      </div>
-
-      {esAdmin && (
-        <div className="card-footer text-muted">
-          <AccionesFormularioOT
-            masivo={masivo}
-            registrar={registrar}
-            limpiarCampos={limpiarCampos}
-            registros={registros}
-            setMasivo={setMasivo}
-            setRegistros={setRegistros}
-            registroVacio={registroVacio}
-          />
+    <div className="container mt-2">
+      <div className="card shadow">
+        {/* Header unificado */}
+        <div className="card-header">
+          <h5 className="my-0 mb-3 font-weight-normal">Gestión de OTs</h5>
+          
+          {esAdmin && (
+            <>
+              <FormularioOT
+                registros={registros}
+                masivo={masivo}
+                actualizarCampo={actualizarCampo}
+                handlePasteEnCampo={handlePasteEnCampo}
+                setRegistros={setRegistros}
+                registroVacio={registroVacio}
+                setMasivo={setMasivo}
+              />
+            </>
+          )}
         </div>
-      )}
-      
-      <div className="row my-3">
-        <div className="col-md-8 offset-md-2">
+
+        {esAdmin && (
+          <div className="card-footer text-muted">
+            <AccionesFormularioOT
+              masivo={masivo}
+              registrar={registrar}
+              limpiarCampos={limpiarCampos}
+              registros={registros}
+              setMasivo={setMasivo}
+              setRegistros={setRegistros}
+              registroVacio={registroVacio}
+            />
+          </div>
+        )}
+        
+        {/* Barra de búsqueda */}
+        <div className="px-3 py-3">
           <div className="d-flex gap-2 align-items-center">
-            <label className='me-2'>Búsqueda: </label>
+            <label className='me-2 mb-0'>Búsqueda: </label>
             <select
               id="filtroEstado"
               name="filtroEstado"
               className="form-select form-select-sm"
-              style={{ maxWidth: "200px" }}
+              style={{ maxWidth: "150px" }}
               value={filtroEstado}
               onChange={(e) => {
                 setFiltroEstado(e.target.value);
@@ -233,21 +234,21 @@ const Ot = ({ onVerEquipos }) => {
             />
           </div>
         </div>
+
+        <TablaOT
+          OTList={OTList}
+          eliminarDatos={eliminarDatos}
+          esAdmin={esAdmin}
+          onVerEquipos={onVerEquipos}
+          onUpdateSuccess={buscarOT}
+        />
+
+        <PaginacionOT
+          paginaActual={paginaActual}
+          totalPaginas={totalPaginas}
+          setPaginaActual={setPaginaActual}
+        />
       </div>
-
-      <TablaOT
-        OTList={OTList}
-        eliminarDatos={eliminarDatos}
-        esAdmin={esAdmin}
-        onVerEquipos={onVerEquipos}
-        onUpdateSuccess={buscarOT}
-      />
-
-      <PaginacionOT
-        paginaActual={paginaActual}
-        totalPaginas={totalPaginas}
-        setPaginaActual={setPaginaActual}
-      />
     </div>
   );
 };

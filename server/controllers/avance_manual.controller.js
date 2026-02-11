@@ -1,6 +1,5 @@
 import pool from "../db.js";
 
-// Obtener avance manual de un equipo específico
 export const getAvanceManualByEquipo = async (req, res) => {
     const { id_equipo } = req.params;
 
@@ -13,7 +12,6 @@ export const getAvanceManualByEquipo = async (req, res) => {
         );
 
         if (result.rows.length === 0) {
-            // Si no existe, devolver valores por defecto
             return res.json({
                 id_equipo: parseInt(id_equipo),
                 estructura: 0,
@@ -31,7 +29,6 @@ export const getAvanceManualByEquipo = async (req, res) => {
     }
 };
 
-// Obtener avance manual de múltiples equipos (por IDs)
 export const getAvanceManualByEquipos = async (req, res) => {
     const { equipos } = req.query;
 
@@ -53,13 +50,11 @@ export const getAvanceManualByEquipos = async (req, res) => {
             [equipoIds]
         );
 
-        // Crear un mapa con los resultados
         const avanceMap = {};
         result.rows.forEach(row => {
             avanceMap[row.id_equipo] = row;
         });
 
-        // Completar con valores por defecto para equipos sin registro
         equipoIds.forEach(id => {
             if (!avanceMap[id]) {
                 avanceMap[id] = {
@@ -80,7 +75,6 @@ export const getAvanceManualByEquipos = async (req, res) => {
     }
 };
 
-// Obtener avance manual de todos los equipos de una OT
 export const getAvanceManualByOT = async (req, res) => {
     const { id_ot } = req.params;
 
@@ -96,7 +90,6 @@ export const getAvanceManualByOT = async (req, res) => {
             [id_ot]
         );
 
-        // Mapear resultados, usando valores por defecto si no hay registro
         const avances = result.rows.map(row => ({
             id_equipo: row.id_equipo,
             nro_equipo: row.nro_equipo,
@@ -115,13 +108,11 @@ export const getAvanceManualByOT = async (req, res) => {
     }
 };
 
-// Guardar/Actualizar avance manual de un equipo (upsert)
 export const upsertAvanceManual = async (req, res) => {
     const { id_equipo } = req.params;
     const { estructura, integracion, electrico } = req.body;
-    const id_usuario = req.userId; // Viene del middleware de autenticación
+    const id_usuario = req.userId; 
 
-    // Validar valores
     const validarPorcentaje = (valor) => {
         const num = parseFloat(valor);
         if (isNaN(num)) return 0;
@@ -133,7 +124,6 @@ export const upsertAvanceManual = async (req, res) => {
     const electricoVal = validarPorcentaje(electrico);
 
     try {
-        // Verificar que el equipo existe
         const equipoCheck = await pool.query(
             'SELECT id_equipo FROM equipo WHERE id_equipo = $1',
             [id_equipo]
@@ -143,7 +133,6 @@ export const upsertAvanceManual = async (req, res) => {
             return res.status(404).json({ error: 'Equipo no encontrado' });
         }
 
-        // Upsert: insertar o actualizar
         const result = await pool.query(
             `INSERT INTO avance_manual (id_equipo, estructura, integracion, electrico, updated_by)
              VALUES ($1, $2, $3, $4, $5)
@@ -165,9 +154,8 @@ export const upsertAvanceManual = async (req, res) => {
     }
 };
 
-// Guardar/Actualizar avance manual de múltiples equipos a la vez
 export const upsertAvanceManualBulk = async (req, res) => {
-    const { avances } = req.body; // Array de { id_equipo, estructura, integracion, electrico }
+    const { avances } = req.body;
     const id_usuario = req.userId;
 
     if (!Array.isArray(avances) || avances.length === 0) {
@@ -230,7 +218,6 @@ export const upsertAvanceManualBulk = async (req, res) => {
     }
 };
 
-// Eliminar avance manual de un equipo (resetear a valores por defecto)
 export const deleteAvanceManual = async (req, res) => {
     const { id_equipo } = req.params;
 

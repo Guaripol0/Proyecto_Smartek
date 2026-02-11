@@ -24,6 +24,7 @@ import proveedorRoutes from './routes/proveedor.routes.js';
 import cotizPlanchasRoutes from './routes/cotiz_planchas.routes.js';
 import hhRoutes from './routes/hh.routes.js';
 import reportesRoutes from "./routes/reportes.routes.js";
+import avanceManualRoutes from "./routes/avance_manual.routes.js"
 
 
 const app = express();
@@ -58,6 +59,7 @@ app.use('/proveedor', proveedorRoutes);
 app.use('/cotizacion', cotizPlanchasRoutes);
 app.use('/hh', hhRoutes);
 app.use('/reportes', reportesRoutes);
+app.use('/avance-manual', avanceManualRoutes);
 
 
 // Serve frontend en producción

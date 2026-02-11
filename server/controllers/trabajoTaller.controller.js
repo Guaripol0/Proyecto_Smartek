@@ -115,7 +115,7 @@ export const upsertTrabajo = async (req, res) => {
             JOIN trabajo_taller tt ON tt.id_trabajo = ttu.trabajo_id
             WHERE tt.usuario_taller_id = $1
             AND tt.area = $2
-            AND tt.estado = 'completado
+            AND tt.estado = 'completado'
             AND tti.ot_id = $3
             AND tti.equipo_id = $4
             AND (tti.todos_conjuntos = TRUE OR tti.conjunto = $5)`,

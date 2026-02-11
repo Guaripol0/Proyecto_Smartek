@@ -10,6 +10,21 @@ const toNumberSafe = (v) => {
 	return Number.isFinite(n) ? n : null;
 }
 
+const TIPOS_MATERIAL = {
+	ACERO: { key: "Acero", label: "PMT (Acero)", categorias: ["Perfil Acero", "Acero Redondo", "Plancha Acero", "Acero"] },
+	COMPONENTE: { key: "Componente", label: "Componentes", categorias: ["Componente"] },
+	PERNO: { key: "Perno", label: "Pernos", categorias: ["Pernos"] },
+	ELECTRICO: { key: "Electrico", label: "Eléctrico", categorias: ["Eléctrico"] },
+};
+
+const getTipoGrupo = (row) => {
+	if (row.tipo === "Acero") return "Acero";
+	if (row.tipo === "Componente") return "Componente";
+	if (row.tipo === "Perno") return "Perno";
+	if (row.tipo === "Electrico" || row.categoria === "Eléctrico") return "Electrico";
+	return row.tipo;
+};
+
 const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 	const [otsDisponibles, setOtsDisponibles] = useState([]);
 	const [equiposPorOt, setEquiposPorOt] = useState({});
@@ -23,6 +38,8 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 	const [rows, setRows] = useState([]);
 	const [selectedKeys, setSelectedKeys] = useState(new Set());
 
+	const [filtroTipoMaterial, setFiltroTipoMaterial] = useState(""); 
+	const [filtroEquipo, setFiltroEquipo] = useState(""); 
 	const IVA_RATE = 0.19;
 
 	useEffect(() => {
@@ -79,7 +96,6 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 		return "Acero";
 	};
 
-	// Función para obtener todos los datos (reemplaza fetchPaged)
 	const fetchAll = async (endpoint) => {
 		const { data } = await api.get(endpoint);
 		return data || [];
@@ -103,9 +119,43 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 		});
 	};
 
+	const equiposSeleccionados = useMemo(() => {
+		const equipos = [];
+		for (const combo of combinaciones) {
+			if (combo.equipo) {
+				equipos.push({
+					id_equipo: combo.equipo.value,
+					label: combo.equipo.label,
+					ot: combo.ot?.label || ""
+				});
+			}
+		}
+		return equipos;
+	}, [combinaciones]);
+
+	const rowsFiltradas = useMemo(() => {
+		let resultado = rows;
+
+		if (filtroEquipo) {
+			const idEquipo = Number(filtroEquipo);
+			resultado = resultado.filter(r => {
+				const combo = combinaciones.find(c => c.equipo?.value === idEquipo);
+				return combo && r.equipo === combo.equipo.label;
+			});
+		}
+
+		if (filtroTipoMaterial) {
+			resultado = resultado.filter(r => getTipoGrupo(r) === filtroTipoMaterial);
+		}
+
+		return resultado;
+	}, [rows, filtroEquipo, filtroTipoMaterial, combinaciones]);
+
 	const generarTablaOC = async () => {
 		setLoading(true);
 		setSelectedKeys(new Set());
+		setFiltroEquipo("");
+		setFiltroTipoMaterial("");
 
 		try {
 			const equiposSel = combinaciones.map(c => c?.equipo?.value).filter(Boolean);
@@ -126,11 +176,11 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 				const otObj = combo?.ot;
 				const equipoObj = combo?.equipo;
 
-				// Usar endpoints /all en lugar de /paged
-				const [pmt, componentes, pernos] = await Promise.all([
+				const [pmt, componentes, pernos, electricos] = await Promise.all([
 					fetchAll(`/listado/pmt/${id_equipo}/all`),
 					fetchAll(`/listado/componentes/${id_equipo}/all`),
 					fetchAll(`/listado/pernos/${id_equipo}/all`),
+					fetchAll(`/listado/electricos/${id_equipo}/all`),
 				]);
 
 				const [mapCompradoPmt, mapCompradoPlancha, mapCompradoComponente, mapCompradoPerno] = await Promise.all([
@@ -161,6 +211,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					pmt,
 					componentes,
 					pernos,
+					electricos,
 				});
 			}
 
@@ -267,25 +318,54 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 						const anyId = firstId(c, ["id", "id_componente", "id_listado_componente"]) ?? `${r.id_equipo}-COMP-${i}`;
 						const listIdComp = firstId(c, ["id_listado", "id_listado_componente"]);
 						const cantidadRequerida = Number(c?.cantidad ?? 1);
-						const yaComprado = Number(mapComprado[String(anyId)]|| 0);
+						const yaComprado = Number(mapComprado[String(anyId)] || 0);
 						const pendiente = Math.max(0, cantidadRequerida - yaComprado);
 
 						if (pendiente <= 0) return;
-
 
 						compRows.push({
 							key: `OC-COMP|${r.id_equipo}|${anyId}${listIdComp ? `|L${listIdComp}` : ""}`,
 							ot: r.ot,
 							equipo: r.equipo,
 							tipo: "Componente",
-							categoria: c?.categoria ?? c?.uso ?? "",
-							mat_o_caract: `${c?.material ?? ""} /  ${c?.caracteristicas ?? c?.especificacion ?? ""}`.replace(/\ $/, ""),
+							categoria: c?.categoria ?? c?.uso ?? "Componente",
+							mat_o_caract: c?.material ?? "",
 							cantidad: pendiente,
 							unidad: c?.unidad ?? "",
 							precio_unit: "",
 							precio_total: "",
-							kg_total: "",
-							precio_kg: "",
+							ops: [{ table: "componente", id: anyId }],
+							cantidad_original: pendiente,
+						});
+					});
+			}
+
+			const electricoRows = [];
+			for (const r of resultados) {
+				const mapComprado = compradoComponentePorEquipo.get(r.id_equipo) || {};
+				const elegible = (s) => s === 'En cotización' || s === 'Compra Incompleta';
+				(r.electricos || [])
+					.filter(x => elegible(x?.estado_compra))
+					.forEach((c, i) => {
+						const anyId = firstId(c, ["id", "id_componente", "id_listado_componente"]) ?? `${r.id_equipo}-ELEC-${i}`;
+						const listIdComp = firstId(c, ["id_listado", "id_listado_componente"]);
+						const cantidadRequerida = Number(c?.cantidad ?? 1);
+						const yaComprado = Number(mapComprado[String(anyId)] || 0);
+						const pendiente = Math.max(0, cantidadRequerida - yaComprado);
+
+						if (pendiente <= 0) return;
+
+						electricoRows.push({
+							key: `OC-ELEC|${r.id_equipo}|${anyId}${listIdComp ? `|L${listIdComp}` : ""}`,
+							ot: r.ot,
+							equipo: r.equipo,
+							tipo: "Electrico",
+							categoria: "Eléctrico",
+							mat_o_caract: c?.material ?? "",
+							cantidad: pendiente,
+							unidad: c?.unidad ?? "",
+							precio_unit: "",
+							precio_total: "",
 							ops: [{ table: "componente", id: anyId }],
 							cantidad_original: pendiente,
 						});
@@ -310,8 +390,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 						const cantidadRequerida = Number(pe?.cantidad ?? 1);
 						const yaComprado = Number(mapComprado[String(pernoIdNum)] || 0);
 						const pendiente = Math.max(0, cantidadRequerida - yaComprado);
-						if(pendiente <= 0) return;
-
+						if (pendiente <= 0) return;
 
 						pernosRows.push({
 							key: `OC-PERN|${r.id_equipo}|${pernoIdNum ?? `GEN-${i}`}`,
@@ -324,8 +403,6 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 							unidad: "",
 							precio_unit: "",
 							precio_total: "",
-							kg_total: "",
-							precio_kg: "",
 							ops: pernoIdNum ? [{ table: "pernos", id: pernoIdNum }] : [],
 							id_pernos: pernoIdNum,
 							cantidad_original: pendiente,
@@ -383,6 +460,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 						...pmtFMRows,
 						...pmtsOtros,
 						...compRows,
+						...electricoRows,
 						...pernosRows,
 						...planchasRows,
 					])
@@ -471,8 +549,8 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 	const clearSelection = () => setSelectedKeys(new Set());
 
 	const seleccionadas = useMemo(
-		() => rows.filter(r => selectedKeys.has(r.key)),
-		[rows, selectedKeys]
+		() => rowsFiltradas.filter(r => selectedKeys.has(r.key)),
+		[rowsFiltradas, selectedKeys]
 	);
 
 	const totalSeleccion = useMemo(
@@ -483,6 +561,23 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 	const netoSel = totalSeleccion;
 	const ivaSel = Math.round(netoSel * IVA_RATE);
 	const totalSel = netoSel + ivaSel;
+
+	const tiposMezclados = useMemo(() => {
+		if (seleccionadas.length === 0) return null;
+		const tipos = new Set(seleccionadas.map(r => getTipoGrupo(r)));
+		if (tipos.size > 1) {
+			return Array.from(tipos);
+		}
+		return null;
+	}, [seleccionadas]);
+
+	const tipoOCSeleccionada = useMemo(() => {
+		if (seleccionadas.length === 0) return null;
+		const primerTipo = getTipoGrupo(seleccionadas[0]);
+		return primerTipo;
+	}, [seleccionadas]);
+
+	const mostrarColumnaKG = tipoOCSeleccionada === "Acero" || tipoOCSeleccionada === null;
 
 	const generarOC = async () => {
 		if (generatingOC) return;
@@ -496,10 +591,23 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			return;
 		}
 		if (seleccionadas.length === 0) {
-			await	Swal.fire({
+			await Swal.fire({
 				icon: 'warning',
 				title: 'Sin items seleccionados',
 				text: 'Selecciona al menos un ítem para generar la OC.'
+			});
+			return;
+		}
+
+		if (tiposMezclados) {
+			await Swal.fire({
+				icon: 'error',
+				title: 'Tipos de material mezclados',
+				html: `No se pueden mezclar diferentes tipos de materiales en una misma OC.<br><br>
+					<strong>Tipos seleccionados:</strong><br>
+					${tiposMezclados.map(t => `• ${TIPOS_MATERIAL[t.toUpperCase()]?.label || t}`).join('<br>')}
+					<br><br>
+					Por favor, selecciona solo un tipo de material y genera OCs separadas para cada tipo.`,
 			});
 			return;
 		}
@@ -544,6 +652,21 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					return;
 				}
 			}
+			if (r.tipo === "Acero") {
+				const kgTotal = toNumberSafe(r.kg_total);
+				const precioKg = toNumberSafe(r.precio_kg);
+				if (kgTotal == null || kgTotal <= 0) {
+					await Swal.fire({
+						icon: 'error',
+						title: 'Falta Kg Total',
+						html: `<p>El material de acero:</p>
+							   <p><b>"${r.mat_o_caract || 'Sin descripción'}"</b></p>
+							   <p>No tiene <b>Kg Total</b> ingresado.</p>
+							   <p class="text-muted small">Este campo es obligatorio para materiales PMT/Acero y se usa para calcular el $/Kg.</p>`,
+					});
+					return;
+				}
+			}
 		}
 
 		const norm = (v) => (toNumberSafe(v) ?? 0);
@@ -553,7 +676,8 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			const tipoPayload =
 				r.tipo === "Perno" ? "perno" :
 					r.tipo === "Componente" ? "componente" :
-						"pmt";
+						r.tipo === "Electrico" ? "componente" :
+							"pmt";
 
 			const idsAsociados =
 				r._isPMTGroup ? (r.ops || []).map(op => Number(op.id)) :
@@ -563,6 +687,8 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			const idItem = (r._isPMTGroup || esPlancha)
 				? null
 				: (r.ops?.[0]?.id ?? null);
+
+			const esAcero = r.tipo === "Acero";
 
 			return {
 				tipo: tipoPayload,
@@ -576,8 +702,8 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 				cantidad: norm(r.cantidad),
 				precio_unit: toNumberSafe(r.precio_unit) ?? (norm(r.precio_total) / (norm(r.cantidad) || 1)),
 				precio_total: norm(r.precio_total) || (norm(r.precio_unit) * norm(r.cantidad)),
-				kg_total: r.tipo === "Acero" ? toNumberSafe(r.kg_total) : null,
-				precio_kg: r.tipo === "Acero" ? toNumberSafe(r.precio_kg) : null,
+				kg_total: esAcero ? toNumberSafe(r.kg_total) : null,
+				precio_kg: esAcero ? toNumberSafe(r.precio_kg) : null,
 				ancho_mm: esPlancha ? toNumberSafe(r.ancho_mm) : null,
 				alto_mm: esPlancha ? toNumberSafe(r.alto_mm) : null,
 				espesor_label: esPlancha ? (r.espesor_label || null) : null,
@@ -591,8 +717,8 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			num_cotizacion: numCotizacion,
 			dir_key: dirKey,
 			items,
+			usar_template_servicio: tipoOCSeleccionada !== "Acero",
 		};
-
 
 		setGeneratingOC(true);
 
@@ -658,11 +784,20 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 		}
 	};
 
+	const conteosPorTipo = useMemo(() => {
+		const conteos = { Acero: 0, Componente: 0, Perno: 0, Electrico: 0 };
+		for (const r of rows) {
+			const tipo = getTipoGrupo(r);
+			if (conteos[tipo] !== undefined) conteos[tipo]++;
+		}
+		return conteos;
+	}, [rows]);
+
 	return (
 		<>
 			<div className="row g-3 mb-3">
 				<div className="col-md-4">
-					<label className="form-laber">Proveedor *</label>
+					<label className="form-label">Proveedor *</label>
 					<div className="input-group input-group-sm">
 						<select
 							className="form-select form-select-sm"
@@ -772,6 +907,8 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					onClick={() => {
 						setRows([]);
 						setSelectedKeys(new Set());
+						setFiltroEquipo("");
+						setFiltroTipoMaterial("");
 					}}
 				>
 					Limpiar
@@ -785,13 +922,81 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 				</button>
 			</div>
 
+			{rows.length > 0 && (
+				<div className="row g-2 mb-2 align-items-end">
+					<div className="col-auto">
+						<label className="form-label mb-1 small">Filtrar por Equipo</label>
+						<select
+							className="form-select form-select-sm"
+							value={filtroEquipo}
+							onChange={(e) => {
+								setFiltroEquipo(e.target.value);
+								setSelectedKeys(new Set());
+							}}
+						>
+							<option value="">— Todos los equipos —</option>
+							{equiposSeleccionados.map(eq => (
+								<option key={eq.id_equipo} value={eq.id_equipo}>
+									{eq.ot} / {eq.label}
+								</option>
+							))}
+						</select>
+					</div>
+					<div className="col-auto">
+						<label className="form-label mb-1 small">Filtrar por Tipo Material</label>
+						<select
+							className="form-select form-select-sm"
+							value={filtroTipoMaterial}
+							onChange={(e) => {
+								setFiltroTipoMaterial(e.target.value);
+								setSelectedKeys(new Set());
+							}}
+						>
+							<option value="">— Todos los tipos —</option>
+							{conteosPorTipo.Acero > 0 && <option value="Acero">PMT / Acero ({conteosPorTipo.Acero})</option>}
+							{conteosPorTipo.Componente > 0 && <option value="Componente">Componentes ({conteosPorTipo.Componente})</option>}
+							{conteosPorTipo.Perno > 0 && <option value="Perno">Pernos ({conteosPorTipo.Perno})</option>}
+							{conteosPorTipo.Electrico > 0 && <option value="Electrico">Eléctrico ({conteosPorTipo.Electrico})</option>}
+						</select>
+					</div>
+					{(filtroEquipo || filtroTipoMaterial) && (
+						<div className="col-auto">
+							<button
+								className="btn btn-outline-secondary btn-sm"
+								onClick={() => {
+									setFiltroEquipo("");
+									setFiltroTipoMaterial("");
+								}}
+							>
+								Limpiar filtros
+							</button>
+						</div>
+					)}
+					<div className="col-auto ms-auto">
+						<small className="text-muted">
+							{rowsFiltradas.length} de {rows.length} items
+						</small>
+					</div>
+				</div>
+			)}
+
+			{tiposMezclados && (
+				<div className="alert alert-warning py-2 mb-2">
+					<small>
+						<strong>⚠️ Tipos mezclados:</strong> Has seleccionado items de diferentes tipos 
+						({tiposMezclados.join(", ")}). Debes generar OCs separadas por tipo.
+					</small>
+				</div>
+			)}
+
 			<TablaOrdenesCompra
-				rows={rows}
+				rows={rowsFiltradas}
 				loading={loading}
 				selectedKeys={selectedKeys}
 				onSelectionChange={setSelectedKeys}
 				onFieldChange={setRowField}
 				totalSeleccion={totalSeleccion}
+				mostrarColumnaKG={mostrarColumnaKG && filtroTipoMaterial !== "Componente" && filtroTipoMaterial !== "Perno" && filtroTipoMaterial !== "Electrico"}
 			/>
 
 			<div className="d-flex justify-content-end gap-4 mt-2">
@@ -804,7 +1009,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 				<button
 					className="btn btn-success"
 					onClick={generarOC}
-					disabled={selectedKeys.size === 0 || generatingOC}
+					disabled={selectedKeys.size === 0 || generatingOC || tiposMezclados}
 				>
 					{generatingOC ? "Generando Orden" : "Generar Orden de Compra"}
 				</button>
