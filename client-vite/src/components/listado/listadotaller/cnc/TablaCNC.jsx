@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { api } from "../../../../context/api";
+import "../../../../css/Tables.css"
 
 const TablaCNC = ({ pmtData = [], onLocalUpdate, esTaller }) => {
   const rows = Array.isArray(pmtData) ? pmtData : [];
@@ -89,7 +90,13 @@ const TablaCNC = ({ pmtData = [], onLocalUpdate, esTaller }) => {
                   </button>
                 </div>
               </td>
-              <td className={pmt.listo ? "estado-listo" : "estado-pendiente"}>
+              <td 
+                className="text-center"
+                style={{ 
+                  color: pmt.listo ? '#198754' : '#dc3545', 
+                  fontWeight: pmt.listo ? 600 : 500 
+                }}
+              >
                 {pmt.listo ? "Listo" : "Pendiente"}
               </td>
             </tr>
