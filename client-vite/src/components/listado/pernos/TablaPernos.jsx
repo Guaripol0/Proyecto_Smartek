@@ -22,7 +22,7 @@ const TablaPernos = ({ pernosPaginados, eliminarPernos, onDeleteSuccess }) => {
 	const guardarEdicion = async () => {
 		setGuardando(true);
 		try {
-			await api.put(`/listado/perno/update/${editandoId}`, datosEdicion);
+			await api.put(`/listado/pernos/update/${editandoId}`, datosEdicion);
 			Swal.fire({ icon: 'success', title: 'Perno actualizado', timer: 1200, showConfirmButton: false });
 			setEditandoId(null); setDatosEdicion({});
 			if (onDeleteSuccess) onDeleteSuccess();
