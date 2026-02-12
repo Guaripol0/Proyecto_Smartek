@@ -23,29 +23,24 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
   const lastSigRef = useRef("");
   const [reloadPMT, setReloadPMT] = useState({ sierra1: 0, sierra2: 0 });
 
-  // Socket URL: usar variable específica o construir desde la base
-  // En producción, el socket suele estar en la raíz del dominio, no en /api
+
   const getSocketUrl = () => {
-    // 1. Variable específica para socket (recomendado)
     if (import.meta.env.VITE_SOCKET_URL) {
       return import.meta.env.VITE_SOCKET_URL;
     }
     
-    // 2. Extraer origen de la API base
     const apiBase = import.meta.env.VITE_API_BASE || api?.defaults?.baseURL || '';
     
-    // Si es una URL completa, extraer solo el origen (sin /api)
     try {
       const url = new URL(apiBase, window.location.origin);
-      return url.origin; // Solo el origen, sin path
+      return url.origin;
     } catch {
-      // Si es relativa o no parseable, usar el origen actual
       return window.location.origin;
     }
   };
 
   const SOCKET_URL = getSocketUrl();
-  const socketEnabledRef = useRef(true); // Para desactivar si falla mucho
+  const socketEnabledRef = useRef(true);
 
   const signTrabajos = (trabajos = []) => {
     return trabajos
@@ -98,25 +93,34 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
   const mapTrabajosToEstado = (trabajos) => {
     const base = { sierra1: crearBase(), sierra2: crearBase(), CNC: crearBase() };
+    const seen = new Set();
+  
     for (const pack of trabajos || []) {
       const area = pack.trabajo.area;
       const destino = base[area];
       if (!destino) continue;
-
-      const combos = pack.items.map(it => ({
+  
+      if (seen.has(area)) continue;
+      seen.add(area);
+  
+      const combos = (pack.items || []).map(it => ({
         ot: { value: it.ot_id, label: `OT ${it.ot ?? it.ot_id}` },
         equipo: { value: it.equipo_id, label: `Equipo ${it.equipo_id}` },
         conjuntos: it.todos_conjuntos ? null : { value: it.conjunto, label: it.conjunto }
       }));
+  
       const ordenados = normalizeCombos(combos);
-
-      if (ordenados.length) {
-        destino.combinaciones = ordenados;
-        destino.trabajoDefinido = true;
-      }
+  
+      destino.combinaciones = ordenados.length
+        ? ordenados
+        : [{ ot: null, equipo: null, conjuntos: null }];
+  
+      destino.trabajoDefinido = ordenados.length > 0;
     }
+  
     return base;
   };
+  
 
   useEffect(() => {
     if (!esSupervisor) return;
@@ -188,7 +192,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     return () => { stopped = true; clearInterval(id); };
   }, [esSupervisor, operarioId, setEstadoTallerPMT]);
 
-  // Efecto para cargar datos iniciales del taller (sin socket)
   useEffect(() => {
     if (loading || !esTaller) return;
 
@@ -231,7 +234,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     return () => { stopped = true; };
   }, [loading, esTaller, authUser, setEstadoTallerPMT]);
 
-  // Efecto para socket y polling del taller
   useEffect(() => {
     if (loading || !esTaller || !asignLoaded) return;
 
@@ -270,7 +272,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       }
     };
 
-    // Intentar conectar socket solo si está habilitado
     if (socketEnabledRef.current) {
       try {
         socket = io(SOCKET_URL, {
@@ -310,7 +311,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       }
     }
 
-    // Polling como fallback (siempre activo)
     const intervalId = setInterval(tick, 6000);
 
     return () => {
@@ -323,7 +323,6 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
   const estadoRef = useRef(estadoTallerPMT);
   useEffect(() => { estadoRef.current = estadoTallerPMT; }, [estadoTallerPMT]);
 
-  // Socket para supervisor
   useEffect(() => {
     if (!esSupervisor || !socketEnabledRef.current) return;
 
@@ -404,10 +403,32 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       setAsignando(true);
       const items = combosToItems(combosActuales);
       const area = pestanaActiva;
-      await upsertTrabajo({ usuario_taller_id: Number(operarioId), area, items, mode: "replace" });
-      alert(`Trabajo asignado al operario ${operarioId}`);
-    } catch {
-      alert("No se pudo asignar el trabajo");
+      
+      const resp = await upsertTrabajo({
+        usuario_taller_id: Number(operarioId),
+        area,
+        items,
+        mode: "replace"
+      });
+      
+      console.log("Respuesta completa:", resp);  // ← AGREGAR ESTO
+      
+      // Manejar ambos casos (resp.data o resp directamente)
+      const data = resp?.data || resp;
+      
+      if (data?.trabajo || data?.items?.length > 0) {
+        if (data?.itemsCompletados?.length) {
+          const det = data.itemsCompletados.join('\n');
+          alert(`Trabajo asignado.\n\nSe omitieron por estar completados:\n${det}`);
+        } else {
+          alert(`Trabajo asignado correctamente al operario`);
+        }
+      } else {
+        alert("No se pudo asignar el trabajo - respuesta vacía");
+      }
+    } catch (err) {
+      console.error("Error en handleAsignar:", err);
+      alert("No se pudo asignar el trabajo: " + (err.message || "Error desconocido"));
     } finally {
       setAsignando(false);
     }

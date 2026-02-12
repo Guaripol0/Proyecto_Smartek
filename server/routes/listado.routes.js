@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { verificarToken } from "../utils/auth.middleware.js";
 import * as componentesController from "../controllers/listado/componentes.controller.js";
 import * as pmtController from "../controllers/listado/pmt.controller.js";
 import * as pernosController from "../controllers/listado/pernos.controller.js";
@@ -6,7 +7,8 @@ import * as planosController from "../controllers/listado/planos.controller.js";
 
 const router = Router();
 
-// componentes
+router.use(verificarToken);
+
 router.post("/create/componente", componentesController.create_componente);
 router.get("/componentes/:id_equipo/all", componentesController.get_componentesByEquipoIdAll);
 router.delete("/componente/delete/:id_componente", componentesController.delete_componente);
@@ -14,7 +16,6 @@ router.put("/componente/update/:id_componente", componentesController.update_com
 router.get("/componentes/:id_equipo/conjuntos", componentesController.get_conjuntosUnicosByEquipo);
 router.put("/componente/update-estado/:id_componente", componentesController.update_estado_componente);
 
-//electrico
 router.post("/electrico/create", componentesController.create_componente);
 router.get("/electricos/:id_equipo/all", componentesController.get_electricosByEquipoIdAll);
 router.delete("/electrico/delete/:id_componente", componentesController.delete_componente);
@@ -23,7 +24,6 @@ router.get("/electricos/:id_equipo/conjuntos", componentesController.get_conjunt
 router.put("/electrico/update-estado/:id_componente", componentesController.update_estado_componente);
 
 
-// pmt
 router.post("/create/pmt", pmtController.create_pmt);
 router.get("/pmt/:id_equipo/all", pmtController.get_pmtByEquipoIdAll);
 router.delete("/pmt/delete/:id_pmt", pmtController.delete_pmt);
@@ -32,14 +32,12 @@ router.get("/pmt/:id_equipo/conjuntos", pmtController.get_conjuntosUnicosByEquip
 router.put("/pmt/update-estado/:id_pmt", pmtController.update_estado_pmt);
 router.get("/pmt/avance-por-ot/:id_ot", pmtController.get_avance_pmt_por_ot);
 
-// pernos
 router.post("/create/pernos", pernosController.create_pernos);
 router.get("/pernos/:id_equipo/all", pernosController.get_pernosByEquipoIdAll);
 router.delete("/pernos/delete/:id_pernos", pernosController.delete_perno);
 router.put("/pernos/update/:id_pernos", pernosController.update_perno);
 router.put("/pernos/update-estado/:id_pernos", pernosController.update_estado_perno);
 
-// planos
 router.post("/create/planos", planosController.create_plano);
 router.get("/planos/:id_equipo/all", planosController.get_planoByEquipoIdAll);
 router.delete("/planos/delete/:id_plano", planosController.delete_plano);

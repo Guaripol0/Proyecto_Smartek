@@ -24,7 +24,7 @@ export const register = async (req, res) => {
 };
 
 export const login = async (req, res) => {
-  const { email, contrasena, remember } = req.body; // ← remember opcional
+  const { email, contrasena, remember } = req.body; 
   try {
     const result = await pool.query("SELECT * FROM usuario WHERE email = $1", [email]);
     if (result.rows.length === 0) return res.status(401).json({ error: "Usuario no encontrado" });
@@ -33,18 +33,16 @@ export const login = async (req, res) => {
     const esValida = await bcrypt.compare(contrasena, usuario.contrasena);
     if (!esValida) return res.status(401).json({ error: "Contraseña incorrecta" });
 
-    // 🔹 normaliza y construye roles[]
     const rolNorm = normalizeRole(usuario.rol);
     const roles = [rolNorm];
 
     const payload = {
-      sub: usuario.id_usuario,   // estándar JWT para "subject"
+      sub: usuario.id_usuario,   
       email: usuario.email,
-      roles,                     // array
-      rol: rolNorm               // string (conveniencia)
+      roles,                     
+      rol: rolNorm               
     };
 
-    // 🔹 si envías remember=true desde el front, extiende la sesión
     const expiresIn = remember ? "30d" : "8h";
 
     const token = jwt.sign(payload, JWT_SECRET, { expiresIn });

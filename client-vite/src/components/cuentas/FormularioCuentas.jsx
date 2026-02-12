@@ -11,7 +11,7 @@ const FormularioCuentas = ({ roles, onCreated }) => {
     email: "",
     password: "",
     confirm: "",
-    rol: roles[1] || "", // "taller"
+    rol: roles[1] || "",
   });
   const [errors, setErrors] = useState({});
   const [msg, setMsg] = useState("");
@@ -39,7 +39,7 @@ const FormularioCuentas = ({ roles, onCreated }) => {
     const payload = {
       nombre_usuario: form.nombre_usuario.trim(),
       email: form.email.trim(),
-      contrasena: form.password, // backend espera "contrasena"
+      contrasena: form.password,
       rol: form.rol,
     };
 
@@ -67,7 +67,6 @@ const FormularioCuentas = ({ roles, onCreated }) => {
 			if (!resp) {
 				setMsg("No se pudo conectar con el servidor.");
 			} else if (resp.status === 400) {
-				// … (Zod)
 			} else if (resp.status === 409) {
 				const msg = resp.data?.message || "Dato duplicado.";
 				if (msg.toLowerCase().includes("contraseña")) {

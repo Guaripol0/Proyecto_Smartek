@@ -106,7 +106,6 @@ export default function Cuentas() {
 		} catch (err) {
 			const resp = err?.response;
 			if (resp?.status === 400) {
-				// … (Zod)
 			} else if (resp?.status === 409) {
 				const msg = resp.data?.message || "Dato duplicado.";
 				Swal.fire('No permitido', msg, 'warning');

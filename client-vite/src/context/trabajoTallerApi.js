@@ -8,7 +8,7 @@ export const agregarItems = (trabajoId, { items }) =>
 
 export const eliminarItems = (trabajoId, { ot_id, equipo_id, conjunto }) =>
     api.delete(`/trabajo-taller/${trabajoId}/items`, {
-      params: { ot_id, equipo_id, conjunto }   // sin token
+      params: { ot_id, equipo_id, conjunto } 
     });
 
 export const obtenerActivas = ({ usuario, incluirCompletados, area } = {}) => {

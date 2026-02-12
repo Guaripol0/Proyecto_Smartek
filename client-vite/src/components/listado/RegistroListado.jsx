@@ -23,20 +23,15 @@ import '../../css/Forms.css';
 
 
 const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
-  //seleccion de ot y equipo
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [equiposDisponibles, setEquiposDisponibles] = useState([]);
-  //control pestañas y registros
   const [pestanaActiva, setPestanaActiva] = useState("componentes");
   const [masivo, setMasivo] = useState(false);
   const [registros, setRegistros] = useState([]);
-  // Búsqueda en tiempo real
   const [busqueda, setBusqueda] = useState("");
-  // Filtro conjunto (para componentes, electrico, pmt, planos)
   const [filtroConjunto, setFiltroConjunto] = useState("");
   const permiteFiltrarConjunto = ["componentes", "electrico", "pmt", "planos"].includes(pestanaActiva);
   const [conjuntosDisponibles, setConjuntosDisponibles] = useState([]);
-  // Datos completos (sin paginación)
   const [componentesTodos, setComponentesTodos] = useState([]);
   const [electricosTodos, setElectricosTodos] = useState([]);
   const [pmtTodos, setPmtTodos] = useState([]);

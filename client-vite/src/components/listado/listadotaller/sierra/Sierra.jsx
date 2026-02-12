@@ -199,7 +199,6 @@ const Sierra = ({
   useEffect(() => { areaRef.current = areaKey; }, [areaKey]);
   useEffect(() => () => { aliveRef.current = false; }, []);
 
-  // Obtener PMT usando endpoint /all (sin paginación)
   const obtenerPMTData = useCallback(async () => {
     const myArea = areaRef.current;
     try {

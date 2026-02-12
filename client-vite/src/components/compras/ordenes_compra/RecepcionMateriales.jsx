@@ -15,7 +15,6 @@ const RecepcionMateriales = () => {
 	const [cantidadesRecibidas, setCantidadesRecibidas] = useState({});
 	const [filtroTipo, setFiltroTipo] = useState("todos");
 	
-	// Estados para búsqueda de OC
 	const [busquedaOC, setBusquedaOC] = useState("");
 	const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
 	const inputRef = useRef(null);
@@ -30,16 +29,13 @@ const RecepcionMateriales = () => {
 
 	useEffect(() => { cargarOCsDisponibles(); }, []);
 
-	// Filtrar OCs por tipo y búsqueda
 	const ocsFiltradas = useMemo(() => {
 		let resultado = ocsDisponibles;
 		
-		// Filtrar por tipo
 		if (filtroTipo !== "todos") {
 			resultado = resultado.filter(oc => oc.tipo_oc === filtroTipo);
 		}
 		
-		// Filtrar por búsqueda (número de OC o proveedor)
 		if (busquedaOC.trim()) {
 			const termino = busquedaOC.toLowerCase().trim();
 			resultado = resultado.filter(oc => 
@@ -75,13 +71,11 @@ const RecepcionMateriales = () => {
 		}
 	};
 
-	// Manejar cambios en el input de búsqueda
 	const handleBusquedaChange = (e) => {
 		const valor = e.target.value;
 		setBusquedaOC(valor);
 		setMostrarSugerencias(true);
 		
-		// Si se borra el campo, limpiar selección
 		if (!valor.trim()) {
 			setOcSeleccionada(null);
 			setDetalleItems([]);
@@ -89,12 +83,10 @@ const RecepcionMateriales = () => {
 		}
 	};
 
-	// Manejar click en sugerencia
 	const handleClickSugerencia = (oc) => {
 		handleSelectOC(oc.id_oc);
 	};
 
-	// Cerrar sugerencias al hacer click fuera
 	useEffect(() => {
 		const handleClickOutside = (event) => {
 			if (
@@ -108,7 +100,6 @@ const RecepcionMateriales = () => {
 		return () => document.removeEventListener('mousedown', handleClickOutside);
 	}, []);
 
-	// Limpiar búsqueda al cambiar filtro de tipo
 	const handleFiltroTipoChange = (e) => {
 		setFiltroTipo(e.target.value);
 		setBusquedaOC("");

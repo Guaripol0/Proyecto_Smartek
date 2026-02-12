@@ -3,7 +3,6 @@ import * as otUtils from "../utils/ot.js";
 
 const { actualizarPresupuestoOt } = otUtils;
 
-// Validar si la OT está cerrada antes de permitir insertar
 async function verificarOtActiva(client, id_ot) {
   const { rows } = await client.query("SELECT estado_ot FROM ot WHERE id_ot = $1", [id_ot]);
   if (!rows[0]?.estado_ot) {
@@ -11,7 +10,6 @@ async function verificarOtActiva(client, id_ot) {
   }
 }
 
-// Crear un solo equipo
 export const create = async (req, res) => {
 	const { nro_equipo, nombre_equipo, id_ot, presupuesto} = req.body;
 	const client = await pool.connect();
@@ -28,17 +26,14 @@ export const create = async (req, res) => {
 		res.status(200).send("Equipo registrado exitosamente");
 	} catch (err) {
 		if (err.code === "23505") {
-			// Clave duplicada
 			res.status(409).send("Ya existe un equipo con ese número");
 		} else {
-			// Otro error
 			res.status(500).send("Error al crear el equipo");
 		}
 	}
 };
 
 
-//crear varios
 export const createMultiple = async (req, res) => {
   const registros = req.body;
   const client = await pool.connect();
@@ -116,7 +111,6 @@ export const update = async (req, res) => {
 	}
 }
 
-// Nueva versión para eliminar equipo solo si no tiene listados
 export const remove = async (req, res) => {
   const { id_equipo } = req.params;
 

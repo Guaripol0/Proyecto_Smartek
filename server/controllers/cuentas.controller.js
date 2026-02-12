@@ -28,7 +28,7 @@ export const create = async (req, res) => {
 };
 
 export const get_usuariosPaged = async (req, res) => {
-  const { id_usuario } = req.params; // opcional: excluir este ID
+  const { id_usuario } = req.params; 
   const pageNum  = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10));
   const offset   = (pageNum - 1) * limitNum;
@@ -43,12 +43,10 @@ export const get_usuariosPaged = async (req, res) => {
     }
     const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
-    // total
     const totalRes = await pool.query(`SELECT COUNT(*) FROM usuario ${whereSql}`, values);
     const total = parseInt(totalRes.rows[0].count, 10) || 0;
     const totalPages = total ? Math.ceil(total / limitNum) : 0;
 
-    // datos
     const dataRes = await pool.query(
       `SELECT id_usuario, nombre_usuario, rol, email
        FROM usuario

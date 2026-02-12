@@ -1,8 +1,5 @@
 import pool from "../../db.js";
 
-// Función helper para obtener iniciales desde nombre_usuario
-// Si tiene espacios (ej: "Juan Pérez"), toma la primera letra de cada palabra
-// Si no tiene espacios (ej: "JPerez"), toma las primeras 2 letras
 const getInicialesQuery = () => `
   COALESCE(
     CASE 
@@ -16,7 +13,6 @@ const getInicialesQuery = () => `
   ) AS ingresa_iniciales
 `;
 
-// crear
 export const create_pmt = async (req, res) => {
   const { registros, id_equipo } = req.body;
   const usuario = req.user?.id_usuario || 1;
