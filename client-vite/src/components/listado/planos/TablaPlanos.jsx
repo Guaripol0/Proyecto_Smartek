@@ -29,7 +29,7 @@ const TablaPlanos = ({ planosPaginados, eliminarPlano, onDeleteSuccess }) => {
 		}
 		setGuardando(true);
 		try {
-			await api.put(`/listado/plano/update/${editandoId}`, { ...datosEdicion, area });
+			await api.put(`/listado/planos/update/${editandoId}`, { ...datosEdicion, area });
 			Swal.fire({ icon: 'success', title: 'Plano actualizado', timer: 1200, showConfirmButton: false });
 			setEditandoId(null); setDatosEdicion({});
 			if (onDeleteSuccess) onDeleteSuccess();
