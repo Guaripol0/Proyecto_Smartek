@@ -11,7 +11,6 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 
-// Rutas
 import otRoutes from './routes/ot.routes.js';
 import equipoRoutes from './routes/equipo.routes.js';
 import listadoRoutes from './routes/listado.routes.js';
@@ -42,11 +41,9 @@ io.on('connection', (socket) => {
   });
 });
 
-// Middleware
 app.use(cors());
 app.use(express.json());
 
-// Rutas
 app.use('/ot', otRoutes);
 app.use('/equipo', equipoRoutes);
 app.use('/listado', listadoRoutes);
@@ -62,18 +59,7 @@ app.use('/reportes', reportesRoutes);
 app.use('/avance-manual', avanceManualRoutes);
 
 
-// Serve frontend en producción
-/*const ___filename = fileURLToPath(import.meta.url);
-const ___dirname = path.dirname(___filename);
-if (process.env.NODE_ENV === 'production') {
-  const distPath = path.join(___dirname, '../client-vite/dist');
-  app.use(express.static(distPath));
-  app.get('*', (_req, res) =>
-    res.sendFile(path.join(distPath, 'index.html'))
-  );
-}
-*/
-// health dentro del router de la API
+
 app.get('/health', (_req, res) => {
   res.json({ ok: true, nodeEnv: process.env.NODE_ENV, port: process.env.PORT || 'not-set' });
 });

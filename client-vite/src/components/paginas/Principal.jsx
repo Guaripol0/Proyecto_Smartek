@@ -1,8 +1,6 @@
-// src/pages/Principal.jsx
 import React from "react";
 
-const NAVBAR_HEIGHT = 64; // ajusta si tu navbar es más alto/bajo
-
+const NAVBAR_HEIGHT = 64;
 export default function Principal() {
   return (
     <div className="container-fluid p-0">

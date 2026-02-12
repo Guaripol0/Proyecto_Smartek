@@ -1,6 +1,5 @@
 import pool from "../../db.js";
 
-// Función helper para obtener iniciales desde nombre_usuario
 const getInicialesQuery = () => `
   COALESCE(
     CASE 
@@ -14,7 +13,6 @@ const getInicialesQuery = () => `
   ) AS ingresa_iniciales
 `;
 
-// crear
 export const create_plano = async (req, res) => {
   const { registros, id_equipo } = req.body;
   const usuario = req.user?.id_usuario || 1;

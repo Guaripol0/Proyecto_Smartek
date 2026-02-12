@@ -356,10 +356,6 @@ const Cotizaciones = () => {
         const combo = combinaciones.find((c) => c?.equipo?.value === id_equipo);
         const otObj = combo?.ot;
         const equipoObj = combo?.equipo;
-
-        // ══════════════════════════════════════════════════════════════
-        // MODIFICADO: Agregamos carga de eléctricos
-        // ══════════════════════════════════════════════════════════════
         const [pmt, componentes, pernos, electricos] = await Promise.all([
           fetchAll(`/listado/pmt/${id_equipo}/all`),
           fetchAll(`/listado/componentes/${id_equipo}/all`),
@@ -375,7 +371,7 @@ const Cotizaciones = () => {
           pmt,
           componentes,
           pernos,
-          electricos, // Nuevo campo
+          electricos,
         });
       }
 

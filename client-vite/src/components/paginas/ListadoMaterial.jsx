@@ -86,7 +86,7 @@ const ListadoMaterial = () => {
                   key={clave}
                   className={`btn btn-link p-0 m-0 ${(seccionActiva === 'registro' && clave === 'registro') ||
                       (seccionActiva === 'listado_taller' && `listado_taller_${subSeccionTaller}` === clave) ||
-                      (seccionActiva === 'historial_trabajos' && clave === 'historial_trabajos')  // AGREGADO
+                      (seccionActiva === 'historial_trabajos' && clave === 'historial_trabajos') 
                       ? "fw-bold text-decoration-underline"
                       : ""
                     }`}

@@ -8,7 +8,6 @@ const Pmt_MH = () => {
   const [areaSeleccionada, setAreaSeleccionada] = useState({ value: "_ALL_", label: "Todas" });
   const [defTrabajo, setDefTrabajo] = useState(false);
   
-  // Catálogo común (OTs)
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [combinaciones, setCombinaciones] = useState([{ ot: null, equipo: null, conjuntos: null }]);
   const [equiposPorOt, setEquiposPorOt] = useState({});
@@ -16,7 +15,6 @@ const Pmt_MH = () => {
   const [opcConjuntoFila, setOpcConjuntoFila] = useState({});
   const [planos, setPlanos] = useState([]);
 
-  // Actualizar opciones de área basándose en planos cargados
   useEffect(() => {
     const set = new Set(
       (planos || [])
@@ -30,8 +28,7 @@ const Pmt_MH = () => {
     }
   }, [planos]);
 
-  // Cargar OTs activas (catálogo)
-  useEffect(() => {
+   useEffect(() => {
     let stop = false;
     (async () => {
       try {
@@ -48,7 +45,6 @@ const Pmt_MH = () => {
     raw: ot,
   }));
 
-  // Cargar áreas disponibles cuando cambian las combinaciones (usando /all)
   useEffect(() => {
     if (defTrabajo) return;
     let stop = false;
@@ -120,7 +116,6 @@ const Pmt_MH = () => {
     setCombinaciones(nuevas);
   };
 
-  // Cargar planos cuando se define trabajo (usando /all)
   useEffect(() => {
     if (!defTrabajo) {
       setPlanos([]);
@@ -135,7 +130,6 @@ const Pmt_MH = () => {
         try {
           const { data } = await api.get(`/listado/planos/${eqId}/all`);
           
-          // Filtrar por conjunto si está seleccionado
           const planosFiltrados = c.conjuntos
             ? data.filter(r => r.conjunto === c.conjuntos.value)
             : data;
@@ -171,8 +165,7 @@ const Pmt_MH = () => {
       .map(eq => ({ value: eq.id_equipo, label: `${eq.nro_equipo} - ${eq.nombre_equipo}`, raw: eq }));
   };
 
-  // Cargar conjuntos por equipo
-  useEffect(() => {
+   useEffect(() => {
     let stop = false;
     (async () => {
       const nuevos = {};
@@ -191,7 +184,6 @@ const Pmt_MH = () => {
     return () => { stop = true; };
   }, [combinaciones]);
 
-  // Opciones de conjunto por fila
   useEffect(() => {
     let stop = false;
     (async () => {

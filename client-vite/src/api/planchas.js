@@ -1,4 +1,3 @@
-// client/src/api/planchas.js
 export async function apiCrearPlanchas(items) {
   const res = await fetch('/cotizacion/planchas', {
     method: 'POST',
@@ -6,7 +5,7 @@ export async function apiCrearPlanchas(items) {
     body: JSON.stringify({ items })
   });
   if (!res.ok) throw new Error('Error creando planchas');
-  return res.json(); // { ok, data: [...] }
+  return res.json();
 }
 
 export async function apiListarPlanchas({ id_ot, id_equipo, estado='abierta' }) {
@@ -16,7 +15,7 @@ export async function apiListarPlanchas({ id_ot, id_equipo, estado='abierta' }) 
   if (estado) qs.set('estado', estado);
   const res = await fetch('/cotizacion/planchas?' + qs.toString());
   if (!res.ok) throw new Error('Error listando planchas');
-  return res.json(); // { ok, data: [...] }
+  return res.json(); 
 }
 
 export async function apiActualizarPlancha(id, patch) {
@@ -26,5 +25,5 @@ export async function apiActualizarPlancha(id, patch) {
     body: JSON.stringify(patch)
   });
   if (!res.ok) throw new Error('Error actualizando plancha');
-  return res.json(); // { ok, data }
+  return res.json(); 
 }

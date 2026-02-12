@@ -15,7 +15,7 @@ export const getAvanceEquipos = async (req, res) => {
 
 	try {
 		const resultado = [];
-		const otsTotales = {}; // Para almacenar totales por OT
+		const otsTotales = {};
 
 		for (const idEquipo of equipoIds) {
 			const equipoInfo = await pool.query(
@@ -30,7 +30,6 @@ export const getAvanceEquipos = async (req, res) => {
 
 			const equipo = equipoInfo.rows[0];
 
-			// Si aún no hemos calculado los totales de esta OT, hacerlo ahora
 			if (!otsTotales[equipo.id_ot]) {
 				otsTotales[equipo.id_ot] = await calcularTotalesOT(equipo.id_ot);
 			}
@@ -219,9 +218,7 @@ export const getAvanceEquipos = async (req, res) => {
 	}
 };
 
-// Función auxiliar para calcular totales de toda la OT
 async function calcularTotalesOT(idOt) {
-	// Obtener todos los equipos de la OT
 	const equiposOT = await pool.query(
 		`SELECT id_equipo FROM equipo WHERE id_ot = $1`,
 		[idOt]
@@ -244,7 +241,6 @@ async function calcularTotalesOT(idOt) {
 	for (const eq of equiposOT.rows) {
 		const idEquipo = eq.id_equipo;
 
-		// Calcular PMT (cortes + planos)
 		const pmtCortes = await pool.query(
 			`SELECT
 				COALESCE(SUM(p.requerido), 0) as total_requerido,
@@ -277,7 +273,6 @@ async function calcularTotalesOT(idOt) {
 
 		const pctPmt = (pctCortes + pctPlanosPmt) / 2;
 
-		// M&H
 		const planosMh = await pool.query(
 			`SELECT
 				COUNT(*) as total_planos,
@@ -293,11 +288,9 @@ async function calcularTotalesOT(idOt) {
 		const planosCompletadosMh = parseInt(planosMh.rows[0]?.planos_completados || 0);
 		const pctMh = totalPlanosMh > 0 ? (planosCompletadosMh / totalPlanosMh) * 100 : 0;
 
-		// Fabricación total (PMT + Estructura(0) + M&H + Integración(0) + Eléctrico(0)) / 5
 		const fabricacionEquipo = (pctPmt + 0 + pctMh + 0 + 0) / 5;
 		sumaFabricacion += fabricacionEquipo;
 
-		// Compras
 		const compraStats = await pool.query(
 			`WITH items_base AS (
 				SELECT COALESCE(p.requerido, 1) as cantidad_requerida, p.estado_compra

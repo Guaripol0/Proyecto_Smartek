@@ -1,4 +1,3 @@
-// src/context/api.js
 import axios from "axios";
 
 const fromEnv = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");

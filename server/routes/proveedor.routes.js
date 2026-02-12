@@ -1,4 +1,3 @@
-// routes/proveedor.routes.js
 import { Router } from "express";
 import * as proveedorController from "../controllers/proveedor.controller.js";
 

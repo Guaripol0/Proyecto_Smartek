@@ -85,6 +85,20 @@ export const upsertTrabajo = async (req, res) => {
     const itemsFiltrados = [];
     const itemsCompletados = [];
 
+    const getNombres = async (ot_id, equipo_id) => {
+      const r = await client.query(
+        `SELECT o.ot, e.nro_equipo 
+         FROM ot o 
+         JOIN equipo e ON e.id_ot = o.id_ot 
+         WHERE o.id_ot = $1 AND e.id_equipo = $2`,
+        [ot_id, equipo_id]
+      );
+      if (r.rows.length > 0) {
+        return { ot: r.rows[0].ot, equipo: r.rows[0].nro_equipo };
+      }
+      return { ot: ot_id, equipo: equipo_id }; 
+    };
+
     for (const item of items){
       const {ot_id, equipo_id, todos_conjuntos, conjuntos} =item;
       if(!ot_id || !equipo_id) continue;
@@ -112,7 +126,7 @@ export const upsertTrabajo = async (req, res) => {
           const check = await client.query(
             `SELECT COUNT(*) as count
             FROM trabajo_taller_item tti
-            JOIN trabajo_taller tt ON tt.id_trabajo = ttu.trabajo_id
+            JOIN trabajo_taller tt ON tt.id_trabajo = tti.trabajo_id
             WHERE tt.usuario_taller_id = $1
             AND tt.area = $2
             AND tt.estado = 'completado'
@@ -125,8 +139,8 @@ export const upsertTrabajo = async (req, res) => {
           if(Number(check.rows[0].count) === 0){
             conjuntosNoCompletados.push(cj);
           } else {
-            itemsCompletados.push(`OT ${ot_id} - Equipo ${equipo_id} - Conjunto ${cj}`);
-          }
+            const nombres = await getNombres(ot_id, equipo_id);
+            itemsCompletados.push(`OT ${nombres.ot} - Equipo ${nombres.equipo} - Conjunto ${cj}`);          }
         }
 
         if(conjuntosNoCompletados.length > 0){
@@ -144,8 +158,9 @@ export const upsertTrabajo = async (req, res) => {
       if (Number(check.rows[0].count) === 0){
         itemsFiltrados.push(item);
       } else {
+        const nombres = await getNombres(ot_id, equipo_id);
         itemsCompletados.push(
-          `OT ${ot_id} - Equipo ${equipo_id}${todos_conjuntos ? ' - Todos los conjuntos' : ''}`
+          `OT ${nombres.ot} - Equipo ${nombres.equipo}${todos_conjuntos ? ' - Todos los conjuntos' : ''}`
         );
       }
     }
@@ -267,7 +282,7 @@ export const cambiarEstadoTrabajo = async (req, res) => {
     const trabajo = r.rows[0];
 
     if (req.io){
-      re.io.to(`area:${trabajo.area}`).emit('trabajo.update', { area: trabajo.area});
+      req.io.to(`area:${trabajo.area}`).emit('trabajo.update', { area: trabajo.area});
     }
 
     return res.json({ trabajo });
@@ -309,7 +324,6 @@ export const agregarItems = async (req, res) => {
 	try {
 		await client.query('BEGIN');
 
-		//valida que el trabajo exista
 		const t = await client.query(`SELECT id_trabajo, usuario_taller_id FROM trabajo_taller WHERE id_trabajo = $1`,[id]);
 		if(!t.rowCount){
 			await client.query('ROLLBACK');
@@ -341,7 +355,7 @@ export const agregarItems = async (req, res) => {
 
 
 export const eliminarItems = async (req, res) => {
-	const { id } = req.params; //trabajo_id
+	const { id } = req.params;
 	const { ot_id, equipo_id, conjunto } = req.query;
 
 	if (!ot_id || !equipo_id) return res.status(400).send('ot_id y equipo_id son obligatorios');
@@ -496,7 +510,6 @@ export async function recalcularEstadosPorCambioPMT({ ot_id, equipo_id, conjunto
         );
       }
 
-      // 3) Subir estado a cabecera y tocar updated_at
       const cab = await client.query(
         `SELECT
            COUNT(*)                                    AS total,
@@ -539,17 +552,14 @@ export const syncPorPMT = async (req, res) => {
   try {
     const { ot_id, equipo_id, conjunto } = req.body;
 
-    // 1) Recalcula estados y obtén las áreas afectadas (sierra1/sierra2/CNC)
     const areas = await recalcularEstadosPorCambioPMT({
       ot_id: Number(ot_id),
       equipo_id: Number(equipo_id),
       conjunto: conjunto ?? null
     });
 
-    // 2) Si no vino nada, avisa a ambas sierras como fallback
     const areasToNotify = Array.isArray(areas) && areas.length ? areas : ['sierra1','sierra2'];
 
-    // 3) Emitir a sockets: primero estado de trabajo, luego la actualización fina de tabla PMT
     if (req.io) {
       for (const a of areasToNotify) {
         req.io.to(`area:${a}`).emit('trabajo.update', { area: a });
