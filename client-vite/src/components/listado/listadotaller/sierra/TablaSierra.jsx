@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { api } from "../../../../context/api";
+import "../../../../css/Tables.css"
 
 const TablaSierra = ({ 
   pmtData = [], 
@@ -126,9 +127,15 @@ const TablaSierra = ({
                 </div>
               </td>
               <td className="text-center">{pmt.material}</td>
-              <td className={`text-center ${pmt.listo ? "estado-listo" : "estado-pendiente"}`}>
-                {pmt.listo ? "Listo" : "Pendiente"}
-              </td>
+              <td 
+  className="text-center"
+  style={{ 
+    color: pmt.listo ? '#198754' : '#dc3545', 
+    fontWeight: pmt.listo ? 600 : 500 
+  }}
+>
+  {pmt.listo ? "Listo" : "Pendiente"}
+</td>
             </tr>
           )) : (
             <tr><td colSpan="9" className="text-center">No hay datos</td></tr>
