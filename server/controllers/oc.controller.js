@@ -35,7 +35,7 @@ function normalizeDir(key) {
 const SOFFICE = process.env.LIBREOFFICE_PATH
   || (process.platform === "win32"
     ? "C:\\\\Program Files\\\\LibreOffice\\\\program\\\\soffice.exe"
-    : "soffice");
+    : "/usr/bin/soffice");
 
 const ddmmyyyy = (v) => {
   if (!v) return "-";
