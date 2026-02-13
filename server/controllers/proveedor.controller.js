@@ -16,7 +16,7 @@ export const listarProveedores = async (req, res) => {
 
 export const crearProveedor = async (req, res) => {
   try {
-    const { nombre, rut = null, contacto = null } = req.body || {};
+    const { nombre, rut = null, contacto = null, forma_pago = null} = req.body || {};
     if (!nombre || !String(nombre).trim()) {
       return res.status(400).send("El nombre es obligatorio");
     }
@@ -24,7 +24,7 @@ export const crearProveedor = async (req, res) => {
       `INSERT INTO proveedor (nombre, rut, contacto, forma_pago)
        VALUES ($1, $2, $3, $4)
        RETURNING id_proveedor, nombre, rut, contacto, forma_pago`,
-      [nombre.trim(), rut, contacto]
+      [nombre.trim(), rut, contacto, forma_pago]
     );
     res.status(201).json(rows[0]);
   } catch (e) {
