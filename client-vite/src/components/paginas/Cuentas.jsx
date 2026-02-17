@@ -108,7 +108,7 @@ const Cuentas = () => {
 
   return (
     <div className="container-fluid py-3">
-      <div className="card">
+      <div className="card shadow">
         <div className="card-header">
           <h5 className="card-title mb-0">
             {esAdmin ? "Gestión de Cuentas" : "Mi Perfil"}

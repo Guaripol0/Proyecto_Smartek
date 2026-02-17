@@ -481,7 +481,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
   return (
     <div className="container-fluid py-3">
-      <div className="card text-center">
+      <div className="card shadow text-center">
         <div className="card-header d-flex align-items-center justify-content-between">
           <h5
             className={`card-title mb-1 mt-1
