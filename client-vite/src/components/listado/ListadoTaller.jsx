@@ -467,7 +467,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
   if (esTaller && !asignLoaded) {
     return (
-      <div className="container">
+      <div className="container-fluid py-3">
         <div className="p-3">
           <div className="placeholder-glow">
             <span className="placeholder col-6"></span>
@@ -480,7 +480,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
   }
 
   return (
-    <div className="container">
+    <div className="container-fluid py-3">
       <div className="card text-center">
         <div className="card-header d-flex align-items-center justify-content-between">
           <h5

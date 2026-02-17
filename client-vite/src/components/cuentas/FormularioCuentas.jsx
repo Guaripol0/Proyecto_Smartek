@@ -150,7 +150,6 @@ const FormularioCuentas = ({
 
       <form noValidate onSubmit={onSubmit}>
         <div className="row g-2 align-items-start">
-          {/* Nombre de usuario */}
           <div className="col-12 col-md-3">
             <label className="form-label small mb-1">Nombre de usuario</label>
             <input
@@ -165,7 +164,6 @@ const FormularioCuentas = ({
             <div className="invalid-feedback">{errors.nombre_usuario || "Requerido."}</div>
           </div>
 
-          {/* Email */}
           <div className="col-12 col-md-3">
             <label className="form-label small mb-1">Correo electrónico</label>
             <input
@@ -182,7 +180,6 @@ const FormularioCuentas = ({
             <div className="invalid-feedback">{errors.email || "Email inválido."}</div>
           </div>
 
-          {/* Rol - Solo editable por admins y no en su propio perfil */}
           <div className="col-12 col-md-2">
             <label className="form-label small mb-1">Rol</label>
             <select
@@ -205,7 +202,6 @@ const FormularioCuentas = ({
             <div className="invalid-feedback">{errors.rol || "Selecciona un rol."}</div>
           </div>
 
-          {/* Contraseña */}
           <div className="col-12 col-md-2">
             <label className="form-label small mb-1">
               {editando ? "Nueva contraseña" : "Contraseña"}
@@ -226,7 +222,6 @@ const FormularioCuentas = ({
             <div className="invalid-feedback">{errors.contrasena || "Mínimo 8 caracteres."}</div>
           </div>
 
-          {/* Confirmar contraseña */}
           <div className="col-12 col-md-2">
             <label className="form-label small mb-1">Confirmar</label>
             <input
@@ -243,7 +238,6 @@ const FormularioCuentas = ({
           </div>
         </div>
 
-        {/* Botones */}
         <div className="row mt-3">
           <div className="col-12 d-flex justify-content-end gap-2">
             {editando && (

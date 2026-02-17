@@ -168,9 +168,8 @@ const Ot = ({ onVerEquipos }) => {
   };
 
   return (
-    <div className="container mt-2">
+    <div className="container-fluid py-3">
       <div className="card shadow">
-        {/* Header unificado */}
         <div className="card-header">
           <h5 className="my-0 mb-3 font-weight-normal">Gestión de OTs</h5>
           
@@ -203,7 +202,6 @@ const Ot = ({ onVerEquipos }) => {
           </div>
         )}
         
-        {/* Barra de búsqueda */}
         <div className="px-3 py-3">
           <div className="d-flex gap-2 align-items-center">
             <label className='me-2 mb-0'>Búsqueda: </label>

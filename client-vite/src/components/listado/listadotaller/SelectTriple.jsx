@@ -1,5 +1,3 @@
-import Select from "react-select";
-
 const SelectTriple = ({
   index,
   ot,
@@ -19,111 +17,175 @@ const SelectTriple = ({
   onChangeArea,
   ocultarEliminar = false
 }) => {
-  const customStyles = {
-    control: (base) => ({
-      ...base,
-      minHeight: '32px',
-      height: '32px',
-      fontSize: '0.9rem',
-    }),
-    valueContainer: (base) => ({
-      ...base,
-      height: '32px',
-      padding: '0 6px',
-    }),
-    indicatorsContainer: (base) => ({
-      ...base,
-      height: '32px',
-    }),
-    input: (base) => ({
-      ...base,
-      margin: 0,
-      padding: 0,
-    }),
-    container: (base) => ({
-      ...base,
-      width: '100%',
-    }),
-    menuPortal: (base) => ({
-      ...base,
-      zIndex: 9999,
-    })
+  const tieneArea = Array.isArray(opcionesArea) && opcionesArea.length > 0;
+
+  const getOtLabel = () => {
+    if (!ot) return 'Seleccione una OT';
+    return ot.label || `OT ${ot.value}`;
   };
 
+  const getEquipoLabel = () => {
+    if (!equipo) return 'Seleccione un Equipo';
+    return equipo.label || `Equipo ${equipo.value}`;
+  };
+
+  const getConjuntoLabel = () => {
+    if (!conjuntos) return 'Seleccione un Conjunto';
+    return conjuntos.label || conjuntos.value;
+  };
+
+  const getAreaLabel = () => {
+    if (!area) return 'Seleccione un Área';
+    return area.label || area.value;
+  };
+
+  const anchoOt = '200px';
+  const anchoEquipo = '280px';
+  const anchoConjunto = '220px';
+  const anchoArea = '160px';
+
   return (
-    <div className="row g-2 align-items-center mb-2 ms-1 me-1">
-      <div className="col-12 col-sm-6 col-md-4 col-lg-3">
-        <Select
-          placeholder="Seleccionar OT"
-          options={opcionesOt}
-          value={ot}
-          onChange={(sel) => onChangeOt(index, sel)}
-          styles={customStyles}
-          menuPortalTarget={document.body}
-        />
+    <div className="row g-3 align-items-end mb-3 justify-content-center">
+      <div className="col-auto" style={{ width: anchoOt }}>
+        <label className="form-label fw-semibold">Orden de Trabajo</label>
+        <div className="dropdown">
+          <button
+            className="btn btn-outline-secondary dropdown-toggle w-100 text-start"
+            type="button"
+            data-bs-toggle="dropdown"
+          >
+            {getOtLabel()}
+          </button>
+          <ul className="dropdown-menu w-100" style={{ maxHeight: '250px', overflowY: 'auto' }}>
+            {opcionesOt && opcionesOt.length > 0 ? (
+              opcionesOt.map((opcion) => (
+                <li key={opcion.value}>
+                  <button
+                    className={`dropdown-item ${ot?.value === opcion.value ? 'active' : ''}`}
+                    onClick={() => onChangeOt(index, opcion)}
+                  >
+                    {opcion.label}
+                  </button>
+                </li>
+              ))
+            ) : (
+              <li><span className="dropdown-item text-muted">Sin opciones</span></li>
+            )}
+          </ul>
+        </div>
       </div>
 
-      <div className="col-12 col-sm-6 col-md-4 col-lg-4">
-        <Select
-          placeholder="Seleccionar Equipo"
-          isDisabled={!ot}
-          options={opcionesEquipo}
-          value={equipo}
-          onChange={(sel) => onChangeEquipo(index, sel)}
-          styles={customStyles}
-          menuPortalTarget={document.body}
-        />
+      <div className="col-auto" style={{ width: anchoEquipo }}>
+        <label className="form-label fw-semibold">Equipo</label>
+        <div className="dropdown">
+          <button
+            className="btn btn-outline-secondary dropdown-toggle w-100 text-start"
+            type="button"
+            data-bs-toggle="dropdown"
+            disabled={!ot}
+          >
+            {getEquipoLabel()}
+          </button>
+          <ul className="dropdown-menu w-100" style={{ maxHeight: '300px', overflowY: 'auto' }}>
+            {opcionesEquipo && opcionesEquipo.length > 0 ? (
+              opcionesEquipo.map((opcion) => (
+                <li key={opcion.value}>
+                  <button
+                    className={`dropdown-item ${equipo?.value === opcion.value ? 'active' : ''}`}
+                    onClick={() => onChangeEquipo(index, opcion)}
+                  >
+                    {opcion.label}
+                  </button>
+                </li>
+              ))
+            ) : (
+              <li><span className="dropdown-item text-muted">Sin opciones</span></li>
+            )}
+          </ul>
+        </div>
       </div>
 
-      <div className="col-12 col-sm-6 col-md-4 col-lg-3">
-        <Select
-          placeholder="Seleccionar Conjunto"
-          isDisabled={!equipo}
-          options={opcionesConjunto}
-          value={conjuntos}
-          onChange={(sel) => onChangeConjunto(index, sel)}
-          styles={customStyles}
-          menuPortalTarget={document.body}
-        />
+      <div className="col-auto" style={{ width: anchoConjunto }}>
+        <label className="form-label fw-semibold">Conjunto</label>
+        <div className="dropdown">
+          <button
+            className="btn btn-outline-secondary dropdown-toggle w-100 text-start"
+            type="button"
+            data-bs-toggle="dropdown"
+            disabled={!equipo}
+          >
+            {getConjuntoLabel()}
+          </button>
+          <ul className="dropdown-menu w-100" style={{ maxHeight: '250px', overflowY: 'auto' }}>
+            {opcionesConjunto && opcionesConjunto.length > 0 ? (
+              opcionesConjunto.map((opcion) => (
+                <li key={opcion.value}>
+                  <button
+                    className={`dropdown-item ${conjuntos?.value === opcion.value ? 'active' : ''}`}
+                    onClick={() => onChangeConjunto(index, opcion)}
+                  >
+                    {opcion.label}
+                  </button>
+                </li>
+              ))
+            ) : (
+              <li><span className="dropdown-item text-muted">Sin opciones</span></li>
+            )}
+          </ul>
+        </div>
       </div>
 
-      {Array.isArray(opcionesArea) && opcionesArea.length > 0 && (
-        <div className="col-12 col-sm-6 col-md-4 col-lg-2">
-          <Select
-            placeholder="Seleccionar Área"
-            options={opcionesArea}
-            isDisabled={!equipo}
-            value={area}
-            onChange={(sel) => onChangeArea?.(index, sel)}
-            styles={customStyles}
-            menuPortalTarget={document.body}
-          />
+      {tieneArea && (
+        <div className="col-auto" style={{ width: anchoArea }}>
+          <label className="form-label fw-semibold">Área</label>
+          <div className="dropdown">
+            <button
+              className="btn btn-outline-secondary dropdown-toggle w-100 text-start"
+              type="button"
+              data-bs-toggle="dropdown"
+              disabled={!equipo}
+            >
+              {getAreaLabel()}
+            </button>
+            <ul className="dropdown-menu w-100" style={{ maxHeight: '250px', overflowY: 'auto' }}>
+              {opcionesArea.map((opcion) => (
+                <li key={opcion.value}>
+                  <button
+                    className={`dropdown-item ${area?.value === opcion.value ? 'active' : ''}`}
+                    onClick={() => onChangeArea?.(index, opcion)}
+                  >
+                    {opcion.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
 
       {!ocultarEliminar && (
-        <div className="col-12 col-sm-6 col-md-auto d-flex justify-content-sm-end">
+        <div className="col-auto d-flex gap-2">
           {mostrarAgregar ? (
             <button
-              className="btn btn-outline-primary btn-sm w-100 w-md-auto"
+              className="btn btn-outline-secondary"
               onClick={onAgregar}
-              style={{ height: 32, whiteSpace: 'nowrap' }}  
+              title="Agregar otra fila"
             >
-              + Agregar
+              <i className="bi bi-plus-lg"></i>
             </button>
           ) : (
             <button
-              className="btn btn-outline-danger btn-sm w-100 w-md-auto"
+              className="btn btn-outline-danger"
               onClick={() => onEliminar(index)}
-              style={{ height: 32, whiteSpace: 'nowrap' }}
+              title="Eliminar fila"
             >
               ×
             </button>
           )}
-        </div>)}
+        </div>
+      )}
     </div>
   );
 };
-
 
 export default SelectTriple;

@@ -189,7 +189,7 @@ const RecepcionMateriales = () => {
 	};
 
 	return (
-		<div className="container">
+		<div className="container-fluid py-3">
 			<div className="card">
 				<div className="card-header"><h5 className="card-title mb-0">Recepción de Materiales / Servicios</h5></div>
 				<div className="card-body">
@@ -220,7 +220,6 @@ const RecepcionMateriales = () => {
 									onFocus={() => setMostrarSugerencias(true)}
 									autoComplete="off"
 								/>
-								{/* Lista de sugerencias */}
 								{mostrarSugerencias && ocsFiltradas.length > 0 && !ocSeleccionada && (
 									<div 
 										ref={sugerenciasRef}
@@ -265,7 +264,6 @@ const RecepcionMateriales = () => {
 										)}
 									</div>
 								)}
-								{/* Mensaje si no hay resultados */}
 								{mostrarSugerencias && busquedaOC.trim() && ocsFiltradas.length === 0 && (
 									<div 
 										className="position-absolute w-100 bg-white border rounded shadow-sm mt-1 px-3 py-2 text-muted"

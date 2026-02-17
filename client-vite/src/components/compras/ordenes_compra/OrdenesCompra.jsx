@@ -29,15 +29,13 @@ const OrdenesCompra = () => {
   }, []);
 
   return (
-    <div className="container mt-2">
+    <div className="container-fluid py-3">
       <div className="card shadow">
-        {/* Header unificado con tabs */}
         <div className="card-header">
           <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
             <h5 className="my-0 font-weight-normal">Órdenes de Compra</h5>
           </div>
           
-          {/* Tabs */}
           <ul className="nav nav-tabs card-header-tabs">
             <li className="nav-item">
               <button 
