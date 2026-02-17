@@ -334,10 +334,14 @@ const Dashboard = () => {
 
   return (
     <div className="container-fluid py-3">
-      <h4 className="mb-4">Reportes de Avance</h4>
-
-      <div className="card mb-4">
+      <div className="card shadow">
+        <div className="card-header">
+          <h5 className="card-title mb-0">Reporte de Avances</h5>
+        </div>
         <div className="card-body">
+
+      <div className="mb-4">
+        <div>
           {selecciones.map((seleccion, index) => (
             <div key={index} className={`row g-3 align-items-end ${index > 0 ? 'mt-2 pt-3 border-top' : ''}`}>
               <div className="col-md-4">
@@ -578,6 +582,9 @@ const Dashboard = () => {
           <p className="mt-2">Seleccione una OT y equipos para generar el reporte</p>
         </div>
       )}
+
+        </div>
+      </div>
     </div>
   );
 };
