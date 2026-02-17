@@ -333,7 +333,7 @@ const Dashboard = () => {
 
 
   return (
-    <div className="container mt-3">
+    <div className="container-fluid py-3">
       <h4 className="mb-4">Reportes de Avance</h4>
 
       <div className="card mb-4">

@@ -75,7 +75,7 @@ const ListadoMaterial = () => {
   }
 
   return (
-    <div className="container mt-3">
+    <div className="container-fluid py-3">
       <nav aria-label="breadcrumb">
         <ol className="breadcrumb ms-3">
           <li className="breadcrumb-item fw-semibold">Listados Material</li>

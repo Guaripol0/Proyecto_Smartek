@@ -302,7 +302,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
   };
 
   return (
-    <div className="container mt-2">
+    <div className="container-fluid py-3">
       <div className="card shadow">
         <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
           <h5 className="my-0 font-weight-normal">Registro de Listado</h5>
@@ -334,7 +334,6 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                 </ul>
               </div>
 
-              {/* Dropdown Equipo */}
               <div className="dropdown">
                 <button
                   className="btn btn-secondary dropdown-toggle btn-sm"
@@ -407,7 +406,6 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
             ))}
           </ul>
 
-          {/* Formularios */}
           {pestanaActiva === "componentes" && (
             <FormularioComponentes {...formularioProps()} />
           )}

@@ -37,8 +37,7 @@ const Proyectos = () => {
   };
 
   return (
-    <div className="container mt-3">
-      {/* Breadcrumb igual que Compras */}
+    <div className="container-fluid py-3">
       <nav aria-label="breadcrumb">
         <ol className="breadcrumb ms-3">
           <li className="breadcrumb-item fw-semibold">
@@ -62,7 +61,6 @@ const Proyectos = () => {
         </ol>
       </nav>
 
-      {/* Contenido */}
       <div className="mt-4">
         {tabActiva === 'ot' && (
           <Ot

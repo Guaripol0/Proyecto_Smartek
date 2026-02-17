@@ -37,7 +37,7 @@ const TrabajosCompletados = () => {
 	};
 
 	return(
-		<div className="container mt-4">
+		<div className="container-fluid py-3">
 			<div className="card">
 				<div className="card-header">
 					<div className="d-flex justify-content-between align-items-center">

@@ -1,5 +1,3 @@
-import Select from "react-select";
-
 const SelectCotizaciones = ({
   index,
   ot,
@@ -12,59 +10,96 @@ const SelectCotizaciones = ({
   mostrarAgregar = false,
   onAgregar,
 }) => {
-  const customStyles = {
-    control: (base) => ({
-      ...base,
-      minHeight: '32px',
-      height: '32px',
-      fontSize: '0.9rem',
-    }),
-    valueContainer: (base) => ({
-      ...base,
-      height: '32px',
-      padding: '0 6px',
-    }),
-    indicatorsContainer: (base) => ({
-      ...base,
-      height: '32px',
-    }),
-    input: (base) => ({
-      ...base,
-      margin: 0,
-      padding: 0,
-    }),
+  const getOtLabel = () => {
+    if (!ot) return 'Seleccione una OT';
+    return ot.label || `OT ${ot.value}`;
+  };
+
+  const getEquipoLabel = () => {
+    if (!equipo) return 'Seleccione un Equipo';
+    return equipo.label || `Equipo ${equipo.value}`;
   };
 
   return (
-    <div className="d-flex gap-2 align-items-center mb-2">
-      <Select
-        placeholder="Seleccionar OT"
-        options={opcionesOt}
-        value={ot}
-        onChange={(selected) => onChangeOt(index, selected)}
-        styles={customStyles}
-        className="w-25"
-      />
+    <div className="row g-3 align-items-end mb-3 justify-content-center">
+      <div className="col-auto" style={{ width: '280px' }}>
+        <label className="form-label fw-semibold">Orden de Trabajo</label>
+        <div className="dropdown">
+          <button
+            className="btn btn-outline-secondary dropdown-toggle w-100 text-start"
+            type="button"
+            data-bs-toggle="dropdown"
+          >
+            {getOtLabel()}
+          </button>
+          <ul className="dropdown-menu w-100" style={{ maxHeight: '250px', overflowY: 'auto' }}>
+            {opcionesOt && opcionesOt.length > 0 ? (
+              opcionesOt.map((opcion) => (
+                <li key={opcion.value}>
+                  <button
+                    className={`dropdown-item ${ot?.value === opcion.value ? 'active' : ''}`}
+                    onClick={() => onChangeOt(index, opcion)}
+                  >
+                    {opcion.label}
+                  </button>
+                </li>
+              ))
+            ) : (
+              <li><span className="dropdown-item text-muted">Sin opciones</span></li>
+            )}
+          </ul>
+        </div>
+      </div>
 
-      <Select
-        placeholder="Seleccionar Equipo"
-        isDisabled={!ot}
-        options={opcionesEquipo}
-        value={equipo}
-        onChange={(selected) => onChangeEquipo(index, selected)}
-        styles={customStyles}
-        className="w-50"
-      />
+      <div className="col-auto" style={{ width: '350px' }}>
+        <label className="form-label fw-semibold">Equipo</label>
+        <div className="dropdown">
+          <button
+            className="btn btn-outline-secondary dropdown-toggle w-100 text-start"
+            type="button"
+            data-bs-toggle="dropdown"
+            disabled={!ot}
+          >
+            {getEquipoLabel()}
+          </button>
+          <ul className="dropdown-menu w-100" style={{ maxHeight: '300px', overflowY: 'auto' }}>
+            {opcionesEquipo && opcionesEquipo.length > 0 ? (
+              opcionesEquipo.map((opcion) => (
+                <li key={opcion.value}>
+                  <button
+                    className={`dropdown-item ${equipo?.value === opcion.value ? 'active' : ''}`}
+                    onClick={() => onChangeEquipo(index, opcion)}
+                  >
+                    {opcion.label}
+                  </button>
+                </li>
+              ))
+            ) : (
+              <li><span className="dropdown-item text-muted">Sin opciones</span></li>
+            )}
+          </ul>
+        </div>
+      </div>
 
-      {mostrarAgregar ? (
-        <button className="btn btn-outline-primary btn-sm" onClick={onAgregar}>
-          + Agregar
-        </button>
-      ) : (
-        <button className="btn btn-outline-danger btn-sm" onClick={() => onEliminar(index)}>
-          ×
-        </button>
-      )}
+      <div className="col-auto d-flex gap-2">
+        {mostrarAgregar ? (
+          <button
+            className="btn btn-outline-secondary"
+            onClick={onAgregar}
+            title="Agregar otra OT"
+          >
+            <i className="bi bi-plus-lg"></i>
+          </button>
+        ) : (
+          <button
+            className="btn btn-outline-danger"
+            onClick={() => onEliminar(index)}
+            title="Eliminar fila"
+          >
+            ×
+          </button>
+        )}
+      </div>
     </div>
   );
 };

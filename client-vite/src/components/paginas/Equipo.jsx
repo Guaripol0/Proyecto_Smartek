@@ -164,14 +164,12 @@ const Equipo = ({ otInicial = null }) => {
   };
 
   return (
-    <div className="container mt-2">
+    <div className="container-fluid py-3">
       <div className="card shadow">
-        {/* Header unificado */}
         <div className="card-header">
           <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h5 className="my-0 font-weight-normal">Gestión de Equipos</h5>
             
-            {/* Dropdown OT */}
             <div className="dropdown">
               <button
                 className="btn btn-secondary dropdown-toggle btn-sm"

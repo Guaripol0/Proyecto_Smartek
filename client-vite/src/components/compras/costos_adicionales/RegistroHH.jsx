@@ -123,15 +123,13 @@ const RegistroHH = () => {
 	};
 
 	return (
-		<div className="container mt-2">
+		<div className="container-fluid py-3">
 			<div className="card shadow">
-				{/* Header unificado */}
 				<div className="card-header">
 					<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
 						<h5 className="my-0 font-weight-normal">Registro de Horas Hombre (HH)</h5>
 						
 						<div className="d-flex gap-2 flex-wrap">
-							{/* Dropdown OT */}
 							<div className="dropdown">
 								<button
 									className="btn btn-secondary dropdown-toggle btn-sm"
@@ -164,7 +162,6 @@ const RegistroHH = () => {
 								</ul>
 							</div>
 
-							{/* Dropdown Equipo */}
 							<div className="dropdown">
 								<button
 									className="btn btn-secondary dropdown-toggle btn-sm"
@@ -194,7 +191,6 @@ const RegistroHH = () => {
 						</div>
 					</div>
 
-					{/* Formulario de registro */}
 					{equipoSeleccionado && (
 						<form onSubmit={handleSubmit}>
 							<div className="row g-2 align-items-end">
@@ -231,7 +227,6 @@ const RegistroHH = () => {
 					)}
 				</div>
 
-				{/* Tabla de registros */}
 				{equipoSeleccionado ? (
 					<div className="table-compact-wrap">
 						<table className="table table-bordered table-sm table-compact">
