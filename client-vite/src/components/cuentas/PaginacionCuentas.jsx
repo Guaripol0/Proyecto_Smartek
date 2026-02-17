@@ -8,11 +8,11 @@ const PaginacionCuentas = ({ paginaActual, totalPaginas, setPaginaActual }) => {
   if (!totalPaginas || totalPaginas < 2) return null;
 
   return (
-    <nav>
-      <ul className="pagination justify-content-center">
+    <nav className="mt-3">
+      <ul className="pagination pagination-sm justify-content-center mb-0">
         <li className={`page-item ${paginaActual === 1 ? "disabled" : ""}`}>
           <button className="page-link" onClick={() => cambiarPagina(paginaActual - 1)}>
-            Anterior
+            «
           </button>
         </li>
         {[...Array(totalPaginas).keys()].map((i) => (
@@ -24,7 +24,7 @@ const PaginacionCuentas = ({ paginaActual, totalPaginas, setPaginaActual }) => {
         ))}
         <li className={`page-item ${paginaActual === totalPaginas ? "disabled" : ""}`}>
           <button className="page-link" onClick={() => cambiarPagina(paginaActual + 1)}>
-            Siguiente
+            »
           </button>
         </li>
       </ul>

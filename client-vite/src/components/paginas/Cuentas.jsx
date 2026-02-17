@@ -1,214 +1,185 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { api } from "../../context/api";
+import { useAuth } from "../../context/AuthContext";
+import Swal from "sweetalert2";
 import FormularioCuentas from "../cuentas/FormularioCuentas";
 import TablaCuentas from "../cuentas/TablaCuentas";
 import PaginacionCuentas from "../cuentas/PaginacionCuentas";
-import Swal from "sweetalert2";
+import "../../css/Tables.css";
 
-export default function Cuentas() {
-  const DEFAULT_ROLES = ["admin", "taller", "supervisor", "compras", "ingenieria"];
+const ROLES = ["admin", "supervisor", "taller", "compras", "ingenieria"];
 
-  const [cuentaList, setCuentaList] = useState([]);
-  const [paginaActual, setPaginaActual] = useState(1);
+const Cuentas = () => {
+  const { usuario, hasRole } = useAuth();
+  const esAdmin = hasRole && hasRole("admin");
+
+  const [cuentas, setCuentas] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [pagina, setPagina] = useState(1);
   const [totalPaginas, setTotalPaginas] = useState(1);
   const [limite] = useState(10);
-	const [editUser, setEditUser] = useState(null);
-	const [saving, setSaving] = useState(false);
-	const [msgEdit, setMsgEdit] = useState("");
+  
+  const [editando, setEditando] = useState(null);
+  const [esMiPerfil, setEsMiPerfil] = useState(false);
 
-  const cargarUsuarios = useCallback(async () => {
-    const base = `/cuentas/paged`;
-    const url = `${base}?page=${paginaActual}&limit=${limite}`;
-
-    const res = await api.get(url);
-    setCuentaList(res.data.data || []);
-    setTotalPaginas(res.data.totalPages || 1);
-  }, [paginaActual, limite]);
+  const cargarCuentas = useCallback(async () => {
+    setLoading(true);
+    try {
+      if (esAdmin) {
+        const { data } = await api.get(`/cuentas/paged`, {
+          params: { page: pagina, limit: limite }
+        });
+        setCuentas(data.data || []);
+        setTotalPaginas(data.totalPages || 1);
+      } else {
+        const { data } = await api.get(`/cuentas/me`);
+        setCuentas(data ? [data] : []);
+        setTotalPaginas(1);
+      }
+    } catch (err) {
+      console.error("Error al cargar cuentas:", err);
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: "No se pudieron cargar las cuentas"
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [esAdmin, pagina, limite]);
 
   useEffect(() => {
-    cargarUsuarios();
-  }, [cargarUsuarios]);
+    cargarCuentas();
+  }, [cargarCuentas]);
 
-	const editarDatos = (u) => {
-    setMsgEdit("");
-    setEditUser({ ...u, password: "" });
-    window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+  const handleEditar = (cuenta, esMiCuenta = false) => {
+    setEditando(cuenta);
+    setEsMiPerfil(esMiCuenta);
   };
 
-  const eliminarDatos = async (u) => {
-		if (!u?.id_usuario || isNaN(u.id_usuario)) {
-			Swal.fire('ID inválido', 'No se encontró un id de usuario válido.', 'warning');
-			return;
-		}
-	
-		Swal.fire({
-			icon: 'warning',
-			title: 'Eliminar usuario',
-			html: `¿Estás seguro de eliminar a <b>${u.nombre_usuario}</b>?`,
-			showCancelButton: true,
-			confirmButtonText: 'Sí, eliminar',
-			cancelButtonText: 'Cancelar',
-		}).then(async ({ isConfirmed }) => {
-			if (!isConfirmed) return;
-	
-			try {
-				await api.delete(`/cuentas/delete/${u.id_usuario}`);
-	
-				Swal.fire({
-					icon: 'success',
-					title: 'Usuario eliminado',
-					html: `El usuario <b>${u.nombre_usuario}</b> fue eliminado correctamente.`,
-					timer: 900,
-					timerProgressBar: true,
-					showConfirmButton: false,
-				});
-	
-				cargarUsuarios(); 
-			} catch (error) {
-				const { response } = error || {};
-				if (response?.status === 404) {
-					Swal.fire('No encontrado', 'El usuario no existe (404).', 'warning');
-				} else if (response?.status === 400) {
-					Swal.fire('No permitido', response.data || 'No se puede eliminar.', 'warning');
-				} else {
-					Swal.fire('Error', 'Ocurrió un problema al eliminar el usuario.', 'error');
-				}
-			}
-		});
+  const handleCancelEdit = () => {
+    setEditando(null);
+    setEsMiPerfil(false);
   };
 
-	const guardarEdicion = async (e) => {
-		e.preventDefault();
-		if (!editUser) return;
-		setSaving(true);
-	
-		const payload = {
-			nombre_usuario: editUser.nombre_usuario?.trim(),
-			email: editUser.email?.trim(),
-			rol: editUser.rol,
-			...(editUser.password ? { contrasena: editUser.password } : {}),
-		};
-	
-		try {
-			await api.put(`/cuentas/update/${editUser.id_usuario}`, payload);
-	
-			await Swal.fire({
-				icon: 'success',
-				title: 'Usuario actualizado',
-				html: `Se guardaron los cambios de <b>${editUser.nombre_usuario}</b>.`,
-				timer: 2000,
-				timerProgressBar: true,
-				showConfirmButton: false,
-			});
-	
-			setEditUser(null);
-			cargarUsuarios();
-		} catch (err) {
-			const resp = err?.response;
-			if (resp?.status === 400) {
-			} else if (resp?.status === 409) {
-				const msg = resp.data?.message || "Dato duplicado.";
-				Swal.fire('No permitido', msg, 'warning');
-			} else {
-				Swal.fire('Error', 'Ocurrió un problema al actualizar el usuario.', 'error');
-			}
-		} finally {
-			setSaving(false);
-		}
-	};
-	
+  const handleEliminar = async (cuenta) => {
+    if (!esAdmin) return;
+    
+    if (cuenta.id_usuario === usuario?.sub) {
+      Swal.fire({
+        icon: "warning",
+        title: "Acción no permitida",
+        text: "No puedes eliminar tu propia cuenta"
+      });
+      return;
+    }
+
+    const result = await Swal.fire({
+      title: "¿Eliminar usuario?",
+      html: `Se eliminará la cuenta de <strong>${cuenta.nombre_usuario}</strong>.<br/>Esta acción no se puede deshacer.`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#d33",
+      cancelButtonColor: "#6c757d",
+      confirmButtonText: "Sí, eliminar",
+      cancelButtonText: "Cancelar"
+    });
+
+    if (result.isConfirmed) {
+      try {
+        await api.delete(`/cuentas/delete/${cuenta.id_usuario}`);
+        Swal.fire({
+          icon: "success",
+          title: "Usuario eliminado",
+          timer: 1500,
+          showConfirmButton: false
+        });
+        cargarCuentas();
+      } catch (err) {
+        console.error("Error al eliminar:", err);
+        Swal.fire({
+          icon: "error",
+          title: "Error",
+          text: "No se pudo eliminar el usuario"
+        });
+      }
+    }
+  };
 
   return (
-    <div className="container">
-      <div className="card text-center mt-3">
+    <div className="container-fluid py-3">
+      <div className="card">
         <div className="card-header">
-          <h5 className="card-title">Registro de Cuentas</h5>
-        </div>
-        <div className="card-body">
-          <FormularioCuentas
-            roles={DEFAULT_ROLES}
-            onCreated={cargarUsuarios}
-          />
+          <h5 className="card-title mb-0">
+            {esAdmin ? "Gestión de Cuentas" : "Mi Perfil"}
+          </h5>
         </div>
 
         <div className="card-body">
-          <h5 className="card-title">Usuarios</h5>
-					<TablaCuentas
-            cuentaList={cuentaList}
-            editarDatos={editarDatos}
-            eliminarDatos={eliminarDatos}
-          />
-          <PaginacionCuentas
-            paginaActual={paginaActual}
-            totalPaginas={totalPaginas}
-            setPaginaActual={setPaginaActual}
-          />
+          {(esAdmin || editando) && (
+            <div className="mb-4">
+              <h6 className="border-bottom pb-2 mb-3">
+                {editando
+                  ? esMiPerfil
+                    ? "Editar mi perfil"
+                    : `Editando: ${editando.nombre_usuario}`
+                  : "Crear nueva cuenta"}
+              </h6>
+              <FormularioCuentas
+                roles={ROLES}
+                onCreated={cargarCuentas}
+                editando={editando}
+                onCancelEdit={handleCancelEdit}
+                esAdmin={esAdmin}
+                esMiPerfil={esMiPerfil}
+              />
+            </div>
+          )}
 
-					{editUser && (
-            <div className="mt-4 text-start">
-              <h6>Editar usuario</h6>
-              {msgEdit && <div className="alert alert-info py-2">{msgEdit}</div>}
+          {esAdmin && <hr className="my-4" />}
 
-              <form onSubmit={guardarEdicion} className="row g-2">
-                <div className="col-12 col-md-3">
-                  <label className="form-label">Nombre</label>
-                  <input
-                    className="form-control form-control-sm"
-                    value={editUser.nombre_usuario || ""}
-                    onChange={(e) => setEditUser(s => ({ ...s, nombre_usuario: e.target.value }))}
-                    required
+          <div>
+            <h6 className="border-bottom pb-2 mb-3">
+              {esAdmin ? "Usuarios registrados" : "Información de mi cuenta"}
+            </h6>
+
+            {loading ? (
+              <div className="text-center py-4">
+                <div className="spinner-border text-primary" role="status">
+                  <span className="visually-hidden">Cargando...</span>
+                </div>
+              </div>
+            ) : (
+              <>
+                <TablaCuentas
+                  cuentaList={cuentas}
+                  editarDatos={handleEditar}
+                  eliminarDatos={handleEliminar}
+                  usuarioActual={usuario}
+                  esAdmin={esAdmin}
+                />
+
+                {esAdmin && totalPaginas > 1 && (
+                  <PaginacionCuentas
+                    paginaActual={pagina}
+                    totalPaginas={totalPaginas}
+                    setPaginaActual={setPagina}
                   />
-                </div>
+                )}
+              </>
+            )}
+          </div>
 
-                <div className="col-12 col-md-3">
-                  <label className="form-label">Email</label>
-                  <input
-                    type="email"
-                    className="form-control form-control-sm"
-                    value={editUser.email || ""}
-                    onChange={(e) => setEditUser(s => ({ ...s, email: e.target.value }))}
-                    required
-                  />
-                </div>
-
-                <div className="col-12 col-md-2">
-                  <label className="form-label">Rol</label>
-                  <select
-                    className="form-select form-select-sm"
-                    value={editUser.rol || ""}
-                    onChange={(e) => setEditUser(s => ({ ...s, rol: e.target.value }))}
-                    required
-                  >
-                    {DEFAULT_ROLES.map(r => <option key={r} value={r}>{r}</option>)}
-                  </select>
-                </div>
-
-                <div className="col-12 col-md-2">
-                  <label className="form-label">Nueva contraseña</label>
-                  <input
-                    type="password"
-                    className="form-control form-control-sm"
-                    placeholder="(opcional)"
-                    value={editUser.password || ""}
-                    onChange={(e) => setEditUser(s => ({ ...s, password: e.target.value }))}
-                    minLength={8}
-                  />
-                  <div className="form-text">Déjalo vacío para no cambiarla.</div>
-                </div>
-
-                <div className="col-12 col-md-2 d-flex align-items-end gap-2">
-                  <button className="btn btn-primary btn-sm" disabled={saving}>
-                    {saving ? "Guardando..." : "Guardar"}
-                  </button>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditUser(null)}>
-                    Cancelar
-                  </button>
-                </div>
-              </form>
+          {!esAdmin && !editando && (
+            <div className="alert alert-info mt-3">
+              <i className="bi bi-info-circle me-2"></i>
+              Puedes editar tu nombre, email y contraseña. Para cambios de rol, contacta a un administrador.
             </div>
           )}
         </div>
       </div>
     </div>
   );
-}
+};
+
+export default Cuentas;

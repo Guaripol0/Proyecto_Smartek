@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { jwtDecode } from 'jwt-decode';
 
 const AuthContext = createContext();
@@ -29,6 +29,16 @@ export const AuthProvider = ({ children }) => {
   const [usuario, setUsuario] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const limpiarToken = () => {
+    localStorage.removeItem("token");
+    sessionStorage.removeItem("token");
+  };
+
+  const logout = () => {
+    limpiarToken();
+    setUsuario(null);
+  };
+
   useEffect(() => {
     const token = localStorage.getItem("token") || sessionStorage.getItem("token");
     if (token) {
@@ -46,6 +56,55 @@ export const AuthProvider = ({ children }) => {
     }
     setLoading(false);
   }, []);
+
+  useEffect(() => {
+    const verificarExpiracion = () => {
+      const token = localStorage.getItem("token") || sessionStorage.getItem("token");
+
+      if(!token){
+        if(usuario){
+          logout();
+          if (window.location.pathname !== "/"){
+            window.location.href = "/";
+          }
+        }
+        return;
+      }
+
+      try{
+        const decoded = jwtDecode(token);
+        if(decoded.exp && decoded.exp * 1000 <= Date.now()){
+          console.warn("Token expirado, cerrando sesión...");
+          logout();
+          if(window.location.pathname !== "/"){
+            window.location.href = "/";
+          }
+        }
+      } catch {
+        console.warn("Token inválido, cerrando sesión...");
+        logout();
+        if(window.location.pathname !== "/"){
+          window.location.href = "/";
+        }
+      }
+    };
+
+    verificarExpiracion();
+
+    const intervalo = setInterval(verificarExpiracion, 60000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible"){
+        verificarExpiracion();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      clearInterval(intervalo);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [usuario, logout]);
   
   
   
@@ -57,18 +116,7 @@ export const AuthProvider = ({ children }) => {
     setUsuario({ ...decoded, roles, rol: roles[0] ?? null });
     return { roles, rol: roles[0] ?? null };
   };
-  
-
-  const logout = () => {
-    limpiarToken();
-    setUsuario(null);
-  };
-
-  const limpiarToken = () => {
-    localStorage.removeItem("token");
-    sessionStorage.removeItem("token");
-  };
-  
+   
   const hasRole = (...roles) =>
     !!usuario &&
     Array.isArray(usuario.roles) &&
@@ -84,8 +132,4 @@ export const AuthProvider = ({ children }) => {
       {children}
     </AuthContext.Provider>
   );
-
-  
 };
-
-

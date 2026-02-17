@@ -411,9 +411,8 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
         mode: "replace"
       });
       
-      console.log("Respuesta completa:", resp);  // ← AGREGAR ESTO
+      console.log("Respuesta completa:", resp); 
       
-      // Manejar ambos casos (resp.data o resp directamente)
       const data = resp?.data || resp;
       
       if (data?.trabajo || data?.items?.length > 0) {

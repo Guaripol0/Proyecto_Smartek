@@ -23,7 +23,11 @@ const Login = () => {
   
     try {
       setLoading(true);
-      const res = await api.post("/auth/login", { email, contrasena });
+      const res = await api.post("/auth/login", { 
+        email, 
+        contrasena,
+        remember: recordarSesion,
+    });
       const { rol } = auth.login(res.data.token, recordarSesion);
       navigate(rol === "taller" ? "/listado" : "/dashboard");
     } catch (err) {

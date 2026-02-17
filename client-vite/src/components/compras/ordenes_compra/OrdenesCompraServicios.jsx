@@ -85,9 +85,7 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 		})));
 	}, [tipoOC]);
 
-	// ══════════════════════════════════════════════════════════════
-	// Validación detallada de items con mensajes específicos
-	// ══════════════════════════════════════════════════════════════
+
 	const validacionItems = useMemo(() => {
 		const errores = [];
 		const tipoLabel = tipoOC === 'importacion' ? 'producto' : 'servicio';
@@ -137,7 +135,6 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 			return;
 		}
 		
-		// Validar items con mensajes específicos
 		if (validacionItems.length > 0) {
 			const tipoLabel = tipoOC === 'importacion' ? 'Importación' : 'Servicio';
 			const mensajesUnicos = [...new Set(validacionItems.map(e => e.mensaje))];
