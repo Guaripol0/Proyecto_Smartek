@@ -433,11 +433,33 @@ const Cotizaciones = () => {
 
       const allKeys = new Set([...gruposAll.keys(), ...gruposPend.keys()]);
 
+      const calcularLargoTiraM = (largo_mm) => {
+        if (largo_mm <= 0) return 1000; 
+        const metrosExactos = largo_mm / 1000;
+        const metrosRedondeados = Math.ceil(metrosExactos);
+        const metrosConMargen = (largo_mm % 1000 === 0) ? metrosRedondeados + 1 : metrosRedondeados;
+        return Math.min(metrosConMargen, 6) * 1000; 
+      };
+
       const resumen = Array.from(allKeys).map(key => {
         const ga = gruposAll.get(key);
         const gp = gruposPend.get(key); 
-        const barras_6m = Math.ceil(((gp?.largo_total_mm || 0) / 6000));
-        const sobrante_mm = barras_6m * 6000 - (gp?.largo_total_mm || 0);
+        const largo_total_mm = gp?.largo_total_mm || 0;
+        const material = ga?.material ?? gp?.material;
+        
+        let cantidad, unidad, largo_tira_mm;
+        if (material === "M") {
+          largo_tira_mm = calcularLargoTiraM(largo_total_mm);
+          cantidad = largo_total_mm > 0 ? Math.ceil(largo_total_mm / largo_tira_mm) : 0;
+          const largo_tira_metros = largo_tira_mm / 1000;
+          unidad = `barra ${largo_tira_metros}m`;
+        } else {
+          cantidad = Math.ceil(largo_total_mm / 6000);
+          unidad = "barra 6m";
+          largo_tira_mm = 6000;
+        }
+        
+        const sobrante_mm = cantidad * largo_tira_mm - largo_total_mm;
         const estados = Array.from(ga?.estados || []);
         const estado = estadoGrupo(estados);
 
@@ -446,10 +468,12 @@ const Cotizaciones = () => {
           ot: ga?.ot ?? gp?.ot,
           id_equipo: ga?.id_equipo ?? gp?.id_equipo,
           equipo: ga?.equipo ?? gp?.equipo,
-          material: ga?.material ?? gp?.material,
+          material: material,
           caracteristicas: ga?.caracteristicas ?? gp?.caracteristicas,
-          largo_total_mm: gp?.largo_total_mm || 0,
-          barras_6m,
+          largo_total_mm,
+          cantidad,
+          unidad,
+          largo_tira_mm,
           sobrante_mm,
           estado,
           ids_all: Array.from(ga?.ids_all || []),
@@ -470,10 +494,10 @@ const Cotizaciones = () => {
         tipo: "Acero",
         categoria: mapCategoriaPMT(g.material),
         mat_o_caract: g.caracteristicas,
-        cantidad: g.barras_6m,
-        unidad: "barra 6m",
+        cantidad: g.cantidad,
+        unidad: g.unidad,
         estado: g.estado ?? "Sin cotizar",
-        ops: g.barras_6m > 0 ? g.ids_pending.map(id => ({ table: "pmt", id })) : [],
+        ops: g.cantidad > 0 ? g.ids_pending.map(id => ({ table: "pmt", id })) : [],
       }));
 
       const pmtsNoFMRows = [];

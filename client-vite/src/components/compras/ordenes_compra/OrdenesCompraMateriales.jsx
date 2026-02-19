@@ -216,6 +216,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			}
 
 			const grupos = new Map();
+			const gruposM = new Map(); 
 			for (const r of resultados) {
 				const mapComprado = compradoPmtPorEquipo.get(r.id_equipo) || {};
 				const elegible = (s) => s === 'En cotización' || s === 'Compra Incompleta';
@@ -236,7 +237,9 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					if (pendiente <= 0) continue;
 
 					const key = `${r.id_equipo}||${mat}||${car}`;
-					const prev = grupos.get(key) ?? {
+					
+					const targetMap = mat === "M" ? gruposM : grupos;
+					const prev = targetMap.get(key) ?? {
 						id_equipo: r.id_equipo,
 						id_ot: r.id_ot,
 						ot: r.ot,
@@ -248,11 +251,11 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					};
 					prev.largo_total_mm += largo * pendiente;
 					if (pmtId) prev.ids.add(Number(pmtId));
-					grupos.set(key, prev);
+					targetMap.set(key, prev);
 				}
 			}
 
-			const pmtFMRows = Array.from(grupos.values()).map(g => {
+			const pmtFRows = Array.from(grupos.values()).map(g => {
 				const barras_6m = Math.ceil(g.largo_total_mm / 6000);
 				return {
 					key: `OC-PMTG|${g.id_equipo}|${g.material}|${g.caracteristicas}`,
@@ -271,6 +274,43 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					_isPMTGroup: true,
 				};
 			});
+
+
+			const calcularLargoTira = (largo_mm) => {
+				const metrosExactos = largo_mm / 1000;
+				const metrosRedondeados = Math.ceil(metrosExactos);
+				const metrosConMargen = (largo_mm % 1000 === 0) ? metrosRedondeados + 1 : metrosRedondeados;
+				return Math.min(metrosConMargen, 6) * 1000; 
+			};
+
+			const pmtMRows = Array.from(gruposM.values()).map(g => {
+				const largo_tira_mm = calcularLargoTira(g.largo_total_mm);
+				const cantidad_tiras = Math.ceil(g.largo_total_mm / largo_tira_mm);
+				const largo_tira_metros = largo_tira_mm / 1000;
+				
+				return {
+					key: `OC-PMTM|${g.id_equipo}|${g.material}|${g.caracteristicas}`,
+					ot: g.ot,
+					equipo: g.equipo,
+					tipo: "Acero",
+					categoria: mapCategoriaPMT(g.material),
+					mat_o_caract: g.caracteristicas,
+					cantidad: cantidad_tiras,
+					unidad: `barra ${largo_tira_metros}m`,
+					precio_unit: "",
+					precio_total: "",
+					kg_total: "",
+					precio_kg: "",
+					ops: Array.from(g.ids).map(id => ({ table: "pmt", id })),
+					_isTiraM: true,
+					largo_total_mm: g.largo_total_mm,
+					largo_tira_mm: largo_tira_mm,
+					largo_tira_mm_original: largo_tira_mm,
+					cantidad_original: cantidad_tiras,
+				};
+			});
+
+			const pmtFMRows = [...pmtFRows, ...pmtMRows];
 
 			const pmtsOtros = [];
 			for (const r of resultados) {
@@ -486,6 +526,19 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 				Number(r.ancho_mm) === Number(r.ancho_mm_original) &&
 				Number(r.alto_mm) === Number(r.alto_mm_original);
 
+			if (field === "largo_tira_mm" && r._isTiraM) {
+				const nuevoLargo = Number(rawValue) || 1000;
+				const largoValidado = Math.max(1000, Math.min(6000, nuevoLargo));
+				const nuevaCantidad = Math.ceil(r.largo_total_mm / largoValidado);
+				const largoMetros = largoValidado / 1000;
+				return {
+					...r,
+					largo_tira_mm: largoValidado,
+					cantidad: nuevaCantidad,
+					unidad: `barra ${largoMetros}m`,
+				};
+			}
+
 			if (field === "cantidad") {
 				const n = Number(rawValue);
 				let cantidad;
@@ -496,6 +549,8 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					} else {
 						cantidad = Number.isFinite(n) ? Math.max(1, n) : "";
 					}
+				} else if (r._isTiraM) {
+					cantidad = Number.isFinite(n) ? Math.max(1, n) : "";
 				} else {
 					const max = Number(r.cantidad_original ?? r.cantidad ?? 0);
 					cantidad = Number.isFinite(n) ? Math.max(1, Math.min(n, max || n)) : "";

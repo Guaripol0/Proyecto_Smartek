@@ -17,6 +17,15 @@ const positiveOrEmpty = (v) => {
   return n <= 0 ? 1 : Math.floor(n);
 };
 
+const OPCIONES_LARGO_TIRA = [
+  { value: 1000, label: "1m" },
+  { value: 2000, label: "2m" },
+  { value: 3000, label: "3m" },
+  { value: 4000, label: "4m" },
+  { value: 5000, label: "5m" },
+  { value: 6000, label: "6m" },
+];
+
 const TablaOrdenesCompra = ({
   rows,
   loading,
@@ -55,18 +64,18 @@ const TablaOrdenesCompra = ({
   };
 
   const colWidths = mostrarColumnaKG ? {
-    check: '30px', ot: '55px', equipo: '70px', material: '18%',
-    cantidad: '65px', unidad: '50px', ancho: '55px', alto: '55px',
+    check: '30px', ot: '55px', equipo: '70px', material: '16%',
+    cantidad: '60px', unidad: '55px', largo: '65px', ancho: '55px', alto: '55px',
     pUnit: '70px', pTotal: '75px', kgTotal: '60px', precioKg: '55px'
   } : {
-    check: '30px', ot: '60px', equipo: '80px', material: '25%',
-    cantidad: '70px', unidad: '60px', ancho: '55px', alto: '55px',
+    check: '30px', ot: '60px', equipo: '80px', material: '22%',
+    cantidad: '65px', unidad: '60px', largo: '70px', ancho: '55px', alto: '55px',
     pUnit: '85px', pTotal: '90px'
   };
 
   const inputStyle = { padding: '2px 4px', fontSize: '0.75rem' };
 
-  const totalCols = mostrarColumnaKG ? 12 : 10;
+  const totalCols = mostrarColumnaKG ? 13 : 11;
 
   return (
     <div className="table-compact-wrap">
@@ -81,6 +90,7 @@ const TablaOrdenesCompra = ({
             <th style={{ width: colWidths.material }}>Material / Caract.</th>
             <th style={{ width: colWidths.cantidad }}>Cant.</th>
             <th style={{ width: colWidths.unidad }}>Unid.</th>
+            <th style={{ width: colWidths.largo }}>Largo</th>
             <th style={{ width: colWidths.ancho }}>Ancho</th>
             <th style={{ width: colWidths.alto }}>Alto</th>
             <th style={{ width: colWidths.pUnit }}>P. Unit.</th>
@@ -108,6 +118,7 @@ const TablaOrdenesCompra = ({
             const precioKgCalculado = calcularPrecioKg(r.precio_total, r.kg_total);
 
             const esAcero = r.tipo === "Acero";
+            const esTiraM = r._isTiraM;
 
             return (
               <tr key={r.key ?? `ROW|${i}`}>
@@ -116,14 +127,37 @@ const TablaOrdenesCompra = ({
                 </td>
                 <td>{r.ot}</td>
                 <td>{r.equipo}</td>
-                <td>{r.mat_o_caract}</td>
+                <td>
+                  {r.mat_o_caract}
+                  {esTiraM && r.largo_total_mm && (
+                    <small className="d-block text-muted" style={{ fontSize: '0.7rem' }}>
+                      Total: {(r.largo_total_mm / 1000).toFixed(2)}m
+                    </small>
+                  )}
+                </td>
                 <td>
                   <input type="number" className="form-control form-control-sm text-end" style={inputStyle}
-                    min={1} max={(!r._isPlancha || dimsUnchanged) ? maxStable : undefined}
+                    min={1} max={(!r._isPlancha && !esTiraM || dimsUnchanged) ? maxStable : undefined}
                     value={value} onChange={(e) => onFieldChange(r.key, "cantidad", e.target.value)} />
-                  {(!r._isPlancha || dimsUnchanged) && <small className="text-muted">máx: {maxStable}</small>}
+                  {(!r._isPlancha && !esTiraM || dimsUnchanged) && <small className="text-muted">máx: {maxStable}</small>}
                 </td>
                 <td>{r.unidad}</td>
+                <td className="text-center">
+                  {esTiraM ? (
+                    <select
+                      className="form-select form-select-sm"
+                      style={{ ...inputStyle, width: '100%' }}
+                      value={r.largo_tira_mm || 6000}
+                      onChange={(e) => onFieldChange(r.key, "largo_tira_mm", e.target.value)}
+                    >
+                      {OPCIONES_LARGO_TIRA.map(op => (
+                        <option key={op.value} value={op.value}>{op.label}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="text-muted">—</span>
+                  )}
+                </td>
                 <td className="text-end">
                   {r._isPlancha && (
                     <input className="form-control form-control-sm text-end" style={inputStyle}
@@ -178,7 +212,7 @@ const TablaOrdenesCompra = ({
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={mostrarColumnaKG ? 10 : 8} className="text-end"><strong>Total seleccionado:</strong></td>
+            <td colSpan={mostrarColumnaKG ? 11 : 9} className="text-end"><strong>Total seleccionado:</strong></td>
             <td colSpan={2} className="text-end"><strong>{fmtCL(totalSeleccion)}</strong></td>
           </tr>
         </tfoot>
