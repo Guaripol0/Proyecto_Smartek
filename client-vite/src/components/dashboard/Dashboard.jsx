@@ -359,7 +359,7 @@ const Dashboard = () => {
                       : 'Seleccione una OT'}
                   </button>
                   <ul className="dropdown-menu w-100" style={{ maxHeight: '250px', overflowY: 'auto' }}>
-                    {otsDisponibles.map(ot => (
+                    {[...otsDisponibles].sort((a, b) => Number(a.ot) - Number(b.ot)).map(ot => (
                       <li key={ot.id_ot}>
                         <button
                           className="dropdown-item"
@@ -405,7 +405,7 @@ const Dashboard = () => {
                           : 'Seleccionar todos'}
                       </button>
                     </li>
-                    {seleccion.equiposOT.map(eq => (
+                    {[...seleccion.equiposOT].sort((a, b) => Number(a.nro_equipo) - Number(b.nro_equipo)).map(eq => (
                       <li key={eq.id_equipo}>
                         <button
                           className={`dropdown-item d-flex align-items-center ${
@@ -540,14 +540,7 @@ const Dashboard = () => {
                       </span>
                     </div>
                   )}
-                  {mostrarPromedioSeleccionados && totalesBackend && (
-                    <div className="text-center px-3 border-start">
-                      <small className="text-muted d-block">Sin manuales</small>
-                      <span className="badge fs-6 bg-secondary">
-                        {totalesBackend.avanceGeneral}%
-                      </span>
-                    </div>
-                  )}
+
                 </div>
               </div>
             </div>

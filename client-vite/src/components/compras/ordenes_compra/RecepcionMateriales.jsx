@@ -169,7 +169,8 @@ const RecepcionMateriales = () => {
 			setRecepcionadoPor("");
 			cargarOCsDisponibles();
 		} catch (err) {
-			await Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo registrar la recepción' });
+			const mensajeServidor = err?.response?.data?.error || err?.response?.data || err?.message;
+			await Swal.fire({ icon: 'error', title: 'Error al registrar recepción', text: mensajeServidor || 'No se pudo registrar la recepción' });
 		} finally { setLoading(false); }
 	};
 

@@ -58,7 +58,11 @@ const SelectTriple = ({
           </button>
           <ul className="dropdown-menu w-100" style={{ maxHeight: '250px', overflowY: 'auto' }}>
             {opcionesOt && opcionesOt.length > 0 ? (
-              opcionesOt.map((opcion) => (
+              [...opcionesOt].sort((a, b) => {
+                const numA = parseInt(String(a.label).replace(/\D/g, '')) || 0;
+                const numB = parseInt(String(b.label).replace(/\D/g, '')) || 0;
+                return numA - numB;
+              }).map((opcion) => (
                 <li key={opcion.value}>
                   <button
                     className={`dropdown-item ${ot?.value === opcion.value ? 'active' : ''}`}
@@ -88,7 +92,11 @@ const SelectTriple = ({
           </button>
           <ul className="dropdown-menu w-100" style={{ maxHeight: '300px', overflowY: 'auto' }}>
             {opcionesEquipo && opcionesEquipo.length > 0 ? (
-              opcionesEquipo.map((opcion) => (
+              [...opcionesEquipo].sort((a, b) => {
+                const numA = parseInt(String(a.label).split(' ')[0].replace(/\D/g, '')) || 0;
+                const numB = parseInt(String(b.label).split(' ')[0].replace(/\D/g, '')) || 0;
+                return numA - numB;
+              }).map((opcion) => (
                 <li key={opcion.value}>
                   <button
                     className={`dropdown-item ${equipo?.value === opcion.value ? 'active' : ''}`}

@@ -438,7 +438,7 @@ const Cotizaciones = () => {
         const metrosExactos = largo_mm / 1000;
         const metrosRedondeados = Math.ceil(metrosExactos);
         const metrosConMargen = (largo_mm % 1000 === 0) ? metrosRedondeados + 1 : metrosRedondeados;
-        return Math.min(metrosConMargen, 6) * 1000; 
+        return Math.min(metrosConMargen, 6) * 1000;
       };
 
       const resumen = Array.from(allKeys).map(key => {
@@ -487,18 +487,27 @@ const Cotizaciones = () => {
           a.material.localeCompare(b.material)
       );
 
-      const pmtsCubicadosRows = resumen.map(g => ({
-        key: `CUBI|${g.id_equipo}|${g.material}|${g.caracteristicas}`,
-        ot: g.ot,
-        equipo: g.equipo,
-        tipo: "Acero",
-        categoria: mapCategoriaPMT(g.material),
-        mat_o_caract: g.caracteristicas,
-        cantidad: g.cantidad,
-        unidad: g.unidad,
-        estado: g.estado ?? "Sin cotizar",
-        ops: g.cantidad > 0 ? g.ids_pending.map(id => ({ table: "pmt", id })) : [],
-      }));
+      const pmtsCubicadosRows = resumen.map(g => {
+          // Fix: si hay pendientes pero largo_total_mm=0 (largo no ingresado en BD),
+          // mostrar cantidad=1 con advertencia en vez de 0 invisible
+          const sinLargo = g.ids_pending.length > 0 && g.largo_total_mm === 0;
+          const cantidadFinal = sinLargo ? 1 : g.cantidad;
+          const mat_o_caract = sinLargo
+            ? `${g.caracteristicas} ⚠️ (largo no registrado)`
+            : g.caracteristicas;
+          return {
+            key: `CUBI|${g.id_equipo}|${g.material}|${g.caracteristicas}`,
+            ot: g.ot,
+            equipo: g.equipo,
+            tipo: "Acero",
+            categoria: mapCategoriaPMT(g.material),
+            mat_o_caract,
+            cantidad: cantidadFinal,
+            unidad: g.unidad,
+            estado: g.estado ?? "Sin cotizar",
+            ops: cantidadFinal > 0 ? g.ids_pending.map(id => ({ table: "pmt", id })) : [],
+          };
+        });
 
       const pmtsNoFMRows = [];
       for (const r of resultados) {
@@ -553,16 +562,22 @@ const Cotizaciones = () => {
         r.pernos.forEach((pe, i) => {
           const pernoId = firstId(pe, ["id_pernos", "id", "id_listado_perno"]);
           const pernoIdNum = pernoId && !isNaN(Number(pernoId)) ? Number(pernoId) : null;
+          
+          const descripcion = pe?.descripcion ?? "";
+          const calidad = pe?.calidad ?? "";
+          const matOCaract = calidad 
+            ? `${descripcion}${descripcion && calidad ? " - " : ""}${calidad}` 
+            : descripcion;
 
           pernosRows.push({
             key: `PERN|${r.id_equipo}|${pernoIdNum ?? `GEN-${i}`}`,
             ot: r.ot,
             equipo: r.equipo,
             tipo: "Perno",
-            categoria: "Pernos",
-            mat_o_caract: pe?.descripcion ?? pe?.calidad ?? "",
+            categoria: pe?.tipo ?? "Pernos",
+            mat_o_caract: matOCaract,
             cantidad: pe?.cantidad ?? "",
-            unidad: "",
+            unidad: pe?.longitud ?? "", 
             estado: pe?.estado_compra ?? "Sin cotizar",
             ops: pernoIdNum ? [{ table: "perno", id: pernoIdNum }] : [],
           });

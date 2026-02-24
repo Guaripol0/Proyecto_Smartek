@@ -6,6 +6,7 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 	const [ots, setOts] = useState([]);
 	const [equiposPorOt, setEquiposPorOt] = useState({});
 	const [proveedorSeleccionado, setProveedorSeleccionado] = useState('');
+	const [formaPago, setFormaPago] = useState('');
 	const [dirKey, setDirKey] = useState("taller_1");
 	const [numCotizacion, setNumCotizacion] = useState('');
 	const [fechaCompra, setFechaCompra] = useState(new Date().toISOString().split('T')[0]);
@@ -177,6 +178,7 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 				dir_key: dirKey,
 				num_cotizacion: numCotizacion, 
 				fecha_compra: fechaCompra, 
+				forma_pago: formaPago,
 				tipo_oc: tipoOC, 
 				items: itemsValidos
 			};
@@ -214,6 +216,7 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 				cantidad: 1, unidad: tipoOC === 'importacion' ? 'Unidad' : 'Servicio', precio_unit: '', precio_total: ''
 			}]);
 			setProveedorSeleccionado('');
+			setFormaPago('');
 			setNumCotizacion('');
 		} catch (err) {
 			let msg = "Error desconocido";
@@ -260,28 +263,58 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 						<select 
 							className={`form-select form-select-sm ${!proveedorSeleccionado ? 'border-warning' : ''}`} 
 							value={proveedorSeleccionado} 
-							onChange={(e) => setProveedorSeleccionado(e.target.value)}
+							onChange={(e) => {
+								setProveedorSeleccionado(e.target.value);
+								const sel = proveedores.find(p => String(p.id_proveedor) === e.target.value);
+								setFormaPago(sel?.forma_pago || '');
+							}}
 						>
 							<option value="">Seleccionar...</option>
-							{proveedores.map(p => <option key={p.id_proveedor} value={p.id_proveedor}>{p.nombre}</option>)}
+							{proveedores.map(p => 
+								<option key={p.id_proveedor} value={p.id_proveedor}>
+									{p.nombre}
+								</option>)}
 						</select>
 						<button type="button" className="btn btn-outline-primary" onClick={onNuevoProveedor}>+ Nuevo</button>
 					</div>
 				</div>
-				<div className="col-md-3">
+				<div className="col-md-2">
+					<label className="form-label small">Forma de Pago</label>
+					<input 
+						type="text"
+						className="form-control form-control-sm"
+						value={formaPago}
+						onChange={(e) => setFormaPago(e.target.value)}
+					/>
+				</div>
+				<div className="col-md-2">
 					<label className="form-label small">Dirección de despacho</label>
-					<select className="form-select form-select-sm" value={dirKey} onChange={(e) => setDirKey(e.target.value)}>
+					<select 
+						className="form-select form-select-sm" 
+						value={dirKey} 
+						onChange={(e) => setDirKey(e.target.value)}
+					>
 						<option value="taller_1">Parque industrial</option>
 						<option value="taller_2">Villa italia</option>
 					</select>
 				</div>
-				<div className="col-md-3">
-					<label className="form-label small">Fecha</label>
-					<input type="date" className="form-control form-control-sm" value={fechaCompra} onChange={(e) => setFechaCompra(e.target.value)} />
+				<div className="col-md-2">
+					<label className="form-label small">N° Cotización</label>
+					<input 
+							type="text" 
+							className="form-control form-control-sm" 
+							value={numCotizacion} 
+							onChange={(e) => setNumCotizacion(e.target.value)} 
+					/>
 				</div>
 				<div className="col-md-3">
-					<label className="form-label small">N° Cotización</label>
-					<input type="text" className="form-control form-control-sm" value={numCotizacion} onChange={(e) => setNumCotizacion(e.target.value)} />
+					<label className="form-label small">Fecha</label>
+					<input 
+							type="date" 
+							className="form-control form-control-sm" 
+							value={fechaCompra} 
+							onChange={(e) => setFechaCompra(e.target.value)} 
+					/>
 				</div>
 			</div>
 
@@ -312,7 +345,7 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 											onChange={(e) => e.target.value && cargarEquipos(e.target.value, idx)}
 										>
 											<option value="">OT... *</option>
-											{ots.map(ot => <option key={ot.id_ot} value={ot.id_ot}>OT {ot.ot}</option>)}
+											{[...ots].sort((a, b) => Number(a.ot) - Number(b.ot)).map(ot => <option key={ot.id_ot} value={ot.id_ot}>OT {ot.ot}</option>)}
 										</select>
 									</td>
 									<td>
@@ -324,7 +357,7 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 											disabled={!item.ot_id}
 										>
 											<option value="">Equipo... *</option>
-											{equiposDisponibles.map(eq => (
+											{[...equiposDisponibles].sort((a, b) => Number(a.nro_equipo) - Number(b.nro_equipo)).map(eq => (
 												<option key={eq.id_equipo} value={eq.id_equipo}>
 													{eq.nro_equipo} - {eq.nombre_equipo}
 												</option>

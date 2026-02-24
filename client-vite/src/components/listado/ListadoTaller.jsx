@@ -170,11 +170,17 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
 
         const next = mapTrabajosToEstado(data.trabajos);
         setEstadoTallerPMT(prev => {
+          const isFreshState = (combos) =>
+            combos.length === 1 && !combos[0]?.ot && !combos[0]?.equipo;
+
           let changed = false;
           const out = { ...prev };
           for (const k of ['sierra1', 'sierra2']) {
             const prevComb = prev[k]?.combinaciones || [];
             const nextComb = next[k]?.combinaciones || [];
+            const supervisorEditando = !prev[k]?.trabajoDefinido && !isFreshState(prevComb);
+            if (supervisorEditando) continue;
+
             if (!sameCombos(prevComb, nextComb)) {
               out[k] = { ...prev[k], ...next[k], trabajoDefinido: nextComb.length > 0 };
               changed = true;
