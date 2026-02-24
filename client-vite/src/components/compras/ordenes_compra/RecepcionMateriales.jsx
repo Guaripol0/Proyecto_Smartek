@@ -139,7 +139,18 @@ const RecepcionMateriales = () => {
 				recepcionado_por: recepcionadoPor || null,
 				cantidad: cantidadesRecibidas[item.id_detalle],
 				items: (item.items && item.items.length > 0 && item.items[0].tipo)
-					? item.items.map(i => ({ tipo: i.tipo, id_item: i.id_item, cantidad: cantidadesRecibidas[item.id_detalle] }))
+					? (() => {
+						const fraccion = item.ordenado > 0
+							? cantidadesRecibidas[item.id_detalle] / item.ordenado
+							: 1;
+						return item.items
+							.map(i => ({
+								tipo: i.tipo,
+								id_item: i.id_item,
+								cantidad: Math.round(i.cantidad * fraccion)
+							}))
+							.filter(i => i.cantidad > 0);
+					})()
 					: []
 			}));
 
