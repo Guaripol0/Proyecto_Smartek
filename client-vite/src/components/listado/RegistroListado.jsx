@@ -27,6 +27,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
   const [equiposDisponibles, setEquiposDisponibles] = useState([]);
   const [pestanaActiva, setPestanaActiva] = useState("componentes");
   const [masivo, setMasivo] = useState(false);
+  const [registrando, setRegistrando] = useState(false);
   const [registros, setRegistros] = useState([]);
   const [busqueda, setBusqueda] = useState("");
   const [filtroConjunto, setFiltroConjunto] = useState("");
@@ -321,7 +322,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                     : 'OTs'}
                 </button>
                 <ul className="dropdown-menu">
-                  {otsDisponibles.map((ot) => (
+                  {[...otsDisponibles].sort((a, b) => Number(a.ot) - Number(b.ot)).map((ot) => (
                     <li key={ot.id_ot}>
                       <button
                         className="dropdown-item"
@@ -347,7 +348,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                     : 'Equipos'}
                 </button>
                 <ul className="dropdown-menu">
-                  {equiposDisponibles.map((equipo) => (
+                  {[...equiposDisponibles].sort((a, b) => Number(a.nro_equipo) - Number(b.nro_equipo)).map((equipo) => (
                     <li key={equipo.id_equipo}>
                       <button
                         className="dropdown-item"
@@ -426,19 +427,27 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
         <div className="card-footer text-muted">
           <AccionesListado
             masivo={masivo}
-            registrar={() => acciones.registrar({
-              registros,
-              equipoSeleccionado: estadoRegistro.equipoSeleccionado,
-              setRegistros,
-              setMasivo,
-              onRegistroExitoso: onRefreshData
-            })}
+            registrar={async () => {
+              setRegistrando(true);
+              try {
+                await acciones.registrar({
+                  registros,
+                  equipoSeleccionado: estadoRegistro.equipoSeleccionado,
+                  setRegistros,
+                  setMasivo,
+                  onRegistroExitoso: onRefreshData
+                });
+              } finally {
+                setRegistrando(false);
+              }
+            }}
             registros={registros}
             setMasivo={setMasivo}
             setRegistros={setRegistros}
             registroVacio={acciones.registroVacio}
             otSeleccionada={estadoRegistro.otSeleccionada}
             equipoSeleccionado={estadoRegistro.equipoSeleccionado}
+            registrando={registrando}
           />
         </div>
 

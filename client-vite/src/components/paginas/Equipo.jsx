@@ -185,7 +185,7 @@ const Equipo = ({ otInicial = null }) => {
                 aria-labelledby="dropdownMenuButton1"
                 style={{ maxHeight: '200px', overflowY: 'auto' }}
               >
-                {otsDisponibles.map((ot) => (
+                {[...otsDisponibles].sort((a, b) => Number(a.ot) - Number(b.ot)).map((ot) => (
                   <li key={ot.id_ot}>
                     <button
                       className="dropdown-item"

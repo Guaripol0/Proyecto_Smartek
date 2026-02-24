@@ -140,7 +140,7 @@ const RegistroHH = () => {
 									{otSeleccionada ? `OT: ${otSeleccionada.ot}` : 'Seleccionar OT'}
 								</button>
 								<ul className="dropdown-menu" style={{ maxHeight: '200px', overflowY: 'auto' }}>
-									{otsDisponibles.map((ot) => (
+									{[...otsDisponibles].sort((a, b) => Number(a.ot) - Number(b.ot)).map((ot) => (
 										<li key={ot.id_ot}>
 											<button
 												className="dropdown-item"
@@ -173,7 +173,7 @@ const RegistroHH = () => {
 									{equipoSeleccionado ? `Equipo: ${equipoSeleccionado.nro_equipo}` : 'Seleccionar Equipo'}
 								</button>
 								<ul className="dropdown-menu" style={{ maxHeight: '200px', overflowY: 'auto' }}>
-									{(equiposPorOt[otSeleccionada?.id_ot] || []).map((eq) => (
+									{[...(equiposPorOt[otSeleccionada?.id_ot] || [])].sort((a, b) => Number(a.nro_equipo) - Number(b.nro_equipo)).map((eq) => (
 										<li key={eq.id_equipo}>
 											<button
 												className="dropdown-item"

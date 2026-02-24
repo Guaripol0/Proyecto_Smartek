@@ -30,6 +30,7 @@ export const LeyendaEstados = () => (
     <span className="badge" style={{ ...getEstadoStyle("comprado"), border: '1px solid #ccc' }}>Comprado</span>
     <span className="badge" style={{ ...getEstadoStyle("recibido parcial"), border: '1px solid #ccc' }}>Recibido Parcial</span>
     <span className="badge" style={{ ...getEstadoStyle("recibido completo"), border: '1px solid #ccc' }}>Recibido Completo</span>
+    <span className="badge bg-warning text-dark" style={{ border: '1px solid #ccc' }} title="Largo no ingresado en listado">0 ⚠ Largo sin registrar</span>
   </div>
 );
 
@@ -165,7 +166,17 @@ const TablaCotizaciones = ({
                   <td>{r.tipo}</td>
                   <td>{r.categoria}</td>
                   <td>{r.mat_o_caract}</td>
-                  <td className="text-end">{r.cantidad}</td>
+                  <td className="text-end">
+                    {(() => {
+                      const cant = r.cantidad;
+                      const sinCotizar = isSinCotizar(getEstado(r));
+                      if ((cant === 0 || cant === "" || cant == null) && !sinCotizar)
+                        return <span className="text-muted">—</span>;
+                      if ((cant === 0 || cant === "" || cant == null) && sinCotizar)
+                        return <span className="text-warning" title="Cantidad no calculada (largo no registrado)">0 ⚠</span>;
+                      return cant;
+                    })()}
+                  </td>
                   <td>{r.unidad}</td>
                   <td className="text-center" style={{ ...getEstadoStyle(getEstado(r)), borderRadius: '4px', padding: '4px 6px' }}>
                     {getEstado(r)}

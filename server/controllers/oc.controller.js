@@ -124,6 +124,7 @@ export const crearOC = async (req, res) => {
       id_proveedor, 
       fecha_compra, 
       num_cotizacion = null, 
+      forma_pago = null,
       items = [], 
       dir_key: dir_key_raw = "coronel",
       usar_template_servicio = false 
@@ -154,7 +155,8 @@ export const crearOC = async (req, res) => {
         tipo, id_item, ids_asociados,
         ot = "", equipo = "", categoria = "", mat_o_caract = "", unidad = "",
         cantidad, precio_unit, kg_total,
-        ancho_mm = null, alto_mm = null, espesor_label = null, ref_cotiz_plancha = null
+        ancho_mm = null, alto_mm = null, espesor_label = null, ref_cotiz_plancha = null,
+        largo_tira_mm = null
       } = it || {};
 
       let idItemForLine = id_item ?? null;
@@ -277,7 +279,10 @@ export const crearOC = async (req, res) => {
           ORDER BY largo_mm DESC, id_pmt          
         `, [ids_asociados.map(Number)]);
 
-          let capacidadMM = Math.floor(Number(cantidad) * 6000);
+          const mmPorBarra = (largo_tira_mm && Number(largo_tira_mm) > 0)
+            ? Number(largo_tira_mm)
+            : 6000;
+          let capacidadMM = Math.floor(Number(cantidad) * mmPorBarra);
           for (const r of pendRows) {
             if (capacidadMM <= 0) break;
             const largo = Number(r.largo_mm) || 0;
@@ -366,8 +371,12 @@ export const crearOC = async (req, res) => {
       [id_proveedor]
     );
     const direccion = (DIRECCIONES[dir_key] || DIRECCIONES.taller_1);
+    const proveedorData = provRows[0] || null;
     const snapshot = {
-      proveedor: provRows[0] || null,
+      proveedor: {
+        ...proveedorData,
+        forma_pago: forma_pago || proveedorData?.forma_pago || null
+      },
       direccion,
       num_cotizacion,
       iva_rate
@@ -401,6 +410,7 @@ export const crearOCServicio = async (req, res) => {
       id_proveedor,
       fecha_compra,
       num_cotizacion = null,
+      forma_pago = null,
       items = [],
       dir_key: dir_key_raw = "taller_1",
       tipo_oc = "servicio" 
@@ -473,8 +483,12 @@ export const crearOCServicio = async (req, res) => {
      [id_proveedor]
     );
     const direccion = (DIRECCIONES[dir_key] || DIRECCIONES.taller_1);
+    const proveedorData = provRows[0] || null;
     const snapshot = {
-      proveedor: provRows[0] || null,
+      proveedor: {
+        ...proveedorData,
+        forma_pago: forma_pago || proveedorData?.forma_pago || null
+      },
       direccion,
       num_cotizacion,
       iva_rate
@@ -511,6 +525,9 @@ export const crearRecepciones = async (req, res) => {
   const { id_oc } = req.params;
   const { recepciones = [] } = req.body;
 
+  const tiposEspeciales = new Set(['plancha', 'servicio', 'importacion']);
+  const tipoParaRecompute = (tipo) => tipo === 'electrico' ? 'componente' : tipo;
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -519,11 +536,14 @@ export const crearRecepciones = async (req, res) => {
       const { 
         id_detalle, 
         fecha, 
-        documento = null, 
-        tipo_documento= null,
-        obs = null, 
+        cantidad:  cantidadRecibida,
+        documento      = null, 
+        tipo_documento = null,
+        obs            = null, 
         recepcionado_por = null 
       } = r;
+
+      const cantBody = Number(cantidadRecibida) || 0;
 
       const { rows: rec } = await client.query(
         `INSERT INTO oc_recepcion(id_detalle, fecha, documento, tipo_documento, obs, recepcionado_por)
@@ -533,73 +553,96 @@ export const crearRecepciones = async (req, res) => {
       );
       const id_recep = rec[0].id_recep;
 
-      let items = Array.isArray(r.items) ? r.items : null;
-      
-      if (!items || items.length === 0 || !items[0].tipo) {
+      let items = Array.isArray(r.items) && r.items.length > 0 && r.items[0].tipo
+        ? r.items
+        : null;
+
+      if (!items) {
         const { rows } = await client.query(
-          `SELECT tipo, id_item, cantidad
-          FROM oc_detalle_item
-          WHERE id_detalle = $1`,
+          `SELECT tipo, id_item, cantidad FROM oc_detalle_item WHERE id_detalle = $1`,
           [id_detalle]
         );
-        items = rows;
+        if (rows.length > 0) {
+          items = rows.map(row => ({
+            tipo:    row.tipo,
+            id_item: row.id_item,
+            cantidad: cantBody > 0 ? cantBody : Number(row.cantidad)
+          }));
+        }
       }
-      if (!items || items.length === 0) {
+
+      if (!items) {
         const { rows: planchaRows } = await client.query(
           `SELECT d.unidad, d.ref_cotiz_plancha, d.cantidad
-          FROM oc_detalle d
-          WHERE d.id_detalle = $1 AND d.unidad = 'plancha'`,
+           FROM oc_detalle d
+           WHERE d.id_detalle = $1 AND d.unidad = 'plancha'`,
           [id_detalle]
         );
 
         if (planchaRows.length > 0 && planchaRows[0].ref_cotiz_plancha) {
-          const idCotizPlancha = Number(planchaRows[0].ref_cotiz_plancha);
-          const cantidadRecibida = Number(r.cantidad || planchaRows[0].cantidad);
+          const idCotizPlancha  = Number(planchaRows[0].ref_cotiz_plancha);
+          const cantidadPlancha = cantBody > 0 ? cantBody : Number(planchaRows[0].cantidad);
 
           await client.query(
             `INSERT INTO oc_recepcion_item(id_recep, tipo, id_item, cantidad)
-            VALUES ($1,'plancha', $2, $3)`,
-            [id_recep, idCotizPlancha, cantidadRecibida]
+             VALUES ($1,'plancha',$2,$3)`,
+            [id_recep, idCotizPlancha, cantidadPlancha]
           );
-
           await client.query(
             `SELECT recompute_estado_planchas($1::int)`,
             [idCotizPlancha]
           );
         } else {
-          const cantRecibida = Number(r.cantidad || 1);
+          const cantServicio = cantBody > 0 ? cantBody : 1;
           await client.query(
             `INSERT INTO oc_recepcion_item(id_recep, tipo, id_item, cantidad)
-            VALUES ($1, 'servicio', $2, $3)`,
-            [id_recep, id_detalle, cantRecibida]
+             VALUES ($1,'servicio',$2,$3)`,
+            [id_recep, id_detalle, cantServicio]
           );
         }
         continue;
       }
 
+      let itemsInsertados = 0;
+
       for (const it of items) {
-        const tiposEspeciales = ['plancha', 'servicio', 'importacion'];
-        if (!validTipos.has(it.tipo) && !tiposEspeciales.includes(it.tipo)) continue;
+        const tipoNormalizado = tipoParaRecompute(it.tipo);
+        const esValidoParaRecompute = validTipos.has(tipoNormalizado);
+        const esEspecial           = tiposEspeciales.has(it.tipo);
+
+        if (!esValidoParaRecompute && !esEspecial) {
+          console.warn(`[crearRecepciones] Tipo desconocido ignorado: "${it.tipo}" en id_detalle=${id_detalle} (OC ${id_oc})`);
+          continue;
+        }
+
         const cant = Number(it.cantidad) || 0;
-        if (!it.id_item || cant <= 0) continue;
+        if (!it.id_item || cant <= 0) {
+          console.warn(`[crearRecepciones] Item sin id_item o cantidad=0 ignorado: tipo=${it.tipo}, id_item=${it.id_item}, cant=${cant} (id_detalle=${id_detalle}, OC ${id_oc})`);
+          continue;
+        }
 
         await client.query(
           `INSERT INTO oc_recepcion_item(id_recep, tipo, id_item, cantidad)
            VALUES ($1,$2,$3,$4)`,
           [id_recep, it.tipo, Number(it.id_item), cant]
         );
+        itemsInsertados++;
 
         if (it.tipo === 'plancha') {
           await client.query(
             `SELECT recompute_estado_planchas($1::int)`,
             [Number(it.id_item)]
           );
-        } else if (validTipos.has(it.tipo)) {  
+        } else if (esValidoParaRecompute) {
           await client.query(
             `SELECT recompute_estado_recepcion($1::text, $2::int)`,
-            [it.tipo, Number(it.id_item)]
+            [tipoNormalizado, Number(it.id_item)]
           );
         }
+      }
+
+      if (itemsInsertados === 0) {
+        console.warn(`[crearRecepciones] ADVERTENCIA: id_detalle=${id_detalle} (OC ${id_oc}) generó cabecera de recepción pero 0 items fueron insertados.`);
       }
     }
 
@@ -607,8 +650,20 @@ export const crearRecepciones = async (req, res) => {
     res.status(201).json({ ok: true });
   } catch (e) {
     await client.query('ROLLBACK');
-    console.error(e);
-    res.status(500).send(e.message || 'Error al registrar recepciones');
+    console.error(`[crearRecepciones] ERROR en OC ${id_oc}:`, {
+      message: e.message,
+      code:    e.code,       
+      detail:  e.detail,
+      stack:   e.stack
+    });
+    const esDeadlock = e.code === '40P01';
+    res.status(500).json({
+      ok:      false,
+      error:   esDeadlock
+        ? 'Conflicto de concurrencia al registrar la recepción. Intenta nuevamente.'
+        : (e.message || 'Error al registrar recepciones'),
+      pg_code: e.code || null
+    });
   } finally {
     client.release();
   }

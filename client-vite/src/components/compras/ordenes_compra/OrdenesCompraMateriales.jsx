@@ -30,6 +30,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 	const [equiposPorOt, setEquiposPorOt] = useState({});
 	const [combinaciones, setCombinaciones] = useState([{ ot: null, equipo: null, }]);
 	const [proveedorSel, setProveedorSel] = useState(null);
+	const [formaPago, setFormaPago] = useState("");
 	const [dirKey, setDirKey] = useState("taller_1");
 	const [numCotizacion, setNumCotizacion] = useState("");
 	const [fechaCompra, setFechaCompra] = useState(() => new Date().toISOString().slice(0, 10));
@@ -216,6 +217,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			}
 
 			const grupos = new Map();
+			const gruposM = new Map(); 
 			for (const r of resultados) {
 				const mapComprado = compradoPmtPorEquipo.get(r.id_equipo) || {};
 				const elegible = (s) => s === 'En cotización' || s === 'Compra Incompleta';
@@ -236,7 +238,9 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					if (pendiente <= 0) continue;
 
 					const key = `${r.id_equipo}||${mat}||${car}`;
-					const prev = grupos.get(key) ?? {
+					
+					const targetMap = mat === "M" ? gruposM : grupos;
+					const prev = targetMap.get(key) ?? {
 						id_equipo: r.id_equipo,
 						id_ot: r.id_ot,
 						ot: r.ot,
@@ -248,11 +252,11 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					};
 					prev.largo_total_mm += largo * pendiente;
 					if (pmtId) prev.ids.add(Number(pmtId));
-					grupos.set(key, prev);
+					targetMap.set(key, prev);
 				}
 			}
 
-			const pmtFMRows = Array.from(grupos.values()).map(g => {
+			const pmtFRows = Array.from(grupos.values()).map(g => {
 				const barras_6m = Math.ceil(g.largo_total_mm / 6000);
 				return {
 					key: `OC-PMTG|${g.id_equipo}|${g.material}|${g.caracteristicas}`,
@@ -271,6 +275,43 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					_isPMTGroup: true,
 				};
 			});
+
+
+			const calcularLargoTira = (largo_mm) => {
+				const metrosExactos = largo_mm / 1000;
+				const metrosRedondeados = Math.ceil(metrosExactos);
+				const metrosConMargen = (largo_mm % 1000 === 0) ? metrosRedondeados + 1 : metrosRedondeados;
+				return Math.min(metrosConMargen, 6) * 1000; 
+			};
+
+			const pmtMRows = Array.from(gruposM.values()).map(g => {
+				const largo_tira_mm = calcularLargoTira(g.largo_total_mm);
+				const cantidad_tiras = Math.ceil(g.largo_total_mm / largo_tira_mm);
+				const largo_tira_metros = largo_tira_mm / 1000;
+				
+				return {
+					key: `OC-PMTM|${g.id_equipo}|${g.material}|${g.caracteristicas}`,
+					ot: g.ot,
+					equipo: g.equipo,
+					tipo: "Acero",
+					categoria: mapCategoriaPMT(g.material),
+					mat_o_caract: g.caracteristicas,
+					cantidad: cantidad_tiras,
+					unidad: `barra ${largo_tira_metros}m`,
+					precio_unit: "",
+					precio_total: "",
+					kg_total: "",
+					precio_kg: "",
+					ops: Array.from(g.ids).map(id => ({ table: "pmt", id })),
+					_isTiraM: true,
+					largo_total_mm: g.largo_total_mm,
+					largo_tira_mm: largo_tira_mm,
+					largo_tira_mm_original: largo_tira_mm,
+					cantidad_original: cantidad_tiras,
+				};
+			});
+
+			const pmtFMRows = [...pmtFRows, ...pmtMRows];
 
 			const pmtsOtros = [];
 			for (const r of resultados) {
@@ -392,15 +433,21 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 						const pendiente = Math.max(0, cantidadRequerida - yaComprado);
 						if (pendiente <= 0) return;
 
+						const descripcion = pe?.descripcion ?? "";
+						const calidad = pe?.calidad ?? "";
+						const matOCaract = calidad 
+							? `${descripcion}${descripcion && calidad ? " - " : ""}${calidad}` 
+							: descripcion;
+
 						pernosRows.push({
 							key: `OC-PERN|${r.id_equipo}|${pernoIdNum ?? `GEN-${i}`}`,
 							ot: r.ot,
 							equipo: r.equipo,
 							tipo: "Perno",
-							categoria: "Pernos",
-							mat_o_caract: pe?.descripcion ?? pe?.calidad ?? "",
+							categoria: pe?.tipo ?? "Pernos", 
+							mat_o_caract: matOCaract,
 							cantidad: pendiente,
-							unidad: "",
+							unidad: pe?.longitud ?? "", 
 							precio_unit: "",
 							precio_total: "",
 							ops: pernoIdNum ? [{ table: "pernos", id: pernoIdNum }] : [],
@@ -486,6 +533,19 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 				Number(r.ancho_mm) === Number(r.ancho_mm_original) &&
 				Number(r.alto_mm) === Number(r.alto_mm_original);
 
+			if (field === "largo_tira_mm" && r._isTiraM) {
+				const nuevoLargo = Number(rawValue) || 1000;
+				const largoValidado = Math.max(1000, Math.min(6000, nuevoLargo));
+				const nuevaCantidad = Math.ceil(r.largo_total_mm / largoValidado);
+				const largoMetros = largoValidado / 1000;
+				return {
+					...r,
+					largo_tira_mm: largoValidado,
+					cantidad: nuevaCantidad,
+					unidad: `barra ${largoMetros}m`,
+				};
+			}
+
 			if (field === "cantidad") {
 				const n = Number(rawValue);
 				let cantidad;
@@ -496,6 +556,8 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					} else {
 						cantidad = Number.isFinite(n) ? Math.max(1, n) : "";
 					}
+				} else if (r._isTiraM) {
+					cantidad = Number.isFinite(n) ? Math.max(1, n) : "";
 				} else {
 					const max = Number(r.cantidad_original ?? r.cantidad ?? 0);
 					cantidad = Number.isFinite(n) ? Math.max(1, Math.min(n, max || n)) : "";
@@ -679,12 +741,14 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 						r.tipo === "Electrico" ? "componente" :
 							"pmt";
 
+			// FIX: _isTiraM (material M) necesita ids_asociados igual que _isPMTGroup,
+			// de lo contrario el backend solo cubre 1 PMT (el primero) por OC.
 			const idsAsociados =
-				r._isPMTGroup ? (r.ops || []).map(op => Number(op.id)) :
+				(r._isPMTGroup || r._isTiraM) ? (r.ops || []).map(op => Number(op.id)) :
 					esPlancha ? (r.ops || []).map(op => Number(op.id)) :
 						undefined;
 
-			const idItem = (r._isPMTGroup || esPlancha)
+			const idItem = (r._isPMTGroup || r._isTiraM || esPlancha)
 				? null
 				: (r.ops?.[0]?.id ?? null);
 
@@ -708,6 +772,8 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 				alto_mm: esPlancha ? toNumberSafe(r.alto_mm) : null,
 				espesor_label: esPlancha ? (r.espesor_label || null) : null,
 				ref_cotiz_plancha: esPlancha ? (r.ref_cotiz_plancha || null) : null,
+				// FIX: largo real de la tira para que el backend calcule capacidadMM correctamente
+				largo_tira_mm: r._isTiraM ? (Number(r.largo_tira_mm) || 6000) : null,
 			};
 		});
 
@@ -715,6 +781,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			id_proveedor: proveedorSel.id_proveedor,
 			fecha_compra: fechaCompra,
 			num_cotizacion: numCotizacion,
+			forma_pago: formaPago,
 			dir_key: dirKey,
 			items,
 			usar_template_servicio: tipoOCSeleccionada !== "Acero",
@@ -795,9 +862,9 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 
 	return (
 		<>
-			<div className="row g-3 mb-3">
-				<div className="col-md-4">
-					<label className="form-label">Proveedor *</label>
+			<div className="row g-3 mb-4">
+				<div className="col-md-3">
+					<label className="form-label small">Proveedor *</label>
 					<div className="input-group input-group-sm">
 						<select
 							className="form-select form-select-sm"
@@ -805,6 +872,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 							onChange={(e) => {
 								const sel = proveedores.find(p => String(p.id_proveedor) === e.target.value);
 								setProveedorSel(sel || null);
+								setFormaPago(sel?.forma_pago || "");
 							}}
 						>
 							<option value="">— Seleccionar proveedor —</option>
@@ -824,7 +892,17 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					</div>
 				</div>
 
-				<div className="col-md-3">
+				<div className="col-md-2">
+					<label className="form-label small">Forma de Pago</label>
+					<input 
+						type="text"
+						className="form-control form-control-sm"
+						value={formaPago}
+						onChange={(e) => setFormaPago(e.target.value)}
+					/>
+				</div>
+
+				<div className="col-md-2">
 					<label className="form-label">Dirección de despacho</label>
 					<select
 						className="form-select form-select-sm"
@@ -836,7 +914,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					</select>
 				</div>
 
-				<div className="col-md-3">
+				<div className="col-md-2">
 					<label className="form-label">N° cotización</label>
 					<input
 						type="text"
@@ -846,7 +924,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					/>
 				</div>
 
-				<div className="col-md-2">
+				<div className="col-md-3">
 					<label className="form-label">Fecha</label>
 					<input
 						type="date"
