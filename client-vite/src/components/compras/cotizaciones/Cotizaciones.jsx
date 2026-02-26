@@ -616,6 +616,7 @@ const Cotizaciones = () => {
         ])
       );
       localStorage.setItem(STORAGE_KEY_COTIZACIONES, Date.now().toString());
+      await buildPlanchasGroups(combinaciones);
     } catch (e) {
       console.error(e);
       setError("Ocurrió un problema al generar la cotización.");
@@ -627,76 +628,70 @@ const Cotizaciones = () => {
   const limpiar = () => {
     setRows([]);
     setCubicacion([]);
+    setPlanchasGrupos([]);
     setError(null);
     clearSelection();
   };
 
 
-  useEffect(() => {
-    let abort = false;
+  const buildPlanchasGroups = async (combosArg) => {
+    try {
+      const combos = (combosArg || combinaciones || []).filter(c => c?.equipo?.value && c?.ot?.value);
+      if (combos.length === 0) { setPlanchasGrupos([]); return; }
 
-    async function buildPlanchasGroups() {
-      try {
-        const combos = (combinaciones || []).filter(c => c?.equipo?.value && c?.ot?.value);
-        if (combos.length === 0) { setPlanchasGrupos([]); return; }
+      const grupos = new Map();
+      for (const combo of combos) {
+        const id_equipo = combo.equipo.value;
+        const id_ot = combo.ot.value;
+        const otLabel = combo.ot.label;
+        const eqLabel = combo.equipo.label;
 
-        const grupos = new Map();
-        for (const combo of combos) {
-          const id_equipo = combo.equipo.value;
-          const id_ot = combo.ot.value;
-          const otLabel = combo.ot.label;
-          const eqLabel = combo.equipo.label;
+        const pmt = await fetchAll(`/listado/pmt/${id_equipo}/all`);
 
-          const pmt = await fetchAll(`/listado/pmt/${id_equipo}/all`);
+        for (const p of (pmt || [])) {
+          const mat = String(p?.material ?? "").trim().toUpperCase();
+          if (mat !== "L") continue;
+          const esp = parseEspesor(p?.caracteristicas);
+          if (!esp) continue;
 
-          for (const p of (pmt || [])) {
-            const mat = String(p?.material ?? "").trim().toUpperCase();
-            if (mat !== "L") continue;
-            const esp = parseEspesor(p?.caracteristicas);
-            if (!esp) continue;
-
-            const key = `${id_equipo}|${esp}`;
-            const anyId = firstId(p, ["id", "id_pmt", "id_listado_pmt", "id_listado", "id_pmt_mh", "id_material"]);
-            const prev = grupos.get(key) || {
-              id_ot, id_equipo, ot: otLabel, equipo: eqLabel,
-              espesor_label: esp,
-              ids_pmt: new Set(),
-              estados: new Set(),
-              ancho_mm: "", alto_mm: "", cantidad: "", incluir: false,
-            };
-            if (anyId) prev.ids_pmt.add(Number(anyId));
-            prev.estados.add(String(p?.estado_compra ?? "Sin cotizar"));
-            grupos.set(key, prev);
-          }
+          const key = `${id_equipo}|${esp}`;
+          const anyId = firstId(p, ["id", "id_pmt", "id_listado_pmt", "id_listado", "id_pmt_mh", "id_material"]);
+          const prev = grupos.get(key) || {
+            id_ot, id_equipo, ot: otLabel, equipo: eqLabel,
+            espesor_label: esp,
+            ids_pmt: new Set(),
+            estados: new Set(),
+            ancho_mm: "", alto_mm: "", cantidad: "", incluir: false,
+          };
+          if (anyId) prev.ids_pmt.add(Number(anyId));
+          prev.estados.add(String(p?.estado_compra ?? "Sin cotizar"));
+          grupos.set(key, prev);
         }
-
-        const arr = Array.from(grupos.values())
-          .map(g => {
-            const estados = Array.from(g.estados || []);
-            const estado = estadoGrupo(estados);
-            return {
-              ...g,
-              incluir: false,
-              ids_pmt: Array.from(g.ids_pmt),
-              estado, 
-            };
-          })
-          .sort((a, b) =>
-            a.ot.localeCompare(b.ot) ||
-            a.equipo.localeCompare(b.equipo) ||
-            a.espesor_label.localeCompare(b.espesor_label)
-          );
-
-        if (!abort) setPlanchasGrupos(arr);
-      } catch (e) {
-        console.error("Error armando grupos de plancha:", e);
-        if (!abort) setPlanchasGrupos([]);
       }
-    }
 
-    buildPlanchasGroups();
-    return () => { abort = true; }
-  }, [combinaciones]);
+      const arr = Array.from(grupos.values())
+        .map(g => {
+          const estados = Array.from(g.estados || []);
+          const estado = estadoGrupo(estados);
+          return {
+            ...g,
+            incluir: false,
+            ids_pmt: Array.from(g.ids_pmt),
+            estado,
+          };
+        })
+        .sort((a, b) =>
+          a.ot.localeCompare(b.ot) ||
+          a.equipo.localeCompare(b.equipo) ||
+          a.espesor_label.localeCompare(b.espesor_label)
+        );
+
+      setPlanchasGrupos(arr);
+    } catch (e) {
+      console.error("Error armando grupos de plancha:", e);
+      setPlanchasGrupos([]);
+    }
+  };
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -790,7 +785,7 @@ const Cotizaciones = () => {
           onClear={clearSelection}
         />
 
-      {planchasGrupos.length > 0 && (
+      {rows.length > 0 && planchasGrupos.length > 0 && (
         <TablaPlanchasCotizacion
           planchasGrupos={planchasGrupos}
           setPlanchasGrupos={setPlanchasGrupos}
