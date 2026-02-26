@@ -790,7 +790,7 @@ const Cotizaciones = () => {
           onClear={clearSelection}
         />
 
-      {rows.length > 0 && planchasGrupos.length > 0 && (
+      {planchasGrupos.length > 0 && (
         <TablaPlanchasCotizacion
           planchasGrupos={planchasGrupos}
           setPlanchasGrupos={setPlanchasGrupos}
