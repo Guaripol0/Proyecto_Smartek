@@ -144,16 +144,57 @@ const TablaOrdenesCompra = ({
                 <td>{r.unidad}</td>
                 <td className="text-center">
                   {esTiraM ? (
-                    <select
-                      className="form-select form-select-sm"
-                      style={{ ...inputStyle, width: '100%' }}
-                      value={r.largo_tira_mm || 6000}
-                      onChange={(e) => onFieldChange(r.key, "largo_tira_mm", e.target.value)}
-                    >
-                      {OPCIONES_LARGO_TIRA.map(op => (
-                        <option key={op.value} value={op.value}>{op.label}</option>
-                      ))}
-                    </select>
+                    <div style={{ minWidth: '90px' }}>
+                      {r._largoExacto ? (
+                        // Modo exacto: muestra el largo en mm, botón para pasar a metro
+                        <>
+                          <div className="d-flex align-items-center gap-1">
+                            <input
+                              type="number"
+                              className="form-control form-control-sm text-end"
+                              style={{ ...inputStyle, width: '56px' }}
+                              min={1}
+                              value={r.largo_tira_mm || ''}
+                              onChange={(e) => onFieldChange(r.key, "largo_tira_mm", e.target.value)}
+                              title="Largo exacto en mm"
+                            />
+                            <span style={{ fontSize: '0.68rem', color: '#888' }}>mm</span>
+                          </div>
+                          {r.largo_tira_mm_metro && (
+                            <button
+                              className="btn btn-link p-0 mt-1 text-secondary"
+                              style={{ fontSize: '0.65rem', lineHeight: '1.2', textDecoration: 'none' }}
+                              title={`Ver en metros: ${r.largo_tira_mm_metro / 1000}m`}
+                              onClick={() => onFieldChange(r.key, "_toggleModo", "metro")}
+                            >
+                              ↕ al metro más cercano
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        // Modo metro: selector 1m-6m, botón para volver al exacto
+                        <>
+                          <select
+                            className="form-select form-select-sm"
+                            style={inputStyle}
+                            value={r.largo_tira_mm || 6000}
+                            onChange={(e) => onFieldChange(r.key, "largo_tira_mm", e.target.value)}
+                          >
+                            {OPCIONES_LARGO_TIRA.map(op => (
+                              <option key={op.value} value={op.value}>{op.label}</option>
+                            ))}
+                          </select>
+                          <button
+                            className="btn btn-link p-0 mt-1 text-secondary"
+                            style={{ fontSize: '0.65rem', lineHeight: '1.2', textDecoration: 'none' }}
+                            title={`Volver al largo exacto: ${r.largo_tira_mm_original}mm`}
+                            onClick={() => onFieldChange(r.key, "_toggleModo", "exacto")}
+                          >
+                            ↕ largo exacto
+                          </button>
+                        </>
+                      )}
+                    </div>
                   ) : (
                     <span className="text-muted">—</span>
                   )}

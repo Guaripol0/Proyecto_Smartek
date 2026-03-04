@@ -80,6 +80,25 @@ const HistorialOC = ({ proveedores }) => {
 		}
 	};
 
+	const recargarOC = async (oc) => {
+		if (!oc) return;
+		try {
+			const [detResp, recepResp] = await Promise.all([
+				api.get(`/oc/${oc.id_oc}/detalle`),
+				api.get(`/oc/${oc.id_oc}/recepciones-historial`),
+			]);
+			setModalOC(prev => ({
+				...prev,
+				oc: detResp.data.oc,
+				items: detResp.data.items,
+				recepciones: recepResp.data || [],
+			}));
+			load();
+		} catch (e) {
+			console.error("Error recargando OC:", e);
+		}
+	};
+
 	const load = async () => {
 		setLoading(true);
 		try {
@@ -353,6 +372,7 @@ const HistorialOC = ({ proveedores }) => {
 					onClose={cerrarOC} 
 					loading={loadingOC}
 					onItemsUpdated={() => abrirOC(modalOC.oc)}
+					onRecepcionEliminada={() => recargarOC(modalOC.oc)}
 				/>
 			)}
 		</>
@@ -362,9 +382,11 @@ const HistorialOC = ({ proveedores }) => {
 export default HistorialOC;
 
 
-function ModalOC({ data, onClose, loading, onItemsUpdated }) {
+function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada }) {
 	const { oc, items, pdfUrl, recepciones, anulacion } = data || {};
 	const [tab, setTab] = useState("pdf");
+	const [eliminandoRecep, setEliminandoRecep] = useState(null);
+	const [eliminandoTodas, setEliminandoTodas] = useState(false);
 	
 	const [editableItems, setEditableItems] = useState([]);
 	const [saving, setSaving] = useState(false);
@@ -443,6 +465,90 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 			const pu = Number(it.precio_unit_edit) || 0;
 			return sum + (qty * pu);
 		}, 0);
+	};
+
+	const eliminarRecepcion = async (rec) => {
+		const confirm = await Swal.fire({
+			icon: 'warning',
+			title: '¿Eliminar esta recepción?',
+			html: `
+				<p class="mb-1">Ítem: <strong>${rec.mat_o_caract || rec.equipo || '—'}</strong></p>
+				<p class="mb-1">Fecha: <strong>${new Date(rec.fecha).toLocaleDateString("es-CL")}</strong></p>
+				<p class="mb-0 text-danger">Los materiales volverán al estado <strong>Comprado</strong>.<br/>
+				Una vez eliminadas <u>todas</u> las recepciones podrás anular la OC.</p>
+			`,
+			showCancelButton: true,
+			confirmButtonText: 'Sí, eliminar',
+			cancelButtonText: 'Cancelar',
+			confirmButtonColor: '#d33',
+		});
+
+		if (!confirm.isConfirmed) return;
+
+		setEliminandoRecep(rec.id_recep);
+		try {
+			await api.delete(`/oc/recepcion/${rec.id_recep}`);
+			await Swal.fire({
+				icon: 'success',
+				title: 'Recepción eliminada',
+				text: 'Los materiales han vuelto al estado Comprado.',
+				timer: 1800,
+				showConfirmButton: false
+			});
+			if (onRecepcionEliminada) onRecepcionEliminada();
+		} catch (e) {
+			console.error(e);
+			Swal.fire({
+				icon: 'error',
+				title: 'Error',
+				text: e?.response?.data || 'No se pudo eliminar la recepción'
+			});
+		} finally {
+			setEliminandoRecep(null);
+		}
+	};
+
+	const eliminarTodasRecepciones = async () => {
+		const confirm = await Swal.fire({
+			icon: "warning",
+			title: "¿Eliminar todas las recepciones?",
+			html: `
+				<p class="mb-1">OC: <strong>${oc?.numero_oc}</strong></p>
+				<p class="mb-0 text-danger">
+					Se eliminarán <strong>${recepciones?.length}</strong> recepción(es).<br/>
+					Todos los materiales volverán al estado <strong>Comprado</strong>.<br/>
+					Luego podrás anular la OC normalmente.
+				</p>
+			`,
+			showCancelButton: true,
+			confirmButtonText: "Sí, eliminar todas",
+			cancelButtonText: "Cancelar",
+			confirmButtonColor: "#d33",
+		});
+
+		if (!confirm.isConfirmed) return;
+
+		setEliminandoTodas(true);
+		try {
+			await api.delete(`/oc/${oc.id_oc}/recepciones`);
+			await Swal.fire({
+				icon: "success",
+				title: "Recepciones eliminadas",
+				text: "Todos los materiales han vuelto al estado Comprado. Ya puedes anular la OC.",
+				timer: 2000,
+				showConfirmButton: false
+			});
+			if (onRecepcionEliminada) onRecepcionEliminada();
+		} catch (e) {
+			console.error(e);
+			Swal.fire({
+				icon: "error",
+				title: "Error",
+				text: e?.response?.data || "No se pudieron eliminar las recepciones"
+			});
+		} finally {
+			setEliminandoTodas(false);
+		}
 	};
 
 	return (
@@ -640,6 +746,30 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 
 								{tab === 'recepciones' && (
 									<div>
+										{recepciones?.length > 0 && !esAnulada && (
+											<div className="alert alert-warning py-2 mb-3 d-flex align-items-center justify-content-between gap-2">
+												<div className="d-flex align-items-center gap-2">
+													<i className="bi bi-exclamation-triangle-fill"></i>
+													<small>
+														Para anular esta OC primero debes eliminar todas sus recepciones.
+														Los materiales volverán al estado <strong>Comprado</strong> y podrás anular normalmente.
+													</small>
+												</div>
+												<button
+													className="btn btn-danger btn-sm text-nowrap"
+													onClick={eliminarTodasRecepciones}
+													disabled={eliminandoTodas}
+													title="Eliminar todas las recepciones de esta OC"
+												>
+													{eliminandoTodas ? (
+														<><span className="spinner-border spinner-border-sm me-1"></span>Eliminando...</>
+													) : (
+														<><i className="bi bi-trash-fill me-1"></i>Eliminar todas ({recepciones.length})</>
+													)}
+												</button>
+											</div>
+										)}
+
 										{recepciones?.length === 0 ? (
 											<div className="alert alert-info">
 												No hay recepciones registradas para esta OC
@@ -655,6 +785,9 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 															<th style={{ width: '14%' }}>Documento</th>
 															<th style={{ width: '14%' }}>Recepcionado por</th>
 															<th>Observaciones</th>
+															{!esAnulada && (
+																<th style={{ width: '80px' }} className="text-center">Acc.</th>
+															)}
 														</tr>
 													</thead>
 													<tbody>
@@ -668,7 +801,8 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 																	</small>
 																</td>
 																<td className="text-center">
-																	<span className="badge bg-success">{Math.round(rec.cantidad_recibida)}</span>																</td>
+																	<span className="badge bg-success">{Math.round(rec.cantidad_recibida)}</span>
+																</td>
 																<td>
 																	{rec.tipo_documento ? (
 																		<span>
@@ -683,6 +817,23 @@ function ModalOC({ data, onClose, loading, onItemsUpdated }) {
 																<td>
 																	<small>{rec.obs || <span className="text-muted">—</span>}</small>
 																</td>
+																{!esAnulada && (
+																	<td className="text-center">
+																		<button
+																			className="btn btn-outline-danger btn-sm"
+																			style={{ padding: '2px 6px', fontSize: '0.7rem' }}
+																			onClick={() => eliminarRecepcion(rec)}
+																			disabled={eliminandoRecep === rec.id_recep}
+																			title="Eliminar esta recepción"
+																		>
+																			{eliminandoRecep === rec.id_recep ? (
+																				<span className="spinner-border spinner-border-sm" />
+																			) : (
+																				<i className="bi bi-trash"></i>
+																			)}
+																		</button>
+																	</td>
+																)}
 															</tr>
 														))}
 													</tbody>

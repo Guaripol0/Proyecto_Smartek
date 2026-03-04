@@ -11,6 +11,15 @@ const STORAGE_KEY_COTIZACIONES = 'smartek-cotizaciones-timestamp';
 
 const norm = (s) => String(s || "").trim().toLowerCase();
 
+// Formatea largo en mm a unidad legible (tira 200mm, tira 1m, tira 1.5m, etc.)
+const formatLargoMM = (mm) => {
+  if (!mm || mm <= 0) return "tira";
+  const n = Number(mm);
+  if (n < 1000) return `tira ${n}mm`;
+  const m = n / 1000;
+  return `tira ${m % 1 === 0 ? m : parseFloat(m.toFixed(3))}m`;
+};
+
 function estadoGrupo(estados) {
   const n = (estados || []).map(norm).filter(Boolean);
   if (n.length === 0) return "Sin cotizar";
@@ -403,12 +412,16 @@ const Cotizaciones = () => {
           const comprado = Number(mapComprado[String(pmtId)] || 0);
           const pendiente = Math.max(0, req - comprado);
 
-          const key = `${r.id_equipo}||${mat}||${car}`;
+          // M: clave por largo exacto para mostrar cada pieza en su medida real
+          const key = mat === "M"
+            ? `${r.id_equipo}||M||${car}||${largo}`
+            : `${r.id_equipo}||${mat}||${car}`;
 
           const ga = gruposAll.get(key) ?? {
             id_equipo: r.id_equipo, id_ot: r.id_ot,
             ot: r.ot, equipo: r.equipo,
             material: mat, caracteristicas: car,
+            largo_item_mm: mat === "M" ? largo : null,
             ids_all: new Set(),
             estados: new Set(),
           };
@@ -421,10 +434,13 @@ const Cotizaciones = () => {
               id_equipo: r.id_equipo, id_ot: r.id_ot,
               ot: r.ot, equipo: r.equipo,
               material: mat, caracteristicas: car,
+              largo_item_mm: mat === "M" ? largo : null,
               largo_total_mm: 0,
+              cantidad_pendiente: 0,
               ids_pending: new Set(),
             };
-            gp.largo_total_mm += largo * pendiente;   
+            gp.largo_total_mm += largo * pendiente;
+            if (mat === "M") gp.cantidad_pendiente += pendiente;
             if (pmtId) gp.ids_pending.add(Number(pmtId));
             gruposPend.set(key, gp);
           }
@@ -449,10 +465,12 @@ const Cotizaciones = () => {
         
         let cantidad, unidad, largo_tira_mm;
         if (material === "M") {
-          largo_tira_mm = calcularLargoTiraM(largo_total_mm);
-          cantidad = largo_total_mm > 0 ? Math.ceil(largo_total_mm / largo_tira_mm) : 0;
-          const largo_tira_metros = largo_tira_mm / 1000;
-          unidad = `barra ${largo_tira_metros}m`;
+          // Largo exacto de cada pieza (todas las piezas del grupo tienen el mismo largo)
+          const largo_item = ga?.largo_item_mm ?? gp?.largo_item_mm ?? 0;
+          const cant_pend = gp?.cantidad_pendiente || 0;
+          cantidad = cant_pend;
+          largo_tira_mm = largo_item;
+          unidad = formatLargoMM(largo_item);
         } else {
           cantidad = Math.ceil(largo_total_mm / 6000);
           unidad = "barra 6m";
