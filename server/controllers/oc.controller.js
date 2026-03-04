@@ -545,11 +545,13 @@ export const crearRecepciones = async (req, res) => {
 
       const cantBody = Number(cantidadRecibida) || 0;
 
+      const cantidadBarras = cantBody > 0 ? cantBody : 1;
+
       const { rows: rec } = await client.query(
-        `INSERT INTO oc_recepcion(id_detalle, fecha, documento, tipo_documento, obs, recepcionado_por)
-         VALUES ($1,$2,$3,$4,$5,$6)
+        `INSERT INTO oc_recepcion(id_detalle, fecha, documento, tipo_documento, obs, recepcionado_por, cantidad_barras)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)
          RETURNING id_recep`,
-        [id_detalle, fecha, documento, tipo_documento, obs, recepcionado_por]
+        [id_detalle, fecha, documento, tipo_documento, obs, recepcionado_por, cantidadBarras]
       );
       const id_recep = rec[0].id_recep;
 
@@ -563,10 +565,15 @@ export const crearRecepciones = async (req, res) => {
           [id_detalle]
         );
         if (rows.length > 0) {
+          const { rows: detRows } = await client.query(
+            `SELECT cantidad FROM oc_detalle WHERE id_detalle = $1`, [id_detalle]
+          );
+          const ordenado = Number(detRows[0]?.cantidad || 1);
+          const fraccion = ordenado > 0 && cantBody > 0 ? cantBody / ordenado : 1;
           items = rows.map(row => ({
-            tipo:    row.tipo,
-            id_item: row.id_item,
-            cantidad: cantBody > 0 ? cantBody : Number(row.cantidad)
+            tipo:     row.tipo,
+            id_item:  row.id_item,
+            cantidad: Math.max(1, Math.round(Number(row.cantidad) * fraccion))
           }));
         }
       }
@@ -677,10 +684,9 @@ export const listarOCsParaRecepcion = async (req, res) => {
         SELECT
           d.id_oc,
           SUM(d.cantidad) AS total_ordenado,
-          COALESCE(SUM(ri.cantidad), 0) AS total_recibido
+          COALESCE(SUM(r.cantidad_barras), 0) AS total_recibido
         FROM oc_detalle d
         LEFT JOIN oc_recepcion r ON r.id_detalle = d.id_detalle
-        LEFT JOIN oc_recepcion_item ri ON ri.id_recep = r.id_recep
         JOIN oc o ON o.id_oc = d.id_oc
         WHERE COALESCE(o.estado, '') <> 'Anulada'
         GROUP BY d.id_oc
@@ -732,19 +738,17 @@ export const detalleOCParaRecepcion = async (req, res) => {
         d.espesor_label,
         d.ref_cotiz_plancha,
         COALESCE(
-          (SELECT SUM(ri.cantidad)
+          (SELECT SUM(r.cantidad_barras)
           FROM oc_recepcion r
-          JOIN oc_recepcion_item ri ON ri.id_recep = r.id_recep
           WHERE r.id_detalle = d.id_detalle),
           0
         ) AS recibido,
-        d.cantidad - COALESCE(
-          (SELECT SUM(ri.cantidad)
+        GREATEST(0, d.cantidad - COALESCE(
+          (SELECT SUM(r.cantidad_barras)
           FROM oc_recepcion r
-          JOIN oc_recepcion_item ri ON ri.id_recep = r.id_recep
           WHERE r.id_detalle = d.id_detalle),
           0
-        ) AS pendiente,
+        )) AS pendiente,
         CASE
           WHEN d.unidad = 'plancha' AND d.ref_cotiz_plancha IS NOT NULL THEN
             (SELECT json_agg(
@@ -871,11 +875,12 @@ export const getRecepcionesOC = async (req, res) => {
         r.obs,
         r.recepcionado_por,
         r.created_at,
+        r.cantidad_barras,
         d.mat_o_caract,
         d.ot,
         d.equipo,
         d.unidad,
-        COALESCE(
+        COALESCE(r.cantidad_barras, 
           (SELECT SUM(ri.cantidad) FROM oc_recepcion_item ri WHERE ri.id_recep = r.id_recep),
           0
         ) AS cantidad_recibida
@@ -1183,10 +1188,9 @@ export async function listarOCs(req, res) {
         SELECT
           d.id_oc,
           SUM(d.cantidad) AS total_ordenado,
-          COALESCE(SUM(ri.cantidad), 0) AS total_recibido
+          COALESCE(SUM(r.cantidad_barras), 0) AS total_recibido
         FROM oc_detalle d
         LEFT JOIN oc_recepcion r ON r.id_detalle = d.id_detalle
-        LEFT JOIN oc_recepcion_item ri ON ri.id_recep = r.id_recep
         GROUP BY d.id_oc
       )
       SELECT
@@ -1380,10 +1384,9 @@ export async function detalleOC(req, res) {
     const { rows: det } = await client.query(
       `SELECT d.id_detalle, d.tipo, d.ot, d.equipo, d.categoria, d.mat_o_caract, d.unidad,
               d.cantidad, d.precio_unit, d.kg_unitario,
-              COALESCE(SUM(ri.cantidad), 0) AS recepcionado
+              COALESCE(SUM(r.cantidad_barras), 0) AS recepcionado
        FROM oc_detalle d
-       LEFT JOIN oc_recepcion r      ON r.id_detalle = d.id_detalle
-       LEFT JOIN oc_recepcion_item ri ON ri.id_recep   = r.id_recep
+       LEFT JOIN oc_recepcion r ON r.id_detalle = d.id_detalle
        WHERE d.id_oc = $1
        GROUP BY d.id_detalle, d.tipo, d.ot, d.equipo, d.categoria, d.mat_o_caract, d.unidad,
                 d.cantidad, d.precio_unit, d.kg_unitario
@@ -1499,3 +1502,135 @@ export const compradoPorPerno = async (req, res) => {
     res.status(500).send('Error en compradoPorPerno');
   }
 };
+
+export async function eliminarRecepcion(req, res) {
+  const { id_recep } = req.params;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rows: items } = await client.query(
+      `SELECT ri.tipo, ri.id_item
+       FROM oc_recepcion_item ri
+       WHERE ri.id_recep = $1`,
+      [id_recep]
+    );
+
+    const { rows: recRows } = await client.query(
+      `SELECT r.id_recep, r.id_detalle, d.id_oc
+       FROM oc_recepcion r
+       JOIN oc_detalle d ON d.id_detalle = r.id_detalle
+       WHERE r.id_recep = $1`,
+      [id_recep]
+    );
+    if (!recRows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).send('Recepción no encontrada');
+    }
+
+    const { rows: ocRows } = await client.query(
+      `SELECT estado FROM oc WHERE id_oc = $1`, [recRows[0].id_oc]
+    );
+    if (ocRows[0]?.estado === 'Anulada') {
+      await client.query('ROLLBACK');
+      return res.status(400).send('No se puede eliminar una recepción de una OC anulada');
+    }
+
+    await client.query(
+      `DELETE FROM oc_recepcion_item WHERE id_recep = $1`, [id_recep]
+    );
+    await client.query(
+      `DELETE FROM oc_recepcion WHERE id_recep = $1`, [id_recep]
+    );
+
+    const tiposEspeciales = new Set(['plancha', 'servicio', 'importacion']);
+    for (const it of items) {
+      if (it.tipo === 'plancha') {
+        await client.query(
+          `SELECT recompute_estado_planchas($1::int)`, [Number(it.id_item)]
+        );
+      } else if (!tiposEspeciales.has(it.tipo)) {
+        await client.query(
+          `SELECT recompute_estado_recepcion($1::text, $2::int)`,
+          [it.tipo, Number(it.id_item)]
+        );
+      }
+    }
+
+    await client.query('COMMIT');
+    res.json({ ok: true });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    console.error('[eliminarRecepcion]', e);
+    res.status(500).json({ ok: false, error: e.message });
+  } finally {
+    client.release();
+  }
+}
+
+export async function eliminarTodasRecepciones(req, res) {
+  const { id_oc } = req.params;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rows: items } = await client.query(
+      `SELECT ri.tipo, ri.id_item
+       FROM oc_recepcion_item ri
+       JOIN oc_recepcion r ON r.id_recep = ri.id_recep
+       JOIN oc_detalle d ON d.id_detalle = r.id_detalle
+       WHERE d.id_oc = $1`,
+      [id_oc]
+    );
+
+    const { rows: ocRows } = await client.query(
+      `SELECT estado FROM oc WHERE id_oc = $1`, [id_oc]
+    );
+    if (ocRows[0]?.estado === 'Anulada') {
+      await client.query('ROLLBACK');
+      return res.status(400).send('No se puede modificar una OC anulada');
+    }
+
+    await client.query(
+      `DELETE FROM oc_recepcion_item ri
+       USING oc_recepcion r
+       JOIN oc_detalle d ON d.id_detalle = r.id_detalle
+       WHERE ri.id_recep = r.id_recep AND d.id_oc = $1`,
+      [id_oc]
+    );
+    await client.query(
+      `DELETE FROM oc_recepcion r
+       USING oc_detalle d
+       WHERE r.id_detalle = d.id_detalle AND d.id_oc = $1`,
+      [id_oc]
+    );
+
+    const tiposEspeciales = new Set(['plancha', 'servicio', 'importacion']);
+    const procesados = new Set();
+    for (const it of items) {
+      const key = `${it.tipo}|${it.id_item}`;
+      if (procesados.has(key)) continue;
+      procesados.add(key);
+
+      if (it.tipo === 'plancha') {
+        await client.query(
+          `SELECT recompute_estado_planchas($1::int)`, [Number(it.id_item)]
+        );
+      } else if (!tiposEspeciales.has(it.tipo)) {
+        await client.query(
+          `SELECT recompute_estado_recepcion($1::text, $2::int)`,
+          [it.tipo, Number(it.id_item)]
+        );
+      }
+    }
+
+    await client.query('COMMIT');
+    res.json({ ok: true });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    console.error('[eliminarTodasRecepciones]', e);
+    res.status(500).json({ ok: false, error: e.message });
+  } finally {
+    client.release();
+  }
+}

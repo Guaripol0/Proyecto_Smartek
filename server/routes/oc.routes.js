@@ -18,7 +18,9 @@ router.get('/para-recepcion', ocController.listarOCsParaRecepcion);
 router.get('/:id_oc/detalle-recepcion', ocController.detalleOCParaRecepcion);
 router.put('/:id_oc/detalle', ocController.updateDetalleOC);          
 router.get('/:id_oc/recepciones-historial', ocController.getRecepcionesOC); 
-router.get('/:id_oc/anulacion', ocController.getAnulacionOC);        
+router.get('/:id_oc/anulacion', ocController.getAnulacionOC);
+router.delete('/recepcion/:id_recep', ocController.eliminarRecepcion);
+router.delete('/:id_oc/recepciones', ocController.eliminarTodasRecepciones);
 
 
 export default router;

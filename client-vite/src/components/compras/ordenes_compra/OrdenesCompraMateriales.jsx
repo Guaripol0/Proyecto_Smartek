@@ -10,6 +10,15 @@ const toNumberSafe = (v) => {
 	return Number.isFinite(n) ? n : null;
 }
 
+// Formatea largo en mm a unidad legible (tira 200mm, tira 1m, tira 1.5m)
+const formatLargoMM = (mm) => {
+	if (!mm || mm <= 0) return "tira";
+	const n = Number(mm);
+	if (n < 1000) return `tira ${n}mm`;
+	const m = n / 1000;
+	return `tira ${m % 1 === 0 ? m : parseFloat(m.toFixed(3))}m`;
+};
+
 const TIPOS_MATERIAL = {
 	ACERO: { key: "Acero", label: "PMT (Acero)", categorias: ["Perfil Acero", "Acero Redondo", "Plancha Acero", "Acero"] },
 	COMPONENTE: { key: "Componente", label: "Componentes", categorias: ["Componente"] },
@@ -237,7 +246,10 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					const pendiente = Math.max(0, req - comprado);
 					if (pendiente <= 0) continue;
 
-					const key = `${r.id_equipo}||${mat}||${car}`;
+					// Para M: agrupar por largo exacto (cada pieza con su largo propio)
+				const key = mat === "M"
+					? `${r.id_equipo}||M||${car}||${largo}`
+					: `${r.id_equipo}||${mat}||${car}`;
 					
 					const targetMap = mat === "M" ? gruposM : grupos;
 					const prev = targetMap.get(key) ?? {
@@ -248,9 +260,12 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 						material: mat,
 						caracteristicas: car,
 						largo_total_mm: 0,
+						largo_item_mm: mat === "M" ? largo : null,
+						cantidad_pendiente: 0,
 						ids: new Set(),
 					};
 					prev.largo_total_mm += largo * pendiente;
+					if (mat === "M") prev.cantidad_pendiente += pendiente;
 					if (pmtId) prev.ids.add(Number(pmtId));
 					targetMap.set(key, prev);
 				}
@@ -285,29 +300,33 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			};
 
 			const pmtMRows = Array.from(gruposM.values()).map(g => {
-				const largo_tira_mm = calcularLargoTira(g.largo_total_mm);
-				const cantidad_tiras = Math.ceil(g.largo_total_mm / largo_tira_mm);
-				const largo_tira_metros = largo_tira_mm / 1000;
+				// Largo exacto de cada pieza (predeterminado)
+				const largo_exacto_mm = g.largo_item_mm || 0;
+				// Metro más cercano (para botón de conversión rápida)
+				const largo_metro_mm = calcularLargoTira(largo_exacto_mm > 0 ? largo_exacto_mm : g.largo_total_mm);
+				const cantidad_exacta = g.cantidad_pendiente || 0;
 				
 				return {
-					key: `OC-PMTM|${g.id_equipo}|${g.material}|${g.caracteristicas}`,
+					key: `OC-PMTM|${g.id_equipo}|${g.material}|${g.caracteristicas}|${largo_exacto_mm}`,
 					ot: g.ot,
 					equipo: g.equipo,
 					tipo: "Acero",
 					categoria: mapCategoriaPMT(g.material),
 					mat_o_caract: g.caracteristicas,
-					cantidad: cantidad_tiras,
-					unidad: `barra ${largo_tira_metros}m`,
+					cantidad: cantidad_exacta,
+					unidad: formatLargoMM(largo_exacto_mm),
 					precio_unit: "",
 					precio_total: "",
 					kg_total: "",
 					precio_kg: "",
 					ops: Array.from(g.ids).map(id => ({ table: "pmt", id })),
 					_isTiraM: true,
+					_largoExacto: true,
 					largo_total_mm: g.largo_total_mm,
-					largo_tira_mm: largo_tira_mm,
-					largo_tira_mm_original: largo_tira_mm,
-					cantidad_original: cantidad_tiras,
+					largo_tira_mm: largo_exacto_mm,
+					largo_tira_mm_original: largo_exacto_mm,
+					largo_tira_mm_metro: largo_metro_mm,
+					cantidad_original: cantidad_exacta,
 				};
 			});
 
@@ -533,16 +552,48 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 				Number(r.ancho_mm) === Number(r.ancho_mm_original) &&
 				Number(r.alto_mm) === Number(r.alto_mm_original);
 
+			// Toggle entre modo exacto (mm) y modo metro (selector 1m-6m)
+			if (field === "_toggleModo" && r._isTiraM) {
+				if (rawValue === "metro") {
+					const largoMetro = r.largo_tira_mm_metro || 6000;
+					const nuevaCantidad = largoMetro > 0 ? Math.ceil(r.largo_total_mm / largoMetro) : r.cantidad;
+					return {
+						...r,
+						_largoExacto: false,
+						largo_tira_mm: largoMetro,
+						cantidad: nuevaCantidad,
+						unidad: `barra ${largoMetro / 1000}m`,
+					};
+				} else {
+					// Volver al largo exacto original
+					const largoExacto = r.largo_tira_mm_original || r.largo_tira_mm;
+					const cantidadOriginal = r.cantidad_original || 1;
+					return {
+						...r,
+						_largoExacto: true,
+						largo_tira_mm: largoExacto,
+						cantidad: cantidadOriginal,
+						unidad: formatLargoMM(largoExacto),
+					};
+				}
+			}
+
 			if (field === "largo_tira_mm" && r._isTiraM) {
-				const nuevoLargo = Number(rawValue) || 1000;
-				const largoValidado = Math.max(1000, Math.min(6000, nuevoLargo));
-				const nuevaCantidad = Math.ceil(r.largo_total_mm / largoValidado);
-				const largoMetros = largoValidado / 1000;
+				const nuevoLargo = Number(rawValue) || 1;
+				const largoValidado = r._largoExacto
+					? Math.max(1, nuevoLargo)
+					: Math.max(1000, Math.min(6000, nuevoLargo));
+				const nuevaCantidad = largoValidado > 0
+					? Math.ceil(r.largo_total_mm / largoValidado)
+					: r.cantidad;
+				const nuevaUnidad = r._largoExacto
+					? formatLargoMM(largoValidado)
+					: `barra ${largoValidado / 1000}m`;
 				return {
 					...r,
 					largo_tira_mm: largoValidado,
 					cantidad: nuevaCantidad,
-					unidad: `barra ${largoMetros}m`,
+					unidad: nuevaUnidad,
 				};
 			}
 
