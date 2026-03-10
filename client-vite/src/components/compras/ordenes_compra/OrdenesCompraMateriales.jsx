@@ -10,6 +10,14 @@ const toNumberSafe = (v) => {
 	return Number.isFinite(n) ? n : null;
 }
 
+// Para campos que usan punto como decimal real (no miles), como kg_total desde input type=number
+const toDecimalSafe = (v) => {
+	if (v === "" || v === null || v === undefined) return null;
+	// Reemplazar coma por punto (formato chileno manual), pero NO borrar puntos
+	const n = parseFloat(String(v).replace(",", "."));
+	return Number.isFinite(n) ? n : null;
+}
+
 const formatLargoMM = (mm) => {
 	if (!mm || mm <= 0) return "tira";
 	const n = Number(mm);
@@ -633,16 +641,19 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			}
 
 			if (field === "precio_unit") {
-				const pu = Number(rawValue) || 0;
-				const q = Number(r.cantidad) || 0;
-				return { ...r, precio_unit: pu, precio_total: q * pu };
+				const pu = toNumberSafe(rawValue) ?? 0;
+				const q = toNumberSafe(r.cantidad) ?? 0;
+				const pt = q * pu;
+				const kg = toDecimalSafe(r.kg_total);
+				const precio_kg = (kg != null && kg > 0 && pt > 0) ? Math.ceil(pt / kg) : r.precio_kg;
+				return { ...r, precio_unit: pu, precio_total: pt, precio_kg };
 			}
 
 			if (field === "precio_total" || field === "kg_total") {
 				const next = { ...r, [field]: rawValue };
-				const pt = Number(next.precio_total);
-				const kg = Number(next.kg_total);
-				if (Number.isFinite(pt) && Number.isFinite(kg) && kg > 0) {
+				const pt = toNumberSafe(next.precio_total) ?? 0;
+				const kg = toDecimalSafe(next.kg_total);
+				if (pt > 0 && kg != null && kg > 0) {
 					next.precio_kg = Math.ceil(pt / kg);
 				}
 
@@ -760,7 +771,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 				}
 			}
 			if (r.tipo === "Acero") {
-				const kgTotal = toNumberSafe(r.kg_total);
+				const kgTotal = toDecimalSafe(r.kg_total);
 				const precioKg = toNumberSafe(r.precio_kg);
 				if (kgTotal == null || kgTotal <= 0) {
 					await Swal.fire({
@@ -809,7 +820,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 				cantidad: norm(r.cantidad),
 				precio_unit: toNumberSafe(r.precio_unit) ?? (norm(r.precio_total) / (norm(r.cantidad) || 1)),
 				precio_total: norm(r.precio_total) || (norm(r.precio_unit) * norm(r.cantidad)),
-				kg_total: esAcero ? toNumberSafe(r.kg_total) : null,
+				kg_total: esAcero ? toDecimalSafe(r.kg_total) : null,
 				precio_kg: esAcero ? toNumberSafe(r.precio_kg) : null,
 				ancho_mm: esPlancha ? toNumberSafe(r.ancho_mm) : null,
 				alto_mm: esPlancha ? toNumberSafe(r.alto_mm) : null,

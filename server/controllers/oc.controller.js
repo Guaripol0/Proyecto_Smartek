@@ -190,7 +190,8 @@ export const crearOC = async (req, res) => {
 
       let kg_unitario = null;
       if (kg_total != null && kg_total !== "") {
-        const kgt = Number(kg_total);
+        // Soportar formato chileno con coma decimal (ej: "47,10" → 47.10)
+        const kgt = parseFloat(String(kg_total).replace(",", "."));
         if (Number.isFinite(kgt) && kgt > 0) kg_unitario = kgt / qty;
       }
 
@@ -684,7 +685,7 @@ export const listarOCsParaRecepcion = async (req, res) => {
         SELECT
           d.id_oc,
           SUM(d.cantidad) AS total_ordenado,
-          COALESCE(SUM(r.cantidad_barras), 0) AS total_recibido
+          COALESCE(SUM(COALESCE(r.cantidad_barras, (SELECT SUM(ri.cantidad) FROM oc_recepcion_item ri WHERE ri.id_recep = r.id_recep))), 0) AS total_recibido
         FROM oc_detalle d
         LEFT JOIN oc_recepcion r ON r.id_detalle = d.id_detalle
         JOIN oc o ON o.id_oc = d.id_oc
@@ -738,13 +739,13 @@ export const detalleOCParaRecepcion = async (req, res) => {
         d.espesor_label,
         d.ref_cotiz_plancha,
         COALESCE(
-          (SELECT SUM(r.cantidad_barras)
+          (SELECT SUM(COALESCE(r.cantidad_barras, (SELECT SUM(ri2.cantidad) FROM oc_recepcion_item ri2 WHERE ri2.id_recep = r.id_recep)))
           FROM oc_recepcion r
           WHERE r.id_detalle = d.id_detalle),
           0
         ) AS recibido,
         GREATEST(0, d.cantidad - COALESCE(
-          (SELECT SUM(r.cantidad_barras)
+          (SELECT SUM(COALESCE(r.cantidad_barras, (SELECT SUM(ri2.cantidad) FROM oc_recepcion_item ri2 WHERE ri2.id_recep = r.id_recep)))
           FROM oc_recepcion r
           WHERE r.id_detalle = d.id_detalle),
           0
@@ -1188,7 +1189,7 @@ export async function listarOCs(req, res) {
         SELECT
           d.id_oc,
           SUM(d.cantidad) AS total_ordenado,
-          COALESCE(SUM(r.cantidad_barras), 0) AS total_recibido
+          COALESCE(SUM(COALESCE(r.cantidad_barras, (SELECT SUM(ri.cantidad) FROM oc_recepcion_item ri WHERE ri.id_recep = r.id_recep))), 0) AS total_recibido
         FROM oc_detalle d
         LEFT JOIN oc_recepcion r ON r.id_detalle = d.id_detalle
         GROUP BY d.id_oc
