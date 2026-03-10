@@ -1194,7 +1194,7 @@ export async function listarOCs(req, res) {
         GROUP BY d.id_oc
       )
       SELECT
-        o.id_oc, o.numero_oc, o.fecha_compra, o.total, o.estado,
+        o.id_oc, o.numero_oc, o.fecha_compra, o.neto, o.total, o.estado,
         o.num_cotizacion, o.dir_key, o.template_ver,
         p.nombre AS proveedor,
         (SELECT DISTINCT tipo FROM oc_detalle WHERE id_oc = o.id_oc LIMIT 1) AS tipo_oc,
@@ -1371,7 +1371,7 @@ export async function detalleOC(req, res) {
   const client = await pool.connect();
   try {
     const { rows: hdr } = await client.query(
-      `SELECT o.id_oc, o.numero_oc, o.fecha_compra, o.estado, o.total,
+      `SELECT o.id_oc, o.numero_oc, o.fecha_compra, o.estado, o.neto, o.total,
               p.nombre AS proveedor,
               (SELECT DISTINCT tipo FROM oc_detalle WHERE id_oc = o.id_oc LIMIT 1) AS tipo_oc
        FROM oc o

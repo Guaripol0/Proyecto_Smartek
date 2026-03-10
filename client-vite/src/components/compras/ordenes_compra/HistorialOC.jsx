@@ -300,7 +300,7 @@ const HistorialOC = ({ proveedores }) => {
 							<th style={{ width: colWidths.proveedor }}>Proveedor</th>
 							<th style={{ width: colWidths.tipo }}>Tipo</th>
 							<th style={{ width: colWidths.direccion }}>Dirección</th>
-							<th style={{ width: colWidths.total }} className="text-end">Total</th>
+							<th style={{ width: colWidths.total }} className="text-end">Neto</th>
 							<th style={{ width: colWidths.estado }}>Estado</th>
 							<th style={{ width: colWidths.recepciones }}>Recepc.</th>
 							<th style={{ width: colWidths.acciones }}>Acciones</th>
@@ -318,7 +318,7 @@ const HistorialOC = ({ proveedores }) => {
 								<td>{oc.proveedor}</td>
 								<td>{getTipoBadge(oc.tipo_oc)}</td>
 								<td>{getDireccion(oc.dir_key)}</td>
-								<td className="text-end">{(Number(oc.total) || 0).toLocaleString("es-CL")}</td>
+								<td className="text-end">{(Number(oc.neto) || 0).toLocaleString("es-CL")}</td>
 								<td>
 									<span className={`badge ${oc.estado === 'Anulada' ? 'bg-danger' : 'bg-success'}`}>
 										{oc.estado || 'Emitida'}
@@ -881,7 +881,7 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 
 					<div className="modal-footer">
 						<div className="me-auto">
-							{oc?.total != null && <><b>Total OC:</b> {fmt(oc.total)}</>}
+							{oc?.neto != null && <><b>Neto OC:</b> {fmt(oc.neto)}</>}
 						</div>
 						<button className="btn btn-outline-primary btn-sm" onClick={descargar} disabled={!pdfUrl}>
 							Descargar PDF
