@@ -11,7 +11,6 @@ const STORAGE_KEY_COTIZACIONES = 'smartek-cotizaciones-timestamp';
 
 const norm = (s) => String(s || "").trim().toLowerCase();
 
-// Formatea largo en mm a unidad legible (tira 200mm, tira 1m, tira 1.5m, etc.)
 const formatLargoMM = (mm) => {
   if (!mm || mm <= 0) return "tira";
   const n = Number(mm);
@@ -412,7 +411,6 @@ const Cotizaciones = () => {
           const comprado = Number(mapComprado[String(pmtId)] || 0);
           const pendiente = Math.max(0, req - comprado);
 
-          // M: clave por largo exacto para mostrar cada pieza en su medida real
           const key = mat === "M"
             ? `${r.id_equipo}||M||${car}||${largo}`
             : `${r.id_equipo}||${mat}||${car}`;
@@ -465,7 +463,6 @@ const Cotizaciones = () => {
         
         let cantidad, unidad, largo_tira_mm;
         if (material === "M") {
-          // Largo exacto de cada pieza (todas las piezas del grupo tienen el mismo largo)
           const largo_item = ga?.largo_item_mm ?? gp?.largo_item_mm ?? 0;
           const cant_pend = gp?.cantidad_pendiente || 0;
           cantidad = cant_pend;
@@ -506,8 +503,6 @@ const Cotizaciones = () => {
       );
 
       const pmtsCubicadosRows = resumen.map(g => {
-          // Fix: si hay pendientes pero largo_total_mm=0 (largo no ingresado en BD),
-          // mostrar cantidad=1 con advertencia en vez de 0 invisible
           const sinLargo = g.ids_pending.length > 0 && g.largo_total_mm === 0;
           const cantidadFinal = sinLargo ? 1 : g.cantidad;
           const mat_o_caract = sinLargo

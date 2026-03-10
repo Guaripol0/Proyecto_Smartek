@@ -977,7 +977,7 @@ export async function exportarOcPdf(req, res) {
 
     ws.pageSetup = {
       paperSize: 9,
-      orientation: 'landscape',
+      orientation: 'portrait',
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
@@ -1015,7 +1015,7 @@ export async function exportarOcPdf(req, res) {
     const qtyFmt = ws.getCell(`C${START_ROW}`).numFmt || '#,##0';
     const moneyFmt = ws.getCell(`D${START_ROW}`).numFmt || '#,##0';
 
-    const calcRowHeight = (text, baseHeight = 15, charPerLine = 50) => {
+    const calcRowHeight = (text, baseHeight = 15, charPerLine = 45) => {
       if (!text) return baseHeight;
       const textLen = String(text).length;
       const lines = Math.ceil(textLen / charPerLine);
@@ -1045,7 +1045,7 @@ export async function exportarOcPdf(req, res) {
 
       const r = ws.getRow(row);
 
-      const dynamicHeight = calcRowHeight(desc, templateHeight || 15, 50);
+      const dynamicHeight = calcRowHeight(desc, templateHeight || 15);
       r.height = dynamicHeight;
       
       for (const c of COLS) {
