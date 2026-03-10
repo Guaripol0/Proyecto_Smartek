@@ -2,6 +2,48 @@ import React, { useState, useEffect } from "react";
 import { api } from "../../../context/api";
 import Swal from "sweetalert2";
 
+const ProveedorSearch = ({ proveedores, value, onChange }) => {
+	const [text, setText] = React.useState("");
+	const [open, setOpen] = React.useState(false);
+	const selected = proveedores.find(p => String(p.id_proveedor) === String(value));
+
+	React.useEffect(() => {
+		setText(selected ? selected.nombre : "");
+	}, [value, proveedores.length]);
+
+	const filtered = text.trim()
+		? proveedores.filter(p => p.nombre.toLowerCase().includes(text.toLowerCase()))
+		: proveedores;
+
+	return (
+		<div style={{ position: 'relative' }}>
+			<input
+				className="form-control form-control-sm"
+				placeholder="— Todos —"
+				value={text}
+				onChange={e => { setText(e.target.value); setOpen(true); if (!e.target.value) onChange(""); }}
+				onFocus={() => setOpen(true)}
+				onBlur={() => setTimeout(() => setOpen(false), 150)}
+			/>
+			{open && (
+				<ul className="list-group" style={{ position:'absolute', zIndex:1050, width:'100%', maxHeight:'220px', overflowY:'auto', top:'100%', left:0, boxShadow:'0 2px 8px rgba(0,0,0,0.15)' }}>
+					<li className="list-group-item list-group-item-action py-1 px-2" style={{ fontSize:'0.8rem', cursor:'pointer' }}
+						onMouseDown={() => { onChange(""); setText(""); setOpen(false); }}>— Todos —</li>
+					{filtered.map(p => (
+						<li key={p.id_proveedor}
+							className="list-group-item list-group-item-action py-1 px-2"
+							style={{ fontSize:'0.8rem', cursor:'pointer', fontWeight: String(p.id_proveedor)===String(value)?'bold':'normal' }}
+							onMouseDown={() => { onChange(String(p.id_proveedor)); setText(p.nombre); setOpen(false); }}>
+							{p.nombre}
+						</li>
+					))}
+					{filtered.length === 0 && <li className="list-group-item py-1 px-2 text-muted" style={{ fontSize:'0.8rem' }}>Sin resultados</li>}
+				</ul>
+			)}
+		</div>
+	);
+};
+
 const HistorialOC = ({ proveedores }) => {
 	const [provId, setProvId] = useState("");
 	const [search, setSearch] = useState("");
@@ -209,10 +251,11 @@ const HistorialOC = ({ proveedores }) => {
 			<div className="row g-2 align-items-end mb-2">
 				<div className="col-6 col-md-2">
 					<label className="form-label mb-1 small">Proveedor</label>
-					<select className="form-select form-select-sm" value={provId} onChange={e => { setProvId(e.target.value); setPage(1); }}>
-						<option value="">— Todos —</option>
-						{proveedores.map(p => <option key={p.id_proveedor} value={p.id_proveedor}>{p.nombre}</option>)}
-					</select>
+					<ProveedorSearch
+						proveedores={proveedores}
+						value={provId}
+						onChange={id => { setProvId(id); setPage(1); }}
+					/>
 				</div>
 				<div className="col-6 col-md-1">
 					<label className="form-label mb-1 small">Estado</label>
@@ -358,11 +401,26 @@ const HistorialOC = ({ proveedores }) => {
 				</table>
 			</div>
 
-			<div className="d-flex justify-content-between align-items-center mt-2">
+						<div className="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
 				<div className="small text-muted">Página {page} de {totalPages}</div>
-				<div className="btn-group">
+				<div className="d-flex align-items-center gap-1 flex-wrap">
+					<button className="btn btn-outline-secondary btn-sm" disabled={page <= 1} onClick={() => setPage(1)} title="Primera">««</button>
 					<button className="btn btn-outline-secondary btn-sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>«</button>
+					{(() => {
+						const pages = [];
+						for (let i = 1; i <= totalPages; i++) {
+							if (i === 1 || i === totalPages || Math.abs(i - page) <= 2) pages.push(i);
+							else if (pages[pages.length - 1] !== '...') pages.push('...');
+						}
+						return pages.map((p, i) => p === '...' ? (
+							<span key={"d" + i} className="px-1 text-muted">…</span>
+						) : (
+							<button key={p} className={"btn btn-sm " + (p === page ? "btn-primary" : "btn-outline-secondary")}
+								onClick={() => setPage(p)}>{p}</button>
+						));
+					})()}
 					<button className="btn btn-outline-secondary btn-sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>»</button>
+					<button className="btn btn-outline-secondary btn-sm" disabled={page >= totalPages} onClick={() => setPage(totalPages)} title="Última">»»</button>
 				</div>
 			</div>
 			
