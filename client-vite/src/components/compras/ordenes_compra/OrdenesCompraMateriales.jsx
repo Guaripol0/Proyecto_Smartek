@@ -10,7 +10,6 @@ const toNumberSafe = (v) => {
 	return Number.isFinite(n) ? n : null;
 }
 
-// Formatea largo en mm a unidad legible (tira 200mm, tira 1m, tira 1.5m)
 const formatLargoMM = (mm) => {
 	if (!mm || mm <= 0) return "tira";
 	const n = Number(mm);
@@ -246,7 +245,6 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					const pendiente = Math.max(0, req - comprado);
 					if (pendiente <= 0) continue;
 
-					// Para M: agrupar por largo exacto (cada pieza con su largo propio)
 				const key = mat === "M"
 					? `${r.id_equipo}||M||${car}||${largo}`
 					: `${r.id_equipo}||${mat}||${car}`;
@@ -300,9 +298,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			};
 
 			const pmtMRows = Array.from(gruposM.values()).map(g => {
-				// Largo exacto de cada pieza (predeterminado)
 				const largo_exacto_mm = g.largo_item_mm || 0;
-				// Metro más cercano (para botón de conversión rápida)
 				const largo_metro_mm = calcularLargoTira(largo_exacto_mm > 0 ? largo_exacto_mm : g.largo_total_mm);
 				const cantidad_exacta = g.cantidad_pendiente || 0;
 				
@@ -552,7 +548,6 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 				Number(r.ancho_mm) === Number(r.ancho_mm_original) &&
 				Number(r.alto_mm) === Number(r.alto_mm_original);
 
-			// Toggle entre modo exacto (mm) y modo metro (selector 1m-6m)
 			if (field === "_toggleModo" && r._isTiraM) {
 				if (rawValue === "metro") {
 					const largoMetro = r.largo_tira_mm_metro || 6000;
@@ -565,7 +560,6 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 						unidad: `barra ${largoMetro / 1000}m`,
 					};
 				} else {
-					// Volver al largo exacto original
 					const largoExacto = r.largo_tira_mm_original || r.largo_tira_mm;
 					const cantidadOriginal = r.cantidad_original || 1;
 					return {
@@ -792,8 +786,6 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 						r.tipo === "Electrico" ? "componente" :
 							"pmt";
 
-			// FIX: _isTiraM (material M) necesita ids_asociados igual que _isPMTGroup,
-			// de lo contrario el backend solo cubre 1 PMT (el primero) por OC.
 			const idsAsociados =
 				(r._isPMTGroup || r._isTiraM) ? (r.ops || []).map(op => Number(op.id)) :
 					esPlancha ? (r.ops || []).map(op => Number(op.id)) :
@@ -823,7 +815,6 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 				alto_mm: esPlancha ? toNumberSafe(r.alto_mm) : null,
 				espesor_label: esPlancha ? (r.espesor_label || null) : null,
 				ref_cotiz_plancha: esPlancha ? (r.ref_cotiz_plancha || null) : null,
-				// FIX: largo real de la tira para que el backend calcule capacidadMM correctamente
 				largo_tira_mm: r._isTiraM ? (Number(r.largo_tira_mm) || 6000) : null,
 			};
 		});
