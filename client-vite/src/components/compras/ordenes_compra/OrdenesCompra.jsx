@@ -91,6 +91,7 @@ const OrdenesCompra = () => {
         show={showModalProv}
         onClose={() => setShowModalProv(false)}
         onCreated={onProveedorCreado}
+        proveedores={proveedores}
       />
     </div>
   );

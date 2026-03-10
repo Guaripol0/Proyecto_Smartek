@@ -66,6 +66,7 @@ const TablaEquipoModal = ({ equipoList, editarDatos, eliminarDatos, simple = fal
     nroEquipo: '70px', nombreEquipo: '25%',
     presupuesto: '95px', costo: '95px', avance: '120px'
   };
+  const tdNombreStyle = { whiteSpace: 'normal', wordBreak: 'break-word', minWidth: 0 };
 
   return (
     <div className="table-compact-wrap">
@@ -87,7 +88,7 @@ const TablaEquipoModal = ({ equipoList, editarDatos, eliminarDatos, simple = fal
             return (
               <tr key={equipo.id_equipo ?? i}>
                 <td>{equipo.nro_equipo}</td>
-                <td>{equipo.nombre_equipo}</td>
+                <td style={tdNombreStyle}>{equipo.nombre_equipo}</td>
                 <td className='text-end'>${fmt(equipo.presupuesto)}</td>
                 <td className='text-end'>${fmt(equipo.costo)}</td>
                 <td>

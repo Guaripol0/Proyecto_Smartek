@@ -2,6 +2,45 @@ import React, { useState, useEffect, useMemo } from "react";
 import { api } from '../../../context/api';
 import Swal from 'sweetalert2';
 
+
+const ProveedorSearch = ({ proveedores, value, onChange, placeholder = "\u2014 Seleccionar proveedor \u2014", hasWarning = false }) => {
+	const [text, setText] = React.useState("");
+	const [open, setOpen] = React.useState(false);
+	const selected = proveedores.find(p => String(p.id_proveedor) === String(value));
+	React.useEffect(() => {
+		setText(selected ? selected.nombre : "");
+	}, [value, proveedores.length]);
+	const filtered = text.trim()
+		? proveedores.filter(p => p.nombre.toLowerCase().includes(text.toLowerCase()))
+		: proveedores;
+	return (
+		<div style={{ position: "relative", flex: 1 }}>
+			<input
+				className={`form-control form-control-sm${hasWarning && !value ? " border-warning" : ""}`}
+				placeholder={placeholder}
+				value={text}
+				onChange={e => { setText(e.target.value); setOpen(true); if (!e.target.value) onChange(null); }}
+				onFocus={() => setOpen(true)}
+				onBlur={() => setTimeout(() => setOpen(false), 150)}
+			/>
+			{open && (
+				<ul className="list-group" style={{ position:"absolute", zIndex:1055, width:"100%", maxHeight:"220px", overflowY:"auto", top:"100%", left:0, boxShadow:"0 2px 8px rgba(0,0,0,0.15)" }}>
+					<li className="list-group-item list-group-item-action py-1 px-2" style={{ fontSize:"0.8rem", cursor:"pointer" }}
+						onMouseDown={() => { onChange(null); setText(""); setOpen(false); }}>{placeholder}</li>
+					{filtered.map(p => (
+						<li key={p.id_proveedor} className="list-group-item list-group-item-action py-1 px-2"
+							style={{ fontSize:"0.8rem", cursor:"pointer", fontWeight: String(p.id_proveedor)===String(value)?"bold":"normal" }}
+							onMouseDown={() => { onChange(p); setText(p.nombre); setOpen(false); }}>
+							{p.nombre}
+						</li>
+					))}
+					{filtered.length === 0 && <li className="list-group-item py-1 px-2 text-muted" style={{ fontSize:"0.8rem" }}>Sin resultados</li>}
+				</ul>
+			)}
+		</div>
+	);
+};
+
 const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 	const [ots, setOts] = useState([]);
 	const [equiposPorOt, setEquiposPorOt] = useState({});
@@ -260,21 +299,16 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 				<div className="col-md-3">
 					<label className="form-label small">Proveedor *</label>
 					<div className="input-group input-group-sm">
-						<select 
-							className={`form-select form-select-sm ${!proveedorSeleccionado ? 'border-warning' : ''}`} 
-							value={proveedorSeleccionado} 
-							onChange={(e) => {
-								setProveedorSeleccionado(e.target.value);
-								const sel = proveedores.find(p => String(p.id_proveedor) === e.target.value);
+						<ProveedorSearch
+							proveedores={proveedores}
+							value={proveedorSeleccionado}
+							onChange={(sel) => {
+								setProveedorSeleccionado(sel ? String(sel.id_proveedor) : '');
 								setFormaPago(sel?.forma_pago || '');
 							}}
-						>
-							<option value="">Seleccionar...</option>
-							{proveedores.map(p => 
-								<option key={p.id_proveedor} value={p.id_proveedor}>
-									{p.nombre}
-								</option>)}
-						</select>
+							placeholder="Seleccionar..."
+							hasWarning={true}
+						/>
 						<button type="button" className="btn btn-outline-primary" onClick={onNuevoProveedor}>+ Nuevo</button>
 					</div>
 				</div>
