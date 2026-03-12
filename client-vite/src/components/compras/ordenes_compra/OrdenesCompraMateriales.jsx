@@ -10,10 +10,8 @@ const toNumberSafe = (v) => {
 	return Number.isFinite(n) ? n : null;
 }
 
-// Para campos que usan punto como decimal real (no miles), como kg_total desde input type=number
 const toDecimalSafe = (v) => {
 	if (v === "" || v === null || v === undefined) return null;
-	// Reemplazar coma por punto (formato chileno manual), pero NO borrar puntos
 	const n = parseFloat(String(v).replace(",", "."));
 	return Number.isFinite(n) ? n : null;
 }
@@ -42,7 +40,7 @@ const getTipoGrupo = (row) => {
 };
 
 
-const ProveedorSearch = ({ proveedores, value, onChange, placeholder = "\u2014 Seleccionar proveedor \u2014", hasWarning = false }) => {
+const ProveedorSearch = ({ proveedores, value, onChange, placeholder = "— Seleccionar proveedor —", hasWarning = false }) => {
 	const [text, setText] = React.useState("");
 	const [open, setOpen] = React.useState(false);
 	const selected = proveedores.find(p => String(p.id_proveedor) === String(value));
@@ -58,6 +56,7 @@ const ProveedorSearch = ({ proveedores, value, onChange, placeholder = "\u2014 S
 				className={`form-control form-control-sm${hasWarning && !value ? " border-warning" : ""}`}
 				placeholder={placeholder}
 				value={text}
+				style={{ color: '#212529', backgroundColor: '#fff' }}
 				onChange={e => { setText(e.target.value); setOpen(true); if (!e.target.value) onChange(null); }}
 				onFocus={() => setOpen(true)}
 				onBlur={() => setTimeout(() => setOpen(false), 150)}
@@ -965,7 +964,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 								setProveedorSel(sel || null);
 								setFormaPago(sel?.forma_pago || "");
 							}}
-							placeholder="\u2014 Seleccionar proveedor \u2014"
+							placeholder="— Seleccionar proveedor —"
 						/>
 						<button
 							type="button"
