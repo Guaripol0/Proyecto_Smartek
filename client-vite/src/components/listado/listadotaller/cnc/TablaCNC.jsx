@@ -79,13 +79,21 @@ const TablaCNC = ({ pmtData = [], onLocalUpdate, esTaller }) => {
               <td>{pmt.largo}</td>
               <td>{pmt.requerido}</td>
               <td>{pmt.conjunto}</td>
-              <td>
-                <div className="btn-group-h">
-                  <button className="btn btn-outline-secondary btn-sm btn-icon" onClick={() => actualizarCortado(pmt, Math.max(0, pmt.cortado - 1))}>
+              <td style={{padding: '2px 3px'}}>
+                <div style={{display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '2px', flexWrap: 'nowrap'}}>
+                  <button
+                    className="btn btn-outline-secondary btn-icon"
+                    style={{padding: '1px 5px', fontSize: '0.75rem', lineHeight: 1.2, flexShrink: 0}}
+                    onClick={() => actualizarCortado(pmt, Math.max(0, pmt.cortado - 1))}
+                  >
                     <i className="bi bi-dash"></i>
                   </button>
-                  <span className="mx-1" style={{minWidth: '20px', textAlign: 'center'}}>{pmt.cortado}</span>
-                  <button className="btn btn-outline-secondary btn-sm btn-icon" onClick={() => actualizarCortado(pmt, pmt.cortado + 1)}>
+                  <span style={{minWidth: '18px', textAlign: 'center', fontSize: '0.8rem', flexShrink: 0}}>{pmt.cortado}</span>
+                  <button
+                    className="btn btn-outline-secondary btn-icon"
+                    style={{padding: '1px 5px', fontSize: '0.75rem', lineHeight: 1.2, flexShrink: 0}}
+                    onClick={() => actualizarCortado(pmt, pmt.cortado + 1)}
+                  >
                     <i className="bi bi-plus"></i>
                   </button>
                 </div>
