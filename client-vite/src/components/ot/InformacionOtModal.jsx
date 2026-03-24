@@ -380,9 +380,25 @@ function InformacionOtModal({ ot, onVerEquipos }) {
               ) : (
                 <div />
               )}
-              <button type="button" className="btn btn-outline-secondary" data-bs-dismiss="modal">
-                Salir
-              </button>
+              <div className="d-flex gap-2">
+                <button
+                  type="button"
+                  className="btn btn-outline-info btn-sm"
+                  onClick={() => {
+                    cerrarModal();
+                    setTimeout(() => navigate("/compras", {
+                      state: { seccion: "ordenes_compra", tab: "historial", otFilter: String(ot.ot) }
+                    }), 200);
+                  }}
+                  title="Ver órdenes de compra de esta OT"
+                >
+                  <i className="bi bi-cart3 me-1" />
+                  Ver OCs
+                </button>
+                <button type="button" className="btn btn-outline-secondary" data-bs-dismiss="modal">
+                  Salir
+                </button>
+              </div>
             </div>
           </div>
         </div>

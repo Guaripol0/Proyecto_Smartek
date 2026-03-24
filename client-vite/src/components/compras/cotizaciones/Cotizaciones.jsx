@@ -54,22 +54,6 @@ const firstId = (o, candidates) => {
 };
 
 
-const blockNumSigns = (e) => {
-  if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
-};
-
-const posIntOrEmpty = (v) => {
-  if (v === '' || v == null) return '';
-  const n = Math.floor(Number(v));
-  if (!Number.isFinite(n)) return '';
-  return n <= 0 ? 1 : n;
-};
-
-const blockPasteNonDigits = (e) => {
-  const txt = (e.clipboardData || window.clipboardData).getData('text');
-  if (!/^\d+$/.test(txt)) e.preventDefault();
-};
-
 
 
 const Cotizaciones = () => {
@@ -90,6 +74,7 @@ const Cotizaciones = () => {
   const [error, setError] = useState(null);
 
   const [selectedKeys, setSelectedKeys] = useState(new Set());
+  const [filtroEstado, setFiltroEstado] = useState(null);
 
   const fetchAll = async (endpoint) => {
     const { data } = await api.get(endpoint);
@@ -519,6 +504,7 @@ const Cotizaciones = () => {
             unidad: g.unidad,
             estado: g.estado ?? "Sin cotizar",
             ops: cantidadFinal > 0 ? g.ids_pending.map(id => ({ table: "pmt", id })) : [],
+            opsInfo: g.ids_all.length > 0 ? g.ids_all.map(id => ({ table: "pmt", id })) : undefined,
           };
         });
 
@@ -771,6 +757,8 @@ const Cotizaciones = () => {
           onAddKeys={addKeys}
           onRemoveKeys={removeKeys}
           onClear={clearSelection}
+          filtroEstado={filtroEstado}
+          onSetFiltroEstado={setFiltroEstado}
         />
 
       {planchasGrupos.length > 0 && (
@@ -779,6 +767,7 @@ const Cotizaciones = () => {
           setPlanchasGrupos={setPlanchasGrupos}
           estadoPlanchasByEsp={estadoPlanchasByEsp}
           togglePlanchaSeleccion={togglePlanchaSeleccion}
+          filtroEstado={filtroEstado}
         />
       )}
 
