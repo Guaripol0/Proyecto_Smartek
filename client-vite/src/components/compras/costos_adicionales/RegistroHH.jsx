@@ -10,7 +10,7 @@ const RegistroHH = () => {
 	const [registrosHH, setRegistrosHH] = useState([]);
 	const [loading, setLoading] = useState(false);
 
-	const AREAS = ["Eléctrico", "Estructura", "Integración", "M&h", "Pintura", "PMT", "Supervisión"];
+	const AREAS = ["Eléctrico", "Estructura", "Integración", "M&h", "Pintura", "PMT", "Supervisión", "Bodega"];
 
 	const [form, setForm] = useState({
 		cantidad: "", area: "", precio_unitario: "",
@@ -23,27 +23,6 @@ const RegistroHH = () => {
 			.catch((err) => console.error("Error al cargar OTs", err));
 	}, []);
 
-	const handleOtChange = async (e) => {
-		const id_ot = Number(e.target.value);
-		if (!id_ot) { setOtSeleccionada(null); setEquipoSeleccionado(null); setRegistrosHH([]); return; }
-		const ot = otsDisponibles.find((o) => o.id_ot === id_ot);
-		setOtSeleccionada(ot); setEquipoSeleccionado(null); setRegistrosHH([]);
-		if (!equiposPorOt[id_ot]) {
-			try {
-				const { data } = await api.get(`/equipo/ot/${id_ot}`);
-				setEquiposPorOt((prev) => ({ ...prev, [id_ot]: data || [] }));
-			} catch (err) { console.error("Error al cargar equipos", err); }
-		}
-	};
-
-	const handleEquipoChange = async (e) => {
-		const id_equipo = Number(e.target.value);
-		if (!id_equipo) { setEquipoSeleccionado(null); setRegistrosHH([]); return; }
-		const equipos = equiposPorOt[otSeleccionada.id_ot] || [];
-		const equipo = equipos.find((eq) => eq.id_equipo === id_equipo);
-		setEquipoSeleccionado(equipo);
-		cargarRegistrosHH(id_equipo);
-	};
 
 	const cargarRegistrosHH = async (id_equipo) => {
 		setLoading(true);

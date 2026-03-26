@@ -689,7 +689,8 @@ const Cotizaciones = () => {
     planchasGrupos.some((p) => p.incluir);
 
   return (
-    <div className="card text-center">
+    <div className="container-fluid py-3">
+    <div className="card shadow">
       <div className="card-header">
         <h5 className="card-title">Cotizaciones</h5>
       </div>
@@ -782,6 +783,7 @@ const Cotizaciones = () => {
           </button>
         </div>
       </div>
+    </div>
     </div>
   );
 };
