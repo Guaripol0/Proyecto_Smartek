@@ -639,6 +639,8 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 
 			if (field === "cantidad") {
 				const n = Number(rawValue);
+				const isDecimalType = r.tipo === "Componente" || r.tipo === "Perno" || r.tipo === "Electrico";
+				const minVal = isDecimalType ? 0.001 : 1;
 				let cantidad;
 				if (r._isPlancha) {
 					if (dimsUnchanged) {
@@ -651,12 +653,12 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					cantidad = Number.isFinite(n) ? Math.max(1, n) : "";
 				} else {
 					const max = Number(r.cantidad_original ?? r.cantidad ?? 0);
-					cantidad = Number.isFinite(n) ? Math.max(1, Math.min(n, max || n)) : "";
+					cantidad = Number.isFinite(n) ? Math.max(minVal, Math.min(n, max || n)) : "";
 				}
 				const next = { ...r, cantidad };
 				const q = Number(next.cantidad) || 0;
 				const pu = Number(next.precio_unit) || 0;
-				return { ...next, precio_total: q * pu };
+				return { ...next, precio_total: Math.round(q * pu) };
 			}
 
 			if (field === "ancho_mm" || field === "alto_mm") {
@@ -680,8 +682,8 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 
 			if (field === "precio_unit") {
 				const pu = toNumberSafe(rawValue) ?? 0;
-				const q = toNumberSafe(r.cantidad) ?? 0;
-				const pt = q * pu;
+				const q = toDecimalSafe(r.cantidad) ?? 0;
+				const pt = Math.round(q * pu);
 				const kg = toDecimalSafe(r.kg_total);
 				const precio_kg = (kg != null && kg > 0 && pt > 0) ? Math.ceil(pt / kg) : r.precio_kg;
 				return { ...r, precio_unit: pu, precio_total: pt, precio_kg };
@@ -769,7 +771,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 		}
 
 		for (const r of seleccionadas) {
-			const cant = toNumberSafe(r.cantidad);
+			const cant = toDecimalSafe(r.cantidad);
 			if (cant == null || cant <= 0) {
 				await Swal.fire({
 					icon: 'error',
@@ -825,7 +827,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			}
 		}
 
-		const norm = (v) => (toNumberSafe(v) ?? 0);
+		const norm = (v) => (toDecimalSafe(v) ?? 0);
 
 		const items = seleccionadas.map(r => {
 			const esPlancha = !!r._isPlancha;
@@ -857,7 +859,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 				unidad: r.unidad || "",
 				cantidad: norm(r.cantidad),
 				precio_unit: toNumberSafe(r.precio_unit) ?? (norm(r.precio_total) / (norm(r.cantidad) || 1)),
-				precio_total: norm(r.precio_total) || (norm(r.precio_unit) * norm(r.cantidad)),
+				precio_total: Math.round(norm(r.precio_total) || (norm(r.precio_unit) * norm(r.cantidad))),
 				kg_total: esAcero ? toDecimalSafe(r.kg_total) : null,
 				precio_kg: esAcero ? toNumberSafe(r.precio_kg) : null,
 				ancho_mm: esPlancha ? toNumberSafe(r.ancho_mm) : null,

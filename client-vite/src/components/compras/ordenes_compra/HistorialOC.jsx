@@ -44,11 +44,11 @@ const ProveedorSearch = ({ proveedores, value, onChange }) => {
 	);
 };
 
-const HistorialOC = ({ proveedores }) => {
+const HistorialOC = ({ proveedores, abrirOcId = null, onOcAbierta = null, otFilterInicial = null }) => {
 	const [provId, setProvId] = useState("");
 	const [search, setSearch] = useState("");
 	const [estado, setEstado] = useState("");
-	const [otFilter, setOtFilter] = useState("");
+	const [otFilter, setOtFilter] = useState(otFilterInicial ?? "");
 	const [equipoFilter, setEquipoFilter] = useState("");
 	const [tipoOC, setTipoOC] = useState("");
 	const [tipoMaterial, setTipoMaterial] = useState("");
@@ -167,6 +167,24 @@ const HistorialOC = ({ proveedores }) => {
 	useEffect(() => { 
 		load(); 
 	}, [provId, estado, tipoOC, tipoMaterial, otFilter, equipoFilter, page]);
+
+	useEffect(() => {
+		if (!abrirOcId) return;
+		const ocEnLista = rows.find(r => r.id_oc === abrirOcId);
+		if (ocEnLista) {
+			abrirOC(ocEnLista);
+			onOcAbierta?.();
+		} else {
+			api.get(`/oc/${abrirOcId}/detalle`)
+				.then(res => {
+					if (res.data?.oc) {
+						abrirOC(res.data.oc);
+						onOcAbierta?.();
+					}
+				})
+				.catch(() => {});
+		}
+	}, [abrirOcId, rows]);
 
 	const anular = async (oc) => {
 		const { value: motivo } = await Swal.fire({

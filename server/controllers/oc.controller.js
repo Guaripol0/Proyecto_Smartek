@@ -1569,6 +1569,132 @@ export async function eliminarRecepcion(req, res) {
   }
 }
 
+export async function porItem(req, res) {
+  try {
+    const { tipo: tipoRaw, id, ids } = req.query;
+    if (!tipoRaw || (!id && !ids)) return res.status(400).send("Faltan parámetros: tipo, id o ids");
+
+    const idList = ids
+      ? ids.split(",").map(Number).filter(n => Number.isFinite(n) && n > 0)
+      : [Number(id)].filter(n => Number.isFinite(n) && n > 0);
+    if (!idList.length) return res.status(400).send("Sin IDs válidos");
+    if (tipoRaw === "plancha") {
+      const { rows: ocRows } = await pool.query(`
+        SELECT DISTINCT ON (o.id_oc)
+          o.id_oc,
+          o.numero_oc                          AS nro_oc,
+          COALESCE(o.estado, 'Vigente')         AS estado_oc,
+          o.fecha_compra                        AS fecha_oc,
+          p.nombre                              AS proveedor,
+          d.cantidad                            AS cantidad_comprada,
+          d.precio_unit                         AS precio_unitario,
+          d.cantidad * d.precio_unit            AS total_item,
+          cp.id_cotiz_plancha
+        FROM cotiz_plancha cp
+        JOIN oc_detalle d  ON d.ref_cotiz_plancha = cp.id_cotiz_plancha AND d.unidad = 'plancha'
+        JOIN oc          o  ON o.id_oc = d.id_oc
+        LEFT JOIN proveedor p ON p.id_proveedor = o.id_proveedor
+        WHERE cp.ids_pmt && $1::int[]
+        ORDER BY o.id_oc, o.fecha_compra DESC
+      `, [idList]);
+
+      if (ocRows.length === 0) return res.json([]);
+
+      const ocIds = ocRows.map(r => r.id_oc);
+      const cpIds = [...new Set(ocRows.map(r => r.id_cotiz_plancha))];
+
+      const { rows: recRows } = await pool.query(`
+        SELECT
+          d.id_oc,
+          r.fecha            AS fecha_recepcion,
+          ri.cantidad        AS cantidad_recibida,
+          r.obs              AS observacion
+        FROM oc_recepcion_item ri
+        JOIN oc_recepcion r ON r.id_recep   = ri.id_recep
+        JOIN oc_detalle   d ON d.id_detalle = r.id_detalle
+        WHERE ri.tipo = 'plancha'
+          AND ri.id_item::int = ANY($1::int[])
+          AND d.id_oc = ANY($2::int[])
+        ORDER BY r.fecha ASC
+      `, [cpIds, ocIds]);
+
+      const recepPorOc = {};
+      for (const rec of recRows) {
+        if (!recepPorOc[rec.id_oc]) recepPorOc[rec.id_oc] = [];
+        recepPorOc[rec.id_oc].push({
+          fecha_recepcion: rec.fecha_recepcion,
+          cantidad_recibida: rec.cantidad_recibida,
+          observacion: rec.observacion,
+        });
+      }
+
+      return res.json(ocRows.map(oc => ({
+        ...oc,
+        recepciones: recepPorOc[oc.id_oc] || [],
+      })));
+    }
+
+    const tipo = tipoRaw === "electrico" ? "componente" : tipoRaw;
+    const validosPorItem = new Set(["pmt", "perno", "componente"]);
+    if (!validosPorItem.has(tipo)) return res.status(400).send(`Tipo inválido: ${tipoRaw}`);
+
+    const { rows: ocRows } = await pool.query(`
+      SELECT DISTINCT ON (o.id_oc)
+        o.id_oc,
+        o.numero_oc                                         AS nro_oc,
+        COALESCE(o.estado, 'Vigente')                       AS estado_oc,
+        o.fecha_compra                                      AS fecha_oc,
+        p.nombre                                            AS proveedor,
+        SUM(di.cantidad) OVER (PARTITION BY o.id_oc)       AS cantidad_comprada,
+        d.precio_unit                                       AS precio_unitario,
+        SUM(di.cantidad) OVER (PARTITION BY o.id_oc) * d.precio_unit AS total_item
+      FROM oc_detalle_item di
+      JOIN oc_detalle d ON d.id_detalle = di.id_detalle
+      JOIN oc          o ON o.id_oc      = d.id_oc
+      LEFT JOIN proveedor p ON p.id_proveedor = o.id_proveedor
+      WHERE di.tipo = $1
+        AND di.id_item::int = ANY($2::int[])
+      ORDER BY o.id_oc, o.fecha_compra DESC
+    `, [tipo, idList]);
+
+    if (ocRows.length === 0) return res.json([]);
+
+    const ocIds = ocRows.map(r => r.id_oc);
+    const { rows: recRows } = await pool.query(`
+      SELECT
+        d.id_oc,
+        r.fecha                    AS fecha_recepcion,
+        ri.cantidad                AS cantidad_recibida,
+        r.obs                      AS observacion
+      FROM oc_recepcion_item ri
+      JOIN oc_recepcion r   ON r.id_recep   = ri.id_recep
+      JOIN oc_detalle   d   ON d.id_detalle = r.id_detalle
+      WHERE ri.tipo = $1
+        AND ri.id_item::int = ANY($2::int[])
+        AND d.id_oc = ANY($3::int[])
+      ORDER BY r.fecha ASC
+    `, [tipo, idList, ocIds]);
+
+    const recepPorOc = {};
+    for (const rec of recRows) {
+      if (!recepPorOc[rec.id_oc]) recepPorOc[rec.id_oc] = [];
+      recepPorOc[rec.id_oc].push({
+        fecha_recepcion: rec.fecha_recepcion,
+        cantidad_recibida: rec.cantidad_recibida,
+        observacion: rec.observacion,
+      });
+    }
+
+    res.json(ocRows.map(oc => ({
+      ...oc,
+      recepciones: recepPorOc[oc.id_oc] || [],
+    })));
+  } catch (e) {
+    console.error("[porItem]", e);
+    res.status(500).send("Error al obtener info de compra");
+  }
+}
+
 export async function eliminarTodasRecepciones(req, res) {
   const { id_oc } = req.params;
   const client = await pool.connect();

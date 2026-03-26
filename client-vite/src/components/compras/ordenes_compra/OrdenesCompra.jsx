@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { api } from "../../../context/api";
 import OrdenesCompraServicios from "./OrdenesCompraServicios";
 import OrdenesCompraMateriales from "./OrdenesCompraMateriales";
@@ -6,9 +7,17 @@ import ModalProveedor from "./ModalProveedor";
 import HistorialOC from "./HistorialOC";
 
 const OrdenesCompra = () => {
+  const location = useLocation();
   const [proveedores, setProveedores] = useState([]);
   const [tab, setTab] = useState("materiales");
+  const [abrirOcId, setAbrirOcId] = useState(null);
+  const [otFilterInicial] = useState(location.state?.otFilter ?? null);
   const [showModalProv, setShowModalProv] = useState(false);
+
+  useEffect(() => {
+    if (location.state?.tab) setTab(location.state.tab);
+    if (location.state?.abrirOcId) setAbrirOcId(location.state.abrirOcId);
+  }, [location.state?.tab, location.state?.abrirOcId]);
 
   const cargarProveedores = async () => {
     try {
@@ -82,7 +91,12 @@ const OrdenesCompra = () => {
           )}
 
           {tab === 'historial' && (
-            <HistorialOC proveedores={proveedores} />
+            <HistorialOC
+              proveedores={proveedores}
+              abrirOcId={abrirOcId}
+              onOcAbierta={() => setAbrirOcId(null)}
+              otFilterInicial={otFilterInicial}
+            />
           )}
         </div>
       </div>

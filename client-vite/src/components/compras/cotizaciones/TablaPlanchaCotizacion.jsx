@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { getEstadoStyle } from "./TablaCotizaciones";
+import ModalInfoCompra from "./ModalInfoCompra";
 
 const blockNumSigns = (e) => {
   if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
@@ -17,12 +18,16 @@ const blockPasteNonDigits = (e) => {
   if (!/^\d+$/.test(txt)) e.preventDefault();
 };
 
+const ESTADOS_CON_OC = ["comprado", "compra incompleta", "recibido parcial", "recibido completo"];
+
 const TablaPlanchasCotizacion = ({
   planchasGrupos,
   setPlanchasGrupos,
   estadoPlanchasByEsp,
-  togglePlanchaSeleccion
+  togglePlanchaSeleccion,
+  filtroEstado = null,
 }) => {
+  const [modalGrupo, setModalGrupo] = useState(null);
 
   const colWidths = {
     check: '30px',
@@ -32,12 +37,26 @@ const TablaPlanchasCotizacion = ({
     ancho: '15%',
     alto: '15%',
     cantidad: '60px',
-    estado: '110px'
+    estado: '120px'
   };
+
+  const gruposFiltrados = filtroEstado
+    ? planchasGrupos.filter(g => {
+        const ep = g.estado || estadoPlanchasByEsp[g.espesor_label] || 'Sin cotizar';
+        return ep.trim().toLowerCase() === filtroEstado;
+      })
+    : planchasGrupos;
 
   return (
     <div className="mt-4">
-      <h6 className="mb-2">Planchas (L) para cotizar — selección rápida</h6>
+      <h6 className="mb-2">
+        Planchas (L) para cotizar — selección rápida
+        {filtroEstado && (
+          <span className="ms-2 text-muted" style={{ fontSize: '0.78rem' }}>
+            ({gruposFiltrados.length} de {planchasGrupos.length} visibles)
+          </span>
+        )}
+      </h6>
       <div className="table-compact-wrap">
         <table className="table table-bordered table-sm table-compact">
           <thead>
@@ -53,10 +72,14 @@ const TablaPlanchasCotizacion = ({
             </tr>
           </thead>
           <tbody>
-            {planchasGrupos.map((g, idx) => {
+            {gruposFiltrados.length === 0 ? (
+              <tr><td colSpan="8" className="text-center text-muted">No hay planchas con ese estado</td></tr>
+            ) : gruposFiltrados.map((g) => {
+              const idx = planchasGrupos.indexOf(g);
               const estadoPlancha = g.estado || estadoPlanchasByEsp[g.espesor_label] || 'Sin cotizar';
               const isDisabled = estadoPlancha.trim().toLowerCase() !== "sin cotizar";
-              
+              const conOC = ESTADOS_CON_OC.includes(String(estadoPlancha || "").trim().toLowerCase()) && (g.ids_pmt || []).length > 0;
+
               return (
                 <tr key={`${g.id_equipo}|${g.espesor_label}`}>
                   <td className="text-center">
@@ -140,8 +163,32 @@ const TablaPlanchasCotizacion = ({
                       placeholder="Cant."
                     />
                   </td>
-                  <td className="text-center" style={{ ...getEstadoStyle(estadoPlancha), borderRadius: '4px', padding: '4px 6px' }}>
-                    {estadoPlancha}
+                  <td style={{ padding: '2px 4px' }}>
+                    <div className="d-flex align-items-center justify-content-between gap-1">
+                      <span
+                        style={{
+                          ...getEstadoStyle(estadoPlancha),
+                          borderRadius: '4px',
+                          padding: '2px 5px',
+                          fontSize: '0.75rem',
+                          flex: 1,
+                          textAlign: 'center',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {estadoPlancha}
+                      </span>
+                      {conOC && (
+                        <button
+                          className="btn btn-link p-0"
+                          title="Ver info de compra"
+                          style={{ lineHeight: 1, color: '#0c5460', flexShrink: 0 }}
+                          onClick={() => setModalGrupo(g)}
+                        >
+                          <i className="bi bi-info-circle" style={{ fontSize: '0.88rem' }} />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               );
@@ -149,6 +196,17 @@ const TablaPlanchasCotizacion = ({
           </tbody>
         </table>
       </div>
+
+      {modalGrupo && (
+        <ModalInfoCompra
+          tipo="plancha"
+          ids={modalGrupo.ids_pmt || []}
+          titulo={modalGrupo.espesor_label}
+          subtitulo={`${modalGrupo.ot} · ${modalGrupo.equipo} · Plancha Acero`}
+          estadoLabel={modalGrupo.estado || 'Sin cotizar'}
+          onClose={() => setModalGrupo(null)}
+        />
+      )}
     </div>
   );
 };
