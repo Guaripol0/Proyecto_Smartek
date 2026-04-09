@@ -43,11 +43,13 @@ const getTipoGrupo = (row) => {
 const ProveedorSearch = ({ proveedores, value, onChange, placeholder = "— Seleccionar proveedor —", hasWarning = false }) => {
 	const [text, setText] = React.useState("");
 	const [open, setOpen] = React.useState(false);
+	const [typing, setTyping] = React.useState(false);
 	const selected = proveedores.find(p => String(p.id_proveedor) === String(value));
 	React.useEffect(() => {
 		setText(selected ? selected.nombre : "");
+		setTyping(false);
 	}, [value, proveedores.length]);
-	const filtered = text.trim()
+	const filtered = (typing && text.trim())
 		? proveedores.filter(p => p.nombre.toLowerCase().includes(text.toLowerCase()))
 		: proveedores;
 	return (
@@ -57,18 +59,18 @@ const ProveedorSearch = ({ proveedores, value, onChange, placeholder = "— Sele
 				placeholder={placeholder}
 				value={text}
 				style={{ color: '#212529', backgroundColor: '#fff' }}
-				onChange={e => { setText(e.target.value); setOpen(true); if (!e.target.value) onChange(null); }}
-				onFocus={() => setOpen(true)}
+				onChange={e => { setText(e.target.value); setTyping(true); setOpen(true); if (!e.target.value) onChange(null); }}
+				onFocus={() => { setTyping(false); setOpen(true); }}
 				onBlur={() => setTimeout(() => setOpen(false), 150)}
 			/>
 			{open && (
 				<ul className="list-group" style={{ position:"absolute", zIndex:1055, width:"100%", maxHeight:"220px", overflowY:"auto", top:"100%", left:0, boxShadow:"0 2px 8px rgba(0,0,0,0.15)" }}>
 					<li className="list-group-item list-group-item-action py-1 px-2" style={{ fontSize:"0.8rem", cursor:"pointer" }}
-						onMouseDown={() => { onChange(null); setText(""); setOpen(false); }}>{placeholder}</li>
+						onMouseDown={() => { onChange(null); setText(""); setTyping(false); setOpen(false); }}>{placeholder}</li>
 					{filtered.map(p => (
 						<li key={p.id_proveedor} className="list-group-item list-group-item-action py-1 px-2"
 							style={{ fontSize:"0.8rem", cursor:"pointer", fontWeight: String(p.id_proveedor)===String(value)?"bold":"normal" }}
-							onMouseDown={() => { onChange(p); setText(p.nombre); setOpen(false); }}>
+							onMouseDown={() => { onChange(p); setText(p.nombre); setTyping(false); setOpen(false); }}>
 							{p.nombre}
 						</li>
 					))}
@@ -88,6 +90,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 	const [dirKey, setDirKey] = useState("taller_1");
 	const [numCotizacion, setNumCotizacion] = useState("");
 	const [fechaCompra, setFechaCompra] = useState(() => new Date().toISOString().slice(0, 10));
+	const [fechaEntrega, setFechaEntrega] = useState("");
 	const [loading, setLoading] = useState(false);
 	const [generatingOC, setGeneratingOC] = useState(false);
 	const [rows, setRows] = useState([]);
@@ -873,6 +876,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 		const payload = {
 			id_proveedor: proveedorSel.id_proveedor,
 			fecha_compra: fechaCompra,
+			fecha_entrega: fechaEntrega || null,
 			num_cotizacion: numCotizacion,
 			forma_pago: formaPago,
 			dir_key: dirKey,
@@ -955,8 +959,8 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 
 	return (
 		<>
-			<div className="row g-3 mb-4">
-				<div className="col-md-3">
+			<div className="row g-2 align-items-end mb-3">
+				<div className="col" style={{ maxWidth: "400px" }}>
 					<label className="form-label small">Proveedor *</label>
 					<div className="input-group input-group-sm">
 						<ProveedorSearch
@@ -978,7 +982,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					</div>
 				</div>
 
-				<div className="col-md-2">
+				<div className="col" style={{ maxWidth: "200px" }}>
 					<label className="form-label small">Forma de Pago</label>
 					<input 
 						type="text"
@@ -988,7 +992,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					/>
 				</div>
 
-				<div className="col-md-2">
+				<div className="col" style={{ maxWidth: "200px" }}>
 					<label className="form-label">Dirección de despacho</label>
 					<select
 						className="form-select form-select-sm"
@@ -1000,7 +1004,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					</select>
 				</div>
 
-				<div className="col-md-2">
+				<div className="col" style={{ maxWidth: "200px" }}>
 					<label className="form-label">N° cotización</label>
 					<input
 						type="text"
@@ -1010,13 +1014,24 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 					/>
 				</div>
 
-				<div className="col-md-3">
-					<label className="form-label">Fecha</label>
+				<div className="col" style={{ maxWidth: "150px" }}>
+					<label className="form-label">Fecha de compra</label>
 					<input
 						type="date"
 						className="form-control form-control-sm"
 						value={fechaCompra}
 						onChange={(e) => setFechaCompra(e.target.value)}
+					/>
+				</div>
+
+				<div className="col" style={{ maxWidth: "150px" }}>
+					<label className="form-label">Fecha est. entrega</label>
+					<input
+						type="date"
+						className="form-control form-control-sm"
+						value={fechaEntrega}
+						min={fechaCompra}
+						onChange={(e) => setFechaEntrega(e.target.value)}
 					/>
 				</div>
 			</div>
@@ -1164,9 +1179,9 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			/>
 
 			<div className="d-flex justify-content-end gap-4 mt-2">
-				<div><b>Neto:</b> {netoSel.toLocaleString("es-CL")}</div>
-				<div><b>IVA (19%):</b> {ivaSel.toLocaleString("es-CL")}</div>
-				<div><b>Total:</b> {totalSel.toLocaleString("es-CL")}</div>
+				<div><b>Neto: $</b> {netoSel.toLocaleString("es-CL")}</div>
+				<div><b>IVA (19%): $</b> {ivaSel.toLocaleString("es-CL")}</div>
+				<div><b>Total: $</b> {totalSel.toLocaleString("es-CL")}</div>
 			</div>
 
 			<div className="d-flex justify-content-center mt-3">

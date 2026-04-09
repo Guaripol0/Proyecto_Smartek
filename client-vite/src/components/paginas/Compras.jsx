@@ -2,8 +2,6 @@ import React, { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import Cotizaciones from "../compras/cotizaciones/Cotizaciones";
 import OrdenesCompra from "../compras/ordenes_compra/OrdenesCompra";
-import CostosAdicionales from "../compras/costos_adicionales/CostosAdicionales";
-import RecepcionMateriales from "../compras/ordenes_compra/RecepcionMateriales";
 import RegistroHH from "../compras/costos_adicionales/RegistroHH";
 
 const Compras = () => {
@@ -19,7 +17,6 @@ const Compras = () => {
   const breadcrumbMap = {
     cotizaciones: "Cotizaciones",
     ordenes_compra: "Órdenes de Compra",
-    recepcion: "Recepción Materiales",
     costos_adicionales: "Costos Adicionales",
   };
 
@@ -51,7 +48,6 @@ const Compras = () => {
       <div className="mt-4">
         {seccionActiva === "cotizaciones" && <div><Cotizaciones/></div>}
         {seccionActiva === "ordenes_compra" && <div><OrdenesCompra/></div>}
-        {seccionActiva === "recepcion" && <div><RecepcionMateriales/></div>}
         {seccionActiva === "costos_adicionales" && <div><RegistroHH/></div>}
       </div>
     </div>

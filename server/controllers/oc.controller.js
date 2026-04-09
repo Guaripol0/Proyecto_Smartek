@@ -123,6 +123,7 @@ export const crearOC = async (req, res) => {
     const { 
       id_proveedor, 
       fecha_compra, 
+      fecha_entrega = null,
       num_cotizacion = null, 
       forma_pago = null,
       items = [], 
@@ -190,7 +191,6 @@ export const crearOC = async (req, res) => {
 
       let kg_unitario = null;
       if (kg_total != null && kg_total !== "") {
-        // Soportar formato chileno con coma decimal (ej: "47,10" → 47.10)
         const kgt = parseFloat(String(kg_total).replace(",", "."));
         if (Number.isFinite(kgt) && kgt > 0) kg_unitario = kgt / qty;
       }
@@ -388,9 +388,9 @@ export const crearOC = async (req, res) => {
     await client.query(
       `UPDATE oc
       SET neto=$1, iva_rate=$2, iva_monto=$3, total=$4,
-          dir_key=$5, template_ver=$6, snapshot=$7
+          dir_key=$5, template_ver=$6, snapshot=$7, fecha_entrega=$9
       WHERE id_oc=$8`,
-      [sumNeto, iva_rate, iva_monto, total, dir_key, templateVerToUse, snapshot, oc.id_oc]
+      [sumNeto, iva_rate, iva_monto, total, dir_key, templateVerToUse, snapshot, oc.id_oc, fecha_entrega || null]
     );
 
     await client.query("COMMIT");
@@ -410,6 +410,7 @@ export const crearOCServicio = async (req, res) => {
     const {
       id_proveedor,
       fecha_compra,
+      fecha_entrega = null,
       num_cotizacion = null,
       forma_pago = null,
       items = [],
@@ -498,9 +499,9 @@ export const crearOCServicio = async (req, res) => {
     await client.query(
       `UPDATE oc
         SET neto=$1, iva_rate=$2, iva_monto=$3, total=$4,
-          dir_key=$5, template_ver=$6, snapshot=$7
+          dir_key=$5, template_ver=$6, snapshot=$7, fecha_entrega=$9
       WHERE id_oc=$8`,
-      [sumNeto, iva_rate, iva_monto, total, dir_key, CURRENT_TEMPLATE_VER_SERVICIO, snapshot, oc.id_oc]
+      [sumNeto, iva_rate, iva_monto, total, dir_key, CURRENT_TEMPLATE_VER_SERVICIO, snapshot, oc.id_oc, fecha_entrega || null]
     );
 
     await client.query("COMMIT");
@@ -1195,7 +1196,7 @@ export async function listarOCs(req, res) {
         GROUP BY d.id_oc
       )
       SELECT
-        o.id_oc, o.numero_oc, o.fecha_compra, o.neto, o.total, o.estado,
+        o.id_oc, o.numero_oc, o.fecha_compra, o.fecha_entrega, o.neto, o.total, o.estado,
         o.num_cotizacion, o.dir_key, o.template_ver,
         p.nombre AS proveedor,
         (SELECT DISTINCT tipo FROM oc_detalle WHERE id_oc = o.id_oc LIMIT 1) AS tipo_oc,

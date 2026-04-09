@@ -255,13 +255,13 @@ const HistorialOC = ({ proveedores, abrirOcId = null, onOcAbierta = null, otFilt
 	const colWidths = {
 		nroOC: '80px',
 		fecha: '75px',
-		proveedor: '14%',
-		tipo: '80px',
-		direccion: '12%',
+		proveedor: '100px',
+		tipo: '50px',
+		direccion: '90px',
 		total: '90px',
-		estado: '70px',
-		recepciones: '90px',
-		acciones: '120px'
+		estado: '40px',
+		recepciones: '70px',
+		acciones: '70px'
 	};
 
 	return (
@@ -357,7 +357,8 @@ const HistorialOC = ({ proveedores, abrirOcId = null, onOcAbierta = null, otFilt
 					<thead>
 						<tr>
 							<th style={{ width: colWidths.nroOC }}>N° OC</th>
-							<th style={{ width: colWidths.fecha }}>Fecha</th>
+							<th style={{ width: colWidths.fecha }}>Fecha Compra</th>
+							<th style={{ width: colWidths.fecha }}>Fecha Estimada</th>
 							<th style={{ width: colWidths.proveedor }}>Proveedor</th>
 							<th style={{ width: colWidths.tipo }}>Tipo</th>
 							<th style={{ width: colWidths.direccion }}>Dirección</th>
@@ -369,17 +370,20 @@ const HistorialOC = ({ proveedores, abrirOcId = null, onOcAbierta = null, otFilt
 					</thead>
 					<tbody>
 						{loading ? (
-							<tr><td colSpan={9} className="text-center">Cargando…</td></tr>
+							<tr><td colSpan={10} className="text-center">Cargando…</td></tr>
 						) : rows.length === 0 ? (
-							<tr><td colSpan={9} className="text-center">Sin resultados</td></tr>
+							<tr><td colSpan={10} className="text-center">Sin resultados</td></tr>
 						) : rows.map(oc => (
 							<tr key={oc.id_oc}>
 								<td>{oc.numero_oc}</td>
 								<td>{new Date(oc.fecha_compra).toLocaleDateString("es-CL")}</td>
+								<td>{oc.fecha_entrega === null ? (
+									<span>—</span>
+								):(new Date(oc.fecha_entrega).toLocaleDateString("es-CL"))}</td>
 								<td>{oc.proveedor}</td>
 								<td>{getTipoBadge(oc.tipo_oc)}</td>
 								<td>{getDireccion(oc.dir_key)}</td>
-								<td className="text-end">{(Number(oc.neto) || 0).toLocaleString("es-CL")}</td>
+								<td className="text-end">$ {(Number(oc.neto) || 0).toLocaleString("es-CL")}</td>
 								<td>
 									<span className={`badge ${oc.estado === 'Anulada' ? 'bg-danger' : 'bg-success'}`}>
 										{oc.estado || 'Emitida'}
@@ -388,15 +392,24 @@ const HistorialOC = ({ proveedores, abrirOcId = null, onOcAbierta = null, otFilt
 								<td>
 									{oc.estado === 'Anulada' ? (
 										<span className="badge bg-secondary">—</span>
-									) : (
-										<span className={`badge ${
-											!oc.estado_recepcion || oc.estado_recepcion === 'Sin recibir' ? 'bg-warning text-dark' :
-											oc.estado_recepcion === 'Recibido Parcial' ? 'bg-info' :
-											'bg-success'
-										}`}>
-											{oc.estado_recepcion || 'Sin recibir'}
-										</span>
-									)}
+									) : oc.estado_recepcion === 'Recibido Completo' ? (
+										<span className="badge bg-success">Recibido Completo</span>
+									) : oc.estado_recepcion === 'Recibido Parcial' ? (
+										<span className="badge bg-info">Recibido Parcial</span>
+									) : (() => {
+										if (!oc.fecha_entrega) {
+											return <span className="badge bg-warning text-dark">Sin recibir</span>;
+										}
+										const hoy = new Date(); hoy.setHours(0,0,0,0);
+										const entrega = new Date(oc.fecha_entrega); entrega.setHours(0,0,0,0);
+										if (entrega < hoy) {
+											return <span className="badge bg-danger" title={`Debía llegar el ${entrega.toLocaleDateString("es-CL")}`}>⚠ Retrasada</span>;
+										}
+										if (entrega.getTime() === hoy.getTime()) {
+											return <span className="badge bg-orange text-dark" style={{backgroundColor:'#fd7e14'}} title="Entrega esperada para hoy">📦 Llega hoy</span>;
+										}
+										return <span className="badge bg-warning text-dark" title={`Entrega estimada: ${entrega.toLocaleDateString("es-CL")}`}>En espera</span>;
+									})()}
 								</td>
 								<td className="col-acciones">
 									<div className="btn-group-h">
@@ -419,7 +432,7 @@ const HistorialOC = ({ proveedores, abrirOcId = null, onOcAbierta = null, otFilt
 				</table>
 			</div>
 
-						<div className="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
+			<div className="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
 				<div className="small text-muted">Página {page} de {totalPages}</div>
 				<div className="d-flex align-items-center gap-1 flex-wrap">
 					<button className="btn btn-outline-secondary btn-sm" disabled={page <= 1} onClick={() => setPage(1)} title="Primera">««</button>
@@ -467,6 +480,75 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 	const [editableItems, setEditableItems] = useState([]);
 	const [saving, setSaving] = useState(false);
 	const [hasChanges, setHasChanges] = useState(false);
+
+	const [detalleRecep, setDetalleRecep] = useState([]);
+	const [loadingRecep, setLoadingRecep] = useState(false);
+	const [cantidadesRecibidas, setCantidadesRecibidas] = useState({});
+	const [tipoDocumento, setTipoDocumento] = useState("");
+	const [numDocumento, setNumDocumento] = useState("");
+	const [fechaRecep, setFechaRecep] = useState(() => new Date().toISOString().slice(0, 10));
+	const [obsRecep, setObsRecep] = useState("");
+	const [recepcionadoPor, setRecepcionadoPor] = useState("");
+	const [registrandoRecep, setRegistrandoRecep] = useState(false);
+
+
+	useEffect(() => {
+		if (tab !== 'nueva_recepcion' || !oc?.id_oc) return;
+		setLoadingRecep(true);
+		api.get(`/oc/${oc.id_oc}/detalle-recepcion`)
+			.then(({ data }) => {
+				setDetalleRecep(data || []);
+				const inicial = {};
+				(data || []).forEach(it => { inicial[it.id_detalle] = 0; });
+				setCantidadesRecibidas(inicial);
+			})
+			.catch(() => Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo cargar el detalle' }))
+			.finally(() => setLoadingRecep(false));
+	}, [tab, oc?.id_oc]);
+
+	const incrementar = (id, max) => setCantidadesRecibidas(prev => ({ ...prev, [id]: Math.min((prev[id] || 0) + 1, max) }));
+	const decrementar = (id) => setCantidadesRecibidas(prev => ({ ...prev, [id]: Math.max((prev[id] || 0) - 1, 0) }));
+	const cambiarCantidad = (id, val, max) => {
+		const n = Number(val);
+		if (Number.isFinite(n) && n >= 0) setCantidadesRecibidas(prev => ({ ...prev, [id]: Math.min(n, max) }));
+	};
+	const totalRecibiendo = Object.values(cantidadesRecibidas).reduce((s, v) => s + (Number(v) || 0), 0);
+
+	const registrarRecepcion = async () => {
+		const itemsConCantidad = detalleRecep
+			.filter(it => (cantidadesRecibidas[it.id_detalle] || 0) > 0)
+			.map(it => ({
+				id_detalle: it.id_detalle,
+				fecha: fechaRecep,
+				documento: numDocumento || null,
+				tipo_documento: tipoDocumento || null,
+				obs: obsRecep || null,
+				recepcionado_por: recepcionadoPor || null,
+				cantidad: cantidadesRecibidas[it.id_detalle],
+				items: (it.items?.length > 0 && it.items[0]?.tipo)
+					? (() => {
+						const frac = it.ordenado > 0 ? cantidadesRecibidas[it.id_detalle] / it.ordenado : 1;
+						return it.items.map(i => ({ tipo: i.tipo, id_item: i.id_item, cantidad: Math.round(i.cantidad * frac) })).filter(i => i.cantidad > 0);
+					})()
+					: []
+			}));
+
+		if (itemsConCantidad.length === 0) {
+			await Swal.fire({ icon: 'warning', title: 'Sin ítems', text: 'Ingresa al menos una cantidad' });
+			return;
+		}
+		setRegistrandoRecep(true);
+		try {
+			await api.post(`/oc/${oc.id_oc}/recepciones`, { recepciones: itemsConCantidad });
+			localStorage.setItem('smartek-recepciones-timestamp', Date.now().toString());
+			await Swal.fire({ icon: 'success', title: 'Recepción registrada', timer: 1800, showConfirmButton: false });
+			setTipoDocumento(""); setNumDocumento(""); setObsRecep(""); setRecepcionadoPor("");
+			if (onRecepcionEliminada) onRecepcionEliminada();
+			setTab('recepciones');
+		} catch (e) {
+			Swal.fire({ icon: 'error', title: 'Error', text: e?.response?.data || 'No se pudo registrar la recepción' });
+		} finally { setRegistrandoRecep(false); }
+	};
 
 	const fmt = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL"));
 	const fmt2 = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -646,6 +728,40 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 					</div>
 
 					<div className="modal-body">
+						<ul className="nav nav-tabs mb-3">
+							<li className="nav-item">
+								<button className={`nav-link ${tab === 'pdf' ? 'active' : ''}`} onClick={() => setTab('pdf')}>
+									PDF
+								</button>
+							</li>
+							<li className="nav-item">
+								<button className={`nav-link ${tab === 'items' ? 'active' : ''}`} onClick={() => setTab('items')}>
+									Ítems {!loading && esImportacion && !esAnulada && <span className="badge bg-warning text-dark ms-1">Editable</span>}
+								</button>
+							</li>
+							{!esAnulada && (
+							<li className="nav-item">
+								<button className={`nav-link ${tab === 'recepciones' ? 'active' : ''}`} onClick={() => setTab('recepciones')}>
+									Recepciones {!loading && recepciones?.length > 0 && <span className="badge bg-primary ms-1">{recepciones.length}</span>}
+								</button>
+							</li>
+							)}
+							{ !esAnulada && (
+							<li className="nav-item">
+								<button className={`nav-link ${tab === 'nueva_recepcion' ? 'active' : ''}`} onClick={() => setTab('nueva_recepcion')}>
+									<i className="bi bi-plus-circle me-1"></i>Registrar Recepción
+								</button>
+							</li>
+							)}
+							{esAnulada && (
+								<li className="nav-item">
+									<button className={`nav-link ${tab === 'anulacion' ? 'active' : ''}`} onClick={() => setTab('anulacion')}>
+										Anulación
+									</button>
+								</li>
+							)}
+						</ul>
+
 						{loading ? (
 							<div className="d-flex flex-column align-items-center justify-content-center" style={{ minHeight: "200px" }}>
 								<div className="spinner-border" role="status">
@@ -655,32 +771,6 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 							</div>
 						) : (
 							<>
-								<ul className="nav nav-tabs mb-3">
-									<li className="nav-item">
-										<button className={`nav-link ${tab === 'pdf' ? 'active' : ''}`} onClick={() => setTab('pdf')}>
-											PDF
-										</button>
-									</li>
-									<li className="nav-item">
-										<button className={`nav-link ${tab === 'items' ? 'active' : ''}`} onClick={() => setTab('items')}>
-											Ítems {esImportacion && !esAnulada && <span className="badge bg-warning text-dark ms-1">Editable</span>}
-										</button>
-									</li>
-									{!esAnulada && (
-									<li className="nav-item">
-										<button className={`nav-link ${tab === 'recepciones' ? 'active' : ''}`} onClick={() => setTab('recepciones')}>
-											Recepciones {recepciones?.length > 0 && <span className="badge bg-primary ms-1">{recepciones.length}</span>}
-										</button>
-									</li>
-									)}
-									{esAnulada && (
-										<li className="nav-item">
-											<button className={`nav-link ${tab === 'anulacion' ? 'active' : ''}`} onClick={() => setTab('anulacion')}>
-												Anulación
-											</button>
-										</li>
-									)}
-								</ul>
 								{tab === 'pdf' && (
 									pdfUrl ? (
 										<div style={{ height: "70vh" }}>
@@ -708,8 +798,8 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 												<tr>
 													<th style={{ width: '30px' }}>#</th>
 													<th style={{ width: '12%' }}>OT/Equipo</th>
-													<th>Descripción</th>
-													<th style={{ width: '55px' }}>Unidad</th>
+													<th style={{ width: '300px'}}>Descripción</th>
+													<th style={{ width: '90px' }}>Unidad</th>
 													<th style={{ width: '65px' }} className="text-end">Cant.</th>
 													<th style={{ width: '65px' }} className="text-end">Recib.</th>
 													<th style={{ width: '65px' }} className="text-end">Pend.</th>
@@ -775,8 +865,8 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 																<td className="text-end">{fmt(it.cantidad)}</td>
 																<td className="text-end">{fmt(it.recepcionado)}</td>
 																<td className="text-end">{fmt(it.pendiente)}</td>
-																<td className="text-end">{fmt(it.precio_unit)}</td>
-																<td className="text-end">{fmt(it.precio_total)}</td>
+																<td className="text-end">${fmt(it.precio_unit)}</td>
+																<td className="text-end">${fmt(it.precio_total)}</td>
 																{tieneKG && !esImportacion && (
 																	<>
 																		<td className="text-end">{it.kg_unitario != null ? fmt2(it.kg_unitario) : "—"}</td>
@@ -919,6 +1009,106 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 									</div>
 								)}
 
+								{tab === 'nueva_recepcion' && !esAnulada && (
+									<div>
+										{loadingRecep ? (
+											<div className="text-center py-4"><span className="spinner-border spinner-border-sm me-2"></span>Cargando ítems…</div>
+										) : (
+											<>
+												<div className="row g-2 mb-3">
+													<div className="col-md-2">
+														<label className="form-label small">Tipo documento</label>
+														<select className="form-select form-select-sm" value={tipoDocumento} onChange={e => setTipoDocumento(e.target.value)}>
+															<option value="">Sin documento</option>
+															<option value="guia">Guía de despacho</option>
+															<option value="factura">Factura</option>
+														</select>
+													</div>
+													<div className="col-md-2">
+														<label className="form-label small">N° Documento</label>
+														<input type="text" className="form-control form-control-sm" value={numDocumento} onChange={e => setNumDocumento(e.target.value)} disabled={!tipoDocumento} />
+													</div>
+													<div className="col-md-2">
+														<label className="form-label small">Fecha recepción</label>
+														<input type="date" className="form-control form-control-sm" value={fechaRecep} onChange={e => setFechaRecep(e.target.value)} />
+													</div>
+													<div className="col-md-3">
+														<label className="form-label small">Recepcionado por</label>
+														<input type="text" className="form-control form-control-sm" value={recepcionadoPor} onChange={e => setRecepcionadoPor(e.target.value)} />
+													</div>
+													<div className="col-md-3">
+														<label className="form-label small">Observaciones</label>
+														<input type="text" className="form-control form-control-sm" value={obsRecep} onChange={e => setObsRecep(e.target.value)} />
+													</div>
+												</div>
+
+												<div className="table-compact-wrap">
+													<table className="table table-bordered table-sm table-compact">
+														<thead>
+															<tr>
+																<th>OT/Equipo</th>
+																<th>Descripción</th>
+																<th style={{ width: '55px' }}>Unid.</th>
+																<th style={{ width: '60px' }} className="text-center">Pedido</th>
+																<th style={{ width: '60px' }} className="text-center">Recib.</th>
+																<th style={{ width: '60px' }} className="text-center">Pend.</th>
+																<th style={{ width: '110px' }} className="text-center">Recibiendo</th>
+															</tr>
+														</thead>
+														<tbody>
+															{detalleRecep.length === 0 ? (
+																<tr><td colSpan={7} className="text-center text-muted">Sin ítems pendientes</td></tr>
+															) : detalleRecep.map(it => {
+																const otEq = [it.ot, it.equipo].filter(Boolean).join(" / ");
+																const desc = `${it.categoria ? it.categoria + " " : ""}${it.mat_o_caract || ""}`.trim();
+																const pendiente = Math.round(Number(it.pendiente) || 0);
+																const recibiendo = cantidadesRecibidas[it.id_detalle] || 0;
+																return (
+																	<tr key={it.id_detalle}>
+																		<td><small>{otEq || "—"}</small></td>
+																		<td>{desc}</td>
+																		<td>{it.unidad}</td>
+																		<td className="text-center">{Math.round(it.ordenado)}</td>
+																		<td className="text-center">{Math.round(it.recibido)}</td>
+																		<td className="text-center">
+																			<span className={`badge ${pendiente > 0 ? 'bg-warning text-dark' : 'bg-success'}`}>{pendiente}</span>
+																		</td>
+																		<td>
+																			<div className="btn-group-h">
+																				<button className="btn btn-outline-secondary btn-sm btn-icon" onClick={() => decrementar(it.id_detalle)} disabled={recibiendo <= 0}>
+																					<i className="bi bi-dash"></i>
+																				</button>
+																				<input type="number" className="form-control form-control-sm text-center" style={{ width: '46px', padding: '2px' }}
+																					min={0} max={pendiente} value={recibiendo}
+																					onChange={e => cambiarCantidad(it.id_detalle, e.target.value, pendiente)} />
+																				<button className="btn btn-outline-secondary btn-sm btn-icon" onClick={() => incrementar(it.id_detalle, pendiente)} disabled={recibiendo >= pendiente}>
+																					<i className="bi bi-plus"></i>
+																				</button>
+																			</div>
+																		</td>
+																	</tr>
+																);
+															})}
+														</tbody>
+														<tfoot>
+															<tr>
+																<td colSpan={6} className="text-end"><strong>Total recibiendo:</strong></td>
+																<td className="text-center"><strong className="badge bg-primary">{totalRecibiendo}</strong></td>
+															</tr>
+														</tfoot>
+													</table>
+												</div>
+
+												<div className="d-flex justify-content-end mt-2">
+													<button className="btn btn-success btn-sm" onClick={registrarRecepcion} disabled={registrandoRecep || totalRecibiendo === 0}>
+														{registrandoRecep ? <><span className="spinner-border spinner-border-sm me-1"></span>Registrando...</> : "Registrar Recepción"}
+													</button>
+												</div>
+											</>
+										)}
+									</div>
+								)}
+
 								{tab === 'anulacion' && esAnulada && (
 									<div className="card border-danger">
 										<div className="card-header bg-danger text-white">
@@ -957,7 +1147,7 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 
 					<div className="modal-footer">
 						<div className="me-auto">
-							{oc?.neto != null && <><b>Neto OC:</b> {fmt(oc.neto)}</>}
+							{oc?.neto != null && <><b>Neto OC:</b> ${fmt(oc.neto)}</>}
 						</div>
 						<button className="btn btn-outline-primary btn-sm" onClick={descargar} disabled={!pdfUrl}>
 							Descargar PDF

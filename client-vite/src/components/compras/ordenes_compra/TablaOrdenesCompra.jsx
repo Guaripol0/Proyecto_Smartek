@@ -146,7 +146,6 @@ const TablaOrdenesCompra = ({
                   {esTiraM ? (
                     <div style={{ minWidth: '90px' }}>
                       {r._largoExacto ? (
-                        // Modo exacto: muestra el largo en mm, botón para pasar a metro
                         <>
                           <div className="d-flex align-items-center gap-1">
                             <input
@@ -172,7 +171,6 @@ const TablaOrdenesCompra = ({
                           )}
                         </>
                       ) : (
-                        // Modo metro: selector 1m-6m, botón para volver al exacto
                         <>
                           <select
                             className="form-select form-select-sm"
@@ -251,12 +249,6 @@ const TablaOrdenesCompra = ({
             );
           })}
         </tbody>
-        <tfoot>
-          <tr>
-            <td colSpan={mostrarColumnaKG ? 11 : 9} className="text-end"><strong>Total seleccionado:</strong></td>
-            <td colSpan={2} className="text-end"><strong>{fmtCL(totalSeleccion)}</strong></td>
-          </tr>
-        </tfoot>
       </table>
     </div>
   );

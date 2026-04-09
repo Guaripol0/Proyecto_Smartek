@@ -3,14 +3,16 @@ import { api } from '../../../context/api';
 import Swal from 'sweetalert2';
 
 
-const ProveedorSearch = ({ proveedores, value, onChange, placeholder = "\u2014 Seleccionar proveedor \u2014", hasWarning = false }) => {
+const ProveedorSearch = ({ proveedores, value, onChange, placeholder = "— Seleccionar proveedor —", hasWarning = false }) => {
 	const [text, setText] = React.useState("");
 	const [open, setOpen] = React.useState(false);
+	const [typing, setTyping] = React.useState(false);
 	const selected = proveedores.find(p => String(p.id_proveedor) === String(value));
 	React.useEffect(() => {
 		setText(selected ? selected.nombre : "");
+		setTyping(false);
 	}, [value, proveedores.length]);
-	const filtered = text.trim()
+	const filtered = (typing && text.trim())
 		? proveedores.filter(p => p.nombre.toLowerCase().includes(text.toLowerCase()))
 		: proveedores;
 	return (
@@ -19,18 +21,19 @@ const ProveedorSearch = ({ proveedores, value, onChange, placeholder = "\u2014 S
 				className={`form-control form-control-sm${hasWarning && !value ? " border-warning" : ""}`}
 				placeholder={placeholder}
 				value={text}
-				onChange={e => { setText(e.target.value); setOpen(true); if (!e.target.value) onChange(null); }}
-				onFocus={() => setOpen(true)}
+				onChange={e => { setText(e.target.value); setTyping(true); setOpen(true); if (!e.target.value) onChange(null); }}
+				onFocus={() => { setTyping(false); setOpen(true); }}
 				onBlur={() => setTimeout(() => setOpen(false), 150)}
 			/>
 			{open && (
 				<ul className="list-group" style={{ position:"absolute", zIndex:1055, width:"100%", maxHeight:"220px", overflowY:"auto", top:"100%", left:0, boxShadow:"0 2px 8px rgba(0,0,0,0.15)" }}>
 					<li className="list-group-item list-group-item-action py-1 px-2" style={{ fontSize:"0.8rem", cursor:"pointer" }}
-						onMouseDown={() => { onChange(null); setText(""); setOpen(false); }}>{placeholder}</li>
+						onMouseDown={() => { onChange(null); setText(""); setTyping(false); setOpen(false); }}>{placeholder}</li>
 					{filtered.map(p => (
-						<li key={p.id_proveedor} className="list-group-item list-group-item-action py-1 px-2"
+						<li key={p.id_proveedor} 
+							className="list-group-item list-group-item-action py-1 px-2"
 							style={{ fontSize:"0.8rem", cursor:"pointer", fontWeight: String(p.id_proveedor)===String(value)?"bold":"normal" }}
-							onMouseDown={() => { onChange(p); setText(p.nombre); setOpen(false); }}>
+							onMouseDown={() => { onChange(p); setText(p.nombre); setTyping(false); setOpen(false); }}>
 							{p.nombre}
 						</li>
 					))}
@@ -49,6 +52,7 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 	const [dirKey, setDirKey] = useState("taller_1");
 	const [numCotizacion, setNumCotizacion] = useState('');
 	const [fechaCompra, setFechaCompra] = useState(new Date().toISOString().split('T')[0]);
+	const [fechaEntrega, setFechaEntrega] = useState("");
 	const [generatingOC, setGeneratingOC] = useState(false);
 	const [tipoOC, setTipoOC] = useState('servicio');
 	
@@ -217,6 +221,7 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 				dir_key: dirKey,
 				num_cotizacion: numCotizacion, 
 				fecha_compra: fechaCompra, 
+				fecha_entrega: fechaEntrega || null,
 				forma_pago: formaPago,
 				tipo_oc: tipoOC, 
 				items: itemsValidos
@@ -241,9 +246,9 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 				html: `<div style="font-size: 1.05rem">N° <b>${data?.numero_oc ?? "(sin número)"}</b></div>
 					<div class="mt-1"><span class="badge ${tipoOC === 'importacion' ? 'bg-warning text-dark' : 'bg-info'}">${tipoOC === 'importacion' ? 'Importación' : 'Servicio'}</span></div>
 					<div class="mt-2" style="text-align: left">
-						<div><b>Neto:</b> ${(data?.neto ?? 0).toLocaleString("es-CL")}</div>
-						<div><b>IVA (19%):</b> ${(data?.iva_monto ?? 0).toLocaleString("es-CL")}</div>
-						<hr style="margin: 6px 0"/><div><b>Total</b> ${(data?.total ?? 0).toLocaleString("es-CL")}</div>
+						<div><b>Neto:$ </b> ${(data?.neto ?? 0).toLocaleString("es-CL")}</div>
+						<div><b>IVA (19%):$ </b> ${(data?.iva_monto ?? 0).toLocaleString("es-CL")}</div>
+						<hr style="margin: 6px 0"/><div><b>Total:$</b> ${(data?.total ?? 0).toLocaleString("es-CL")}</div>
 					</div>`,
 				timer: 4000, 
 				timerProgressBar: true, 
@@ -295,8 +300,8 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 				</div>
 			</div>
 
-			<div className="row g-3 mb-4">
-				<div className="col-md-3">
+			<div className="row g-2 align-items-end mb-3">
+				<div className="col" style={{ maxWidth: "400px" }}>
 					<label className="form-label small">Proveedor *</label>
 					<div className="input-group input-group-sm">
 						<ProveedorSearch
@@ -312,7 +317,7 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 						<button type="button" className="btn btn-outline-primary" onClick={onNuevoProveedor}>+ Nuevo</button>
 					</div>
 				</div>
-				<div className="col-md-2">
+				<div className="col" style={{ maxWidth: "200px" }}>
 					<label className="form-label small">Forma de Pago</label>
 					<input 
 						type="text"
@@ -321,7 +326,7 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 						onChange={(e) => setFormaPago(e.target.value)}
 					/>
 				</div>
-				<div className="col-md-2">
+				<div className="col" style={{ maxWidth: "200px" }}>
 					<label className="form-label small">Dirección de despacho</label>
 					<select 
 						className="form-select form-select-sm" 
@@ -332,7 +337,7 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 						<option value="taller_2">Villa italia</option>
 					</select>
 				</div>
-				<div className="col-md-2">
+				<div className="col" style={{ maxWidth: "200px" }}>
 					<label className="form-label small">N° Cotización</label>
 					<input 
 							type="text" 
@@ -341,13 +346,23 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 							onChange={(e) => setNumCotizacion(e.target.value)} 
 					/>
 				</div>
-				<div className="col-md-3">
-					<label className="form-label small">Fecha</label>
+				<div className="col" style={{ maxWidth: "150px" }}>
+					<label className="form-label small">Fecha de compra</label>
 					<input 
 							type="date" 
 							className="form-control form-control-sm" 
 							value={fechaCompra} 
 							onChange={(e) => setFechaCompra(e.target.value)} 
+					/>
+				</div>
+				<div className="col" style={{ maxWidth: "150px" }}>
+					<label className="form-label small">Fecha est. entrega</label>
+					<input 
+							type="date" 
+							className="form-control form-control-sm" 
+							value={fechaEntrega}
+							min={fechaCompra}
+							onChange={(e) => setFechaEntrega(e.target.value)} 
 					/>
 				</div>
 			</div>
@@ -448,7 +463,8 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 									<td className="col-acciones">
 										<div className="btn-group-h">
 											<button 
-												className="btn btn-danger btn-sm btn-icon" 
+												className="btn btn-danger btn-sm"
+												style={{ padding: '2px 8px', height: '30px', flexShrink: 0 }} 
 												onClick={() => eliminarItem(idx)} 
 												disabled={items.length === 1}
 											>
@@ -460,25 +476,14 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 							);
 						})}
 					</tbody>
-					<tfoot>
-						<tr>
-							<td colSpan="6" className="text-end"><strong>Subtotal:</strong></td>
-							<td className="text-end"><strong>{subtotal.toLocaleString('es-CL')}</strong></td>
-							<td></td>
-						</tr>
-						<tr>
-							<td colSpan="6" className="text-end"><strong>IVA (19%):</strong></td>
-							<td className="text-end"><strong>{iva.toLocaleString('es-CL')}</strong></td>
-							<td></td>
-						</tr>
-						<tr>
-							<td colSpan="6" className="text-end"><strong>Total:</strong></td>
-							<td className="text-end"><strong>{total.toLocaleString('es-CL')}</strong></td>
-							<td></td>
-						</tr>
-					</tfoot>
 				</table>
 			</div>
+
+			<div className="d-flex justify-content-end gap-4 mt-2">
+				<div><b>Neto: $</b> {subtotal.toLocaleString("es-CL")}</div>
+				<div><b>IVA (19%): $</b> {iva.toLocaleString("es-CL")}</div>
+				<div><b>Total: $</b> {total.toLocaleString("es-CL")}</div>
+			</div>			
 
 			{validacionItems.length > 0 && (
 				<div className="alert alert-warning py-2 mt-2">

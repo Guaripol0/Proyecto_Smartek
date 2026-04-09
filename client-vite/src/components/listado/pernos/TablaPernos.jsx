@@ -2,6 +2,19 @@ import React, { useState } from "react";
 import { api } from "../../../context/api";
 import Swal from "sweetalert2";
 
+const ESTADOS_BLOQUEADOS = ["compra incompleta", "comprado", "recibido parcial", "recibido completo"];
+const ESTADO_EN_COTIZACION = "en cotización";
+const getEstadoCompra = (item) => String(item?.estado_compra || "sin cotizar").trim().toLowerCase();
+const estaBloqueado = (item) => ESTADOS_BLOQUEADOS.includes(getEstadoCompra(item));
+const estaEnCotizacion = (item) => getEstadoCompra(item) === ESTADO_EN_COTIZACION;
+
+const getRowClass = (item, editandoId, idField) => {
+  if (editandoId === item[idField]) return 'table-warning';
+  if (estaBloqueado(item)) return 'table-secondary';
+  if (estaEnCotizacion(item)) return 'table-info';
+  return '';
+};
+
 const TablaPernos = ({ pernosPaginados, eliminarPernos, onDeleteSuccess }) => {
 	const [editandoId, setEditandoId] = useState(null);
 	const [datosEdicion, setDatosEdicion] = useState({});
@@ -44,6 +57,18 @@ const TablaPernos = ({ pernosPaginados, eliminarPernos, onDeleteSuccess }) => {
 	};
 
 	return (
+		<>
+		<div className="d-flex ms-3 gap-3 align-items-center mb-2 flex-wrap" style={{ fontSize: "0.75rem" }}>
+			<span className="text-muted">Leyenda:</span>
+			<span className="d-flex align-items-center gap-1">
+				<span style={{ display:"inline-block", width:12, height:12, backgroundColor:"#adb5bd", borderRadius:2 }}></span>
+				Comprado / en recepción
+			</span>
+			<span className="d-flex align-items-center gap-1">
+				<span style={{ display:"inline-block", width:12, height:12, backgroundColor:"#0dcaf0", borderRadius:2, opacity:0.6 }}></span>
+				En cotización
+			</span>
+		</div>
 		<div className="table-compact-wrap">
 			<table className="table table-bordered table-sm table-compact">
 				<thead>
@@ -62,7 +87,7 @@ const TablaPernos = ({ pernosPaginados, eliminarPernos, onDeleteSuccess }) => {
 					{pernosPaginados.length === 0 ? (
 						<tr><td colSpan="8" className="text-center">No hay datos</td></tr>
 					) : pernosPaginados.map((perno, i) => (
-						<tr key={perno.id_pernos ?? i} className={editandoId === perno.id_pernos ? 'table-warning' : ''}>
+						<tr key={perno.id_pernos ?? i} className={getRowClass(perno, editandoId, 'id_pernos')}>
 							{editandoId === perno.id_pernos ? (
 								<>
 									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.descripcion} onChange={(e) => actualizarCampo('descripcion', e.target.value)} onKeyDown={handleKeyDown} /></td>
@@ -90,8 +115,26 @@ const TablaPernos = ({ pernosPaginados, eliminarPernos, onDeleteSuccess }) => {
 									<td>{perno.ingresa_iniciales || perno.ingresa}</td>
 									<td className="col-acciones">
 										<div className="btn-group-h">
-											<button className="btn btn-info btn-sm btn-icon" onClick={() => iniciarEdicion(perno)} disabled={editandoId !== null} title="Editar">✎</button>
-											<button className="btn btn-danger btn-sm btn-icon" onClick={() => eliminarPernos(perno.id_pernos, onDeleteSuccess)} disabled={editandoId !== null} title="Eliminar">🗑</button>
+											<button className="btn btn-info btn-sm btn-icon" title="Editar"
+												disabled={editandoId !== null || estaBloqueado(perno)}
+												onClick={async () => {
+													if (estaEnCotizacion(perno)) {
+														const r = await Swal.fire({ icon:"info", title:"Ítem en cotización", html:`Este ítem está siendo cotizado.<br>Si necesita editarlo, <b>notifique al supervisor</b> antes de continuar.`, showCancelButton:true, confirmButtonText:"Sí, editar", cancelButtonText:"Cancelar" });
+														if (!r.isConfirmed) return;
+													}
+													iniciarEdicion(perno);
+												}}
+											>✎</button>
+											<button className="btn btn-danger btn-sm btn-icon" title="Eliminar"
+												disabled={editandoId !== null || estaBloqueado(perno)}
+												onClick={async () => {
+													if (estaEnCotizacion(perno)) {
+														const r = await Swal.fire({ icon:"info", title:"Ítem en cotización", html:`Este ítem está siendo cotizado.<br>Si necesita eliminarlo, <b>notifique al supervisor</b> antes de continuar.`, showCancelButton:true, confirmButtonText:"Sí, eliminar", cancelButtonText:"Cancelar" });
+														if (!r.isConfirmed) return;
+													}
+													eliminarPernos(perno.id_pernos, onDeleteSuccess);
+												}}
+											>🗑</button>
 										</div>
 									</td>
 								</>
@@ -101,6 +144,7 @@ const TablaPernos = ({ pernosPaginados, eliminarPernos, onDeleteSuccess }) => {
 				</tbody>
 			</table>
 		</div>
+		</>
 	);
 };
 
