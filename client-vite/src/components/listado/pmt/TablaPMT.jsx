@@ -2,6 +2,19 @@ import React, { useState } from "react";
 import { api } from "../../../context/api";
 import Swal from "sweetalert2";
 
+const ESTADOS_BLOQUEADOS = ["compra incompleta", "comprado", "recibido parcial", "recibido completo"];
+const ESTADO_EN_COTIZACION = "en cotización";
+const getEstadoCompra = (item) => String(item?.estado_compra || "sin cotizar").trim().toLowerCase();
+const estaBloqueado = (item) => ESTADOS_BLOQUEADOS.includes(getEstadoCompra(item));
+const estaEnCotizacion = (item) => getEstadoCompra(item) === ESTADO_EN_COTIZACION;
+
+const getRowClass = (item, editandoId, idField) => {
+  if (editandoId === item[idField]) return 'table-warning';
+  if (estaBloqueado(item)) return 'table-secondary';
+  if (estaEnCotizacion(item)) return 'table-info';
+  return '';
+};
+
 const TablaPMT = ({ pmtPaginados, eliminarPMT, onDeleteSuccess }) => {
 	const [editandoId, setEditandoId] = useState(null);
 	const [datosEdicion, setDatosEdicion] = useState({});
@@ -53,6 +66,18 @@ const TablaPMT = ({ pmtPaginados, eliminarPMT, onDeleteSuccess }) => {
 	};
 
 	return (
+		<>
+		<div className="d-flex ms-3 gap-3 align-items-center mb-2 flex-wrap" style={{ fontSize: "0.75rem" }}>
+			<span className="text-muted">Leyenda:</span>
+			<span className="d-flex align-items-center gap-1">
+				<span style={{ display:"inline-block", width:12, height:12, backgroundColor:"#adb5bd", borderRadius:2 }}></span>
+				Comprado / en recepción
+			</span>
+			<span className="d-flex align-items-center gap-1">
+				<span style={{ display:"inline-block", width:12, height:12, backgroundColor:"#0dcaf0", borderRadius:2, opacity:0.6 }}></span>
+				En cotización
+			</span>
+		</div>
 		<div className="table-compact-wrap">
 			<table className="table table-bordered table-sm table-compact">
 				<thead>
@@ -77,7 +102,7 @@ const TablaPMT = ({ pmtPaginados, eliminarPMT, onDeleteSuccess }) => {
 					{pmtPaginados.length === 0 ? (
 						<tr><td colSpan="14" className="text-center">No hay datos registrados</td></tr>
 					) : pmtPaginados.map((pmt, i) => (
-						<tr key={pmt.id_pmt ?? i} className={editandoId === pmt.id_pmt ? 'table-warning' : ''}>
+						<tr key={pmt.id_pmt ?? i} className={getRowClass(pmt, editandoId, 'id_pmt')}>
 							{editandoId === pmt.id_pmt ? (
 								<>
 									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.marca} onChange={(e) => actualizarCampo('marca', e.target.value)} onKeyDown={handleKeyDown} /></td>
@@ -117,8 +142,26 @@ const TablaPMT = ({ pmtPaginados, eliminarPMT, onDeleteSuccess }) => {
 									<td className="text-center"><i className={pmt.listo ? "bi bi-check-lg text-success fw-bold" : "bi bi-x-lg text-danger"}></i></td>
 									<td className="col-acciones">
 										<div className="btn-group-h">
-											<button className="btn btn-info btn-sm btn-icon" onClick={() => iniciarEdicion(pmt)} disabled={editandoId !== null} title="Editar">✎</button>
-											<button className="btn btn-danger btn-sm btn-icon" onClick={() => eliminarPMT(pmt.id_pmt, onDeleteSuccess)} disabled={editandoId !== null} title="Eliminar">🗑</button>
+											<button className="btn btn-info btn-sm btn-icon" title="Editar"
+												disabled={editandoId !== null || estaBloqueado(pmt)}
+												onClick={async () => {
+													if (estaEnCotizacion(pmt)) {
+														const r = await Swal.fire({ icon:"info", title:"Ítem en cotización", html:`Este ítem está siendo cotizado.<br>Si necesita editarlo, <b>notifique al supervisor</b> antes de continuar.`, showCancelButton:true, confirmButtonText:"Sí, editar", cancelButtonText:"Cancelar" });
+														if (!r.isConfirmed) return;
+													}
+													iniciarEdicion(pmt);
+												}}
+											>✎</button>
+											<button className="btn btn-danger btn-sm btn-icon" title="Eliminar"
+												disabled={editandoId !== null || estaBloqueado(pmt)}
+												onClick={async () => {
+													if (estaEnCotizacion(pmt)) {
+														const r = await Swal.fire({ icon:"info", title:"Ítem en cotización", html:`Este ítem está siendo cotizado.<br>Si necesita eliminarlo, <b>notifique al supervisor</b> antes de continuar.`, showCancelButton:true, confirmButtonText:"Sí, eliminar", cancelButtonText:"Cancelar" });
+														if (!r.isConfirmed) return;
+													}
+													eliminarPMT(pmt.id_pmt, onDeleteSuccess);
+												}}
+											>🗑</button>
 										</div>
 									</td>
 								</>
@@ -128,6 +171,7 @@ const TablaPMT = ({ pmtPaginados, eliminarPMT, onDeleteSuccess }) => {
 				</tbody>
 			</table>
 		</div>
+		</>
 	);
 };
 

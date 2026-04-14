@@ -201,11 +201,8 @@ const RecepcionMateriales = () => {
 	};
 
 	return (
-		<div className="container-fluid py-3">
-			<div className="card shadow">
-				<div className="card-header"><h5 className="card-title mb-0">Recepción de Materiales / Servicios</h5></div>
-				<div className="card-body">
-					<div className="row g-3 mb-4">
+		<div>
+			<div className="row g-3 mb-4">
 						<div className="col-md-2">
 							<label className="form-label">Filtrar por tipo</label>
 							<select 
@@ -403,8 +400,6 @@ const RecepcionMateriales = () => {
 							</div>
 						</>
 					)}
-				</div>
-			</div>
 		</div>
 	);
 };
