@@ -477,9 +477,10 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 	const [eliminandoRecep, setEliminandoRecep] = useState(null);
 	const [eliminandoTodas, setEliminandoTodas] = useState(false);
 	
-	const [editableItems, setEditableItems] = useState([]);
 	const [saving, setSaving] = useState(false);
-	const [hasChanges, setHasChanges] = useState(false);
+	const [editandoDetalleId, setEditandoDetalleId] = useState(null);
+	const [datosEdicion, setDatosEdicion] = useState({});
+	const [eliminandoDetalleId, setEliminandoDetalleId] = useState(null);
 
 	const [detalleRecep, setDetalleRecep] = useState([]);
 	const [loadingRecep, setLoadingRecep] = useState(false);
@@ -553,17 +554,6 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 	const fmt = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL"));
 	const fmt2 = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-	useEffect(() => {
-		if (items && oc?.tipo_oc === 'importacion') {
-			setEditableItems(items.map(it => ({
-				...it,
-				cantidad_edit: it.cantidad,
-				precio_unit_edit: it.precio_unit
-			})));
-		}
-	}, [items, oc?.tipo_oc]);
-
-	const esImportacion = oc?.tipo_oc === 'importacion';
 	const esAnulada = oc?.estado === 'Anulada';
 	
 	const tieneKG = items?.some(it => it.kg_unitario != null || it.precio_kg != null);
@@ -576,54 +566,46 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 		document.body.appendChild(a); a.click(); a.remove();
 	};
 
-	const updateEditableItem = (index, field, value) => {
-		setEditableItems(prev => {
-			const updated = [...prev];
-			updated[index] = { ...updated[index], [field]: value };
-			return updated;
-		});
-		setHasChanges(true);
+	const iniciarEdicion = (it) => {
+		setEditandoDetalleId(it.id_detalle);
+		setDatosEdicion({ cantidad: it.cantidad, precio_unit: it.precio_unit });
 	};
+	const cancelarEdicion = () => { setEditandoDetalleId(null); setDatosEdicion({}); };
 
-	const guardarCambios = async () => {
+	const guardarEdicion = async (id_detalle) => {
 		setSaving(true);
 		try {
-			const itemsToUpdate = editableItems.map(it => ({
-				id_detalle: it.id_detalle,
-				cantidad: Number(it.cantidad_edit) || 0,
-				precio_unit: Number(it.precio_unit_edit) || 0
-			}));
-
-			await api.put(`/oc/${oc.id_oc}/detalle`, { items: itemsToUpdate });
-			
-			await Swal.fire({
-				icon: 'success',
-				title: 'Cambios guardados',
-				timer: 1500,
-				showConfirmButton: false
+			await api.put(`/oc/${oc.id_oc}/detalle`, {
+				items: [{ id_detalle, cantidad: Number(datosEdicion.cantidad) || 0, precio_unit: Number(datosEdicion.precio_unit) || 0 }]
 			});
-
-			setHasChanges(false);
+			setEditandoDetalleId(null); setDatosEdicion({});
 			if (onItemsUpdated) onItemsUpdated();
 		} catch (e) {
-			console.error(e);
-			Swal.fire({
-				icon: 'error',
-				title: 'Error',
-				text: 'No se pudieron guardar los cambios'
-			});
-		} finally {
-			setSaving(false);
-		}
+			Swal.fire({ icon: 'error', title: 'Error', text: e?.response?.data || 'No se pudo guardar' });
+		} finally { setSaving(false); }
 	};
 
-	const calcTotalEditable = () => {
-		return editableItems.reduce((sum, it) => {
-			const qty = Number(it.cantidad_edit) || 0;
-			const pu = Number(it.precio_unit_edit) || 0;
-			return sum + (qty * pu);
-		}, 0);
+	const eliminarDetalle = async (it) => {
+		const confirm = await Swal.fire({
+			icon: 'warning',
+			title: '¿Eliminar ítem?',
+			html: `<b>${it.mat_o_caract || it.equipo || '—'}</b><br><small class="text-muted">Los materiales asociados volverán a estado "En cotización"</small>`,
+			showCancelButton: true,
+			confirmButtonText: 'Sí, eliminar',
+			cancelButtonText: 'Cancelar',
+			confirmButtonColor: '#d33'
+		});
+		if (!confirm.isConfirmed) return;
+		setEliminandoDetalleId(it.id_detalle);
+		try {
+			await api.delete(`/oc/detalle/${it.id_detalle}`);
+			if (onItemsUpdated) onItemsUpdated();
+		} catch (e) {
+			Swal.fire({ icon: 'error', title: 'Error', text: e?.response?.data || 'No se pudo eliminar' });
+		} finally { setEliminandoDetalleId(null); }
 	};
+
+	const calcTotal = () => Math.ceil((items || []).reduce((s, it) => s + (Number(it.precio_total) || 0), 0));
 
 	const eliminarRecepcion = async (rec) => {
 		const confirm = await Swal.fire({
@@ -736,7 +718,7 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 							</li>
 							<li className="nav-item">
 								<button className={`nav-link ${tab === 'items' ? 'active' : ''}`} onClick={() => setTab('items')}>
-									Ítems {!loading && esImportacion && !esAnulada && <span className="badge bg-warning text-dark ms-1">Editable</span>}
+									Ítems {!loading && !esAnulada && <span className="badge bg-info text-dark ms-1">Editable</span>}
 								</button>
 							</li>
 							{!esAnulada && (
@@ -788,9 +770,10 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 
 								{tab === 'items' && (
 									<div className="table-compact-wrap">
-										{esImportacion && !esAnulada && (
-											<div className="alert alert-warning py-2 mb-2">
-												<small>Puede modificar cantidades y precios de esta OC de importación</small>
+										{!esAnulada && (
+											<div className="alert alert-info py-2 mb-2 d-flex align-items-center gap-2">
+												<i className="bi bi-pencil-square"></i>
+												<small>Puede editar cantidades y precios haciendo click en ✎. Al eliminar un ítem, los materiales vuelven a "En cotización".</small>
 											</div>
 										)}
 										<table className="table table-bordered table-sm table-compact">
@@ -798,115 +781,92 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 												<tr>
 													<th style={{ width: '30px' }}>#</th>
 													<th style={{ width: '12%' }}>OT/Equipo</th>
-													<th style={{ width: '300px'}}>Descripción</th>
-													<th style={{ width: '90px' }}>Unidad</th>
-													<th style={{ width: '65px' }} className="text-end">Cant.</th>
+													<th>Descripción</th>
+													<th style={{ width: '55px' }}>Unid.</th>
+													<th style={{ width: '70px' }} className="text-end">Cant.</th>
 													<th style={{ width: '65px' }} className="text-end">Recib.</th>
 													<th style={{ width: '65px' }} className="text-end">Pend.</th>
-													<th style={{ width: '80px' }} className="text-end">P.Unit</th>
-													<th style={{ width: '85px' }} className="text-end">P.Total</th>
-													{tieneKG && !esImportacion && (
+													<th style={{ width: '85px' }} className="text-end">P.Unit</th>
+													<th style={{ width: '110px', whiteSpace: 'nowrap' }} className="text-end">P.Total</th>
+													{tieneKG && (
 														<>
 															<th style={{ width: '65px' }} className="text-end">Kg/Unit</th>
 															<th style={{ width: '65px' }} className="text-end">$/Kg</th>
 														</>
 													)}
+													{!esAnulada && <th style={{ width: '60px' }} className="text-center">Acc.</th>}
 												</tr>
 											</thead>
 											<tbody>
-												{(esImportacion && !esAnulada ? editableItems : items)?.length ? 
-													(esImportacion && !esAnulada ? editableItems : items).map((it, i) => {
+												{!items?.length ? (
+													<tr><td colSpan={tieneKG ? 12 : 10} className="text-center">Sin ítems</td></tr>
+												) : items.map((it, i) => {
 													const otEq = [it.ot, it.equipo].filter(Boolean).join(" / ");
 													const desc = `${it.categoria ? it.categoria + " " : ""}${it.mat_o_caract || ""}`.trim();
-													
-													if (esImportacion && !esAnulada) {
-														const qty = Number(it.cantidad_edit) || 0;
-														const pu = Number(it.precio_unit_edit) || 0;
-														const pt = qty * pu;
-														
-														return (
-															<tr key={it.id_detalle || i}>
-																<td>{i + 1}</td>
-																<td>{otEq}</td>
-																<td>{desc}</td>
-																<td>{it.unidad}</td>
-																<td className="text-end">
-																	<input
-																		type="number"
-																		className="form-control form-control-sm text-end"
-																		style={{ padding: '2px 4px', fontSize: '0.75rem' }}
-																		value={it.cantidad_edit}
-																		onChange={(e) => updateEditableItem(i, 'cantidad_edit', e.target.value)}
-																		min="0"
-																	/>
+													const enEdicion = editandoDetalleId === it.id_detalle;
+													const eliminando = eliminandoDetalleId === it.id_detalle;
+													const inputStyle = { padding: '2px 4px', fontSize: '0.75rem', width: '100%' };
+													return (
+														<tr key={it.id_detalle || i} className={enEdicion ? 'table-warning' : ''}>
+															<td>{i + 1}</td>
+															<td><small>{otEq || "—"}</small></td>
+															<td>{desc}</td>
+															<td>{it.unidad}</td>
+															<td className="text-end">
+																{enEdicion
+																	? <input type="number" className="form-control form-control-sm text-end" style={inputStyle} value={datosEdicion.cantidad} onChange={e => setDatosEdicion(p => ({ ...p, cantidad: e.target.value }))} min="0" />
+																	: fmt(it.cantidad)}
+															</td>
+															<td className="text-end">{fmt(it.recepcionado)}</td>
+															<td className="text-end">{fmt(it.pendiente)}</td>
+															<td className="text-end">
+																{enEdicion
+																	? <input type="number" className="form-control form-control-sm text-end" style={inputStyle} value={datosEdicion.precio_unit} onChange={e => setDatosEdicion(p => ({ ...p, precio_unit: e.target.value }))} min="0" />
+																	: `$${fmt(it.precio_unit)}`}
+															</td>
+															<td className="text-end">
+																{enEdicion
+																	? `$${fmt(Math.ceil((Number(datosEdicion.cantidad) || 0) * (Number(datosEdicion.precio_unit) || 0)))}`
+																	: `$${fmt(Math.ceil(it.precio_total))}`}
+															</td>
+															{tieneKG && (
+																<>
+																	<td className="text-end">{it.kg_unitario != null ? fmt2(it.kg_unitario) : "—"}</td>
+																	<td className="text-end">{it.precio_kg != null ? fmt(Math.ceil(it.precio_kg)) : "—"}</td>
+																</>
+															)}
+															{!esAnulada && (
+																<td className="text-center">
+																	{enEdicion ? (
+																		<div className="btn-group-h">
+																			<button className="btn btn-success btn-sm btn-icon" onClick={() => guardarEdicion(it.id_detalle)} disabled={saving} title="Guardar">
+																				{saving ? <span className="spinner-border spinner-border-sm" /> : '✓'}
+																			</button>
+																			<button className="btn btn-secondary btn-sm btn-icon" onClick={cancelarEdicion} disabled={saving} title="Cancelar">✕</button>
+																		</div>
+																	) : (
+																		<div className="btn-group-h">
+																			<button className="btn btn-info btn-sm btn-icon" onClick={() => iniciarEdicion(it)} disabled={editandoDetalleId !== null || eliminando} title="Editar">✎</button>
+																			<button className="btn btn-danger btn-sm btn-icon" onClick={() => eliminarDetalle(it)} disabled={editandoDetalleId !== null || eliminando} title="Eliminar">
+																				{eliminando ? <span className="spinner-border spinner-border-sm" /> : '🗑'}
+																			</button>
+																		</div>
+																	)}
 																</td>
-																<td className="text-end">{fmt(it.recepcionado)}</td>
-																<td className="text-end">{fmt(Math.max(0, qty - (it.recepcionado || 0)))}</td>
-																<td className="text-end">
-																	<input
-																		type="number"
-																		className="form-control form-control-sm text-end"
-																		style={{ padding: '2px 4px', fontSize: '0.75rem' }}
-																		value={it.precio_unit_edit}
-																		onChange={(e) => updateEditableItem(i, 'precio_unit_edit', e.target.value)}
-																		min="0"
-																	/>
-																</td>
-																<td className="text-end"><strong>{fmt(pt)}</strong></td>
-															</tr>
-														);
-													} else {
-														return (
-															<tr key={it.id_detalle || i}>
-																<td>{i + 1}</td>
-																<td>{otEq}</td>
-																<td>{desc}</td>
-																<td>{it.unidad}</td>
-																<td className="text-end">{fmt(it.cantidad)}</td>
-																<td className="text-end">{fmt(it.recepcionado)}</td>
-																<td className="text-end">{fmt(it.pendiente)}</td>
-																<td className="text-end">${fmt(it.precio_unit)}</td>
-																<td className="text-end">${fmt(it.precio_total)}</td>
-																{tieneKG && !esImportacion && (
-																	<>
-																		<td className="text-end">{it.kg_unitario != null ? fmt2(it.kg_unitario) : "—"}</td>
-																		<td className="text-end">{it.precio_kg != null ? fmt(Math.ceil(it.precio_kg)) : "—"}</td>
-																	</>
-																)}
-															</tr>
-														);
-													}
-												}) : (
-													<tr>
-														<td colSpan={tieneKG && !esImportacion ? 11 : 9} className="text-center">Sin ítems</td>
-													</tr>
-												)}
+															)}
+														</tr>
+													);
+												})}
 											</tbody>
-											{esImportacion && !esAnulada && editableItems.length > 0 && (
-												<tfoot>
-													<tr>
-														<td colSpan="8" className="text-end"><strong>Total:</strong></td>
-														<td className="text-end"><strong>{fmt(calcTotalEditable())}</strong></td>
-													</tr>
-												</tfoot>
-											)}
+											<tfoot>
+												<tr>
+													<td colSpan={8} className="text-end"><strong>Total:</strong></td>
+													<td className="text-end" style={{ whiteSpace: 'nowrap' }}><strong>${fmt(calcTotal())}</strong></td>
+													{tieneKG && <td colSpan={2}></td>}
+													{!esAnulada && <td></td>}
+												</tr>
+											</tfoot>
 										</table>
-										
-										{esImportacion && !esAnulada && (
-											<div className="d-flex justify-content-end mt-2">
-												<button
-													className="btn btn-success btn-sm"
-													onClick={guardarCambios}
-													disabled={saving || !hasChanges}
-												>
-													{saving ? (
-														<><span className="spinner-border spinner-border-sm me-1"></span>Guardando...</>
-													) : (
-														<>Guardar cambios</>
-													)}
-												</button>
-											</div>
-										)}
 									</div>
 								)}
 

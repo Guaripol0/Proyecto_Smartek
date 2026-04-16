@@ -81,10 +81,15 @@ const ProveedorSearch = ({ proveedores, value, onChange, placeholder = "— Sele
 	);
 };
 
-const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
+const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor, combinaciones: combinacionesProp, setCombinaciones: setCombinacionesProp, equiposPorOt: equiposPorOtProp, setEquiposPorOt: setEquiposPorOtProp }) => {
 	const [otsDisponibles, setOtsDisponibles] = useState([]);
-	const [equiposPorOt, setEquiposPorOt] = useState({});
-	const [combinaciones, setCombinaciones] = useState([{ ot: null, equipo: null, }]);
+	const [equiposPorOtLocal, setEquiposPorOtLocal] = useState({});
+	const [combinacionesLocal, setCombinacionesLocal] = useState([{ ot: null, equipo: null, }]);
+
+	const combinaciones = combinacionesProp ?? combinacionesLocal;
+	const setCombinaciones = setCombinacionesProp ?? setCombinacionesLocal;
+	const equiposPorOt = equiposPorOtProp ?? equiposPorOtLocal;
+	const setEquiposPorOt = setEquiposPorOtProp ?? setEquiposPorOtLocal;
 	const [proveedorSel, setProveedorSel] = useState(null);
 	const [formaPago, setFormaPago] = useState("");
 	const [dirKey, setDirKey] = useState("taller_1");
@@ -1179,9 +1184,9 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor }) => {
 			/>
 
 			<div className="d-flex justify-content-end gap-4 mt-2">
-				<div><b>Neto: $</b> {netoSel.toLocaleString("es-CL")}</div>
-				<div><b>IVA (19%): $</b> {ivaSel.toLocaleString("es-CL")}</div>
-				<div><b>Total: $</b> {totalSel.toLocaleString("es-CL")}</div>
+				<div><b>Neto:</b> {netoSel.toLocaleString("es-CL")}</div>
+				<div><b>IVA (19%):</b> {ivaSel.toLocaleString("es-CL")}</div>
+				<div><b>Total:</b> {totalSel.toLocaleString("es-CL")}</div>
 			</div>
 
 			<div className="d-flex justify-content-center mt-3">

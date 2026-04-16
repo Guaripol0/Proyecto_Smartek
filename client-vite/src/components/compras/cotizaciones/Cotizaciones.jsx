@@ -56,7 +56,7 @@ const firstId = (o, candidates) => {
 
 
 
-const Cotizaciones = () => {
+const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setCombinacionesProp, equiposPorOt: equiposPorOtProp, setEquiposPorOt: setEquiposPorOtProp } = {}) => {
 
   const parseEspesor = (car) => {
     const m = String(car || "").toUpperCase().match(/PL\s*([0-9]+(?:\.[0-9]+)?)/);
@@ -64,9 +64,14 @@ const Cotizaciones = () => {
   };
   const [planchasGrupos, setPlanchasGrupos] = useState([]);
   const [otsDisponibles, setOtsDisponibles] = useState([]);
-  const [equiposPorOt, setEquiposPorOt] = useState({});
-  const [combinaciones, setCombinaciones] = useState([{ ot: null, equipo: null }]);
+  const [equiposPorOtLocal, setEquiposPorOtLocal] = useState({});
+  const [combinacionesLocal, setCombinacionesLocal] = useState([{ ot: null, equipo: null }]);
   const [estadoPlanchasByEsp, setEstadoPlanchasByEsp] = useState({});
+
+  const combinaciones = combinacionesProp ?? combinacionesLocal;
+  const setCombinaciones = setCombinacionesProp ?? setCombinacionesLocal;
+  const equiposPorOt = equiposPorOtProp ?? equiposPorOtLocal;
+  const setEquiposPorOt = setEquiposPorOtProp ?? setEquiposPorOtLocal;
 
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState([]);

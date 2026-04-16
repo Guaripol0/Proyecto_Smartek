@@ -817,11 +817,6 @@ export const updateDetalleOC = async (req, res) => {
       return res.status(400).send("No se puede modificar una OC anulada");
     }
 
-    if (ocRows[0].tipo_oc !== 'importacion') {
-      await client.query("ROLLBACK");
-      return res.status(400).send("Solo se pueden modificar OCs de tipo importación");
-    }
-
     let sumNeto = 0;
 
     for (const item of items) {
@@ -1504,6 +1499,71 @@ export const compradoPorPerno = async (req, res) => {
     res.status(500).send('Error en compradoPorPerno');
   }
 };
+
+export async function eliminarDetalleItem(req, res) {
+  const { id_detalle } = req.params;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const { rows: det } = await client.query(
+      `SELECT d.id_detalle, d.id_oc, d.tipo, d.cantidad, o.estado
+       FROM oc_detalle d
+       JOIN oc o ON o.id_oc = d.id_oc
+       WHERE d.id_detalle = $1`,
+      [id_detalle]
+    );
+    if (!det.length) { await client.query("ROLLBACK"); return res.status(404).send("Ítem no encontrado"); }
+    if (det[0].estado === 'Anulada') { await client.query("ROLLBACK"); return res.status(400).send("No se puede modificar una OC anulada"); }
+
+    const { id_oc } = det[0];
+
+    const { rows: diItems } = await client.query(
+      `SELECT tipo, id_item FROM oc_detalle_item WHERE id_detalle = $1`,
+      [id_detalle]
+    );
+
+    await client.query(
+      `DELETE FROM oc_recepcion_item ri
+       USING oc_recepcion r
+       WHERE ri.id_recep = r.id_recep AND r.id_detalle = $1`,
+      [id_detalle]
+    );
+    await client.query(`DELETE FROM oc_recepcion WHERE id_detalle = $1`, [id_detalle]);
+    await client.query(`DELETE FROM oc_detalle_item WHERE id_detalle = $1`, [id_detalle]);
+    await client.query(`DELETE FROM oc_detalle WHERE id_detalle = $1`, [id_detalle]);
+
+    const tiposEspeciales = new Set(['plancha', 'servicio', 'importacion']);
+    for (const it of diItems) {
+      if (tiposEspeciales.has(it.tipo)) continue;
+      await client.query(
+        `SELECT recompute_estado_compra($1::text, $2::int)`,
+        [it.tipo, Number(it.id_item)]
+      );
+    }
+
+    const { rows: [totRow] } = await client.query(
+      `SELECT COALESCE(SUM(cantidad * precio_unit), 0) AS neto FROM oc_detalle WHERE id_oc = $1`,
+      [id_oc]
+    );
+    const sumNeto = roundCLP(Number(totRow.neto));
+    const iva_rate = 0.19;
+    const iva_monto = roundCLP(sumNeto * iva_rate);
+    await client.query(
+      `UPDATE oc SET neto = $1, iva_monto = $2, total = $3, updated_at = NOW() WHERE id_oc = $4`,
+      [sumNeto, iva_monto, sumNeto + iva_monto, id_oc]
+    );
+
+    await client.query("COMMIT");
+    res.json({ ok: true, neto: sumNeto, iva_monto, total: sumNeto + iva_monto });
+  } catch (e) {
+    await client.query("ROLLBACK");
+    console.error("[eliminarDetalleItem]", e);
+    res.status(500).json({ ok: false, error: e.message });
+  } finally {
+    client.release();
+  }
+}
 
 export async function eliminarRecepcion(req, res) {
   const { id_recep } = req.params;
