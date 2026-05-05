@@ -23,6 +23,8 @@ router.get('/:id_oc/anulacion', ocController.getAnulacionOC);
 router.delete('/recepcion/:id_recep', ocController.eliminarRecepcion);
 router.delete('/detalle/:id_detalle', ocController.eliminarDetalleItem);
 router.delete('/:id_oc/recepciones', ocController.eliminarTodasRecepciones);
+router.get('/buscar-material', ocController.buscarMaterial);
+
 
 
 export default router;

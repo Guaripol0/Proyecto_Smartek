@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../../context/api";
 import SelectCotizaciones from "./SelectCotizaciones";
-import TablaCotizaciones, {getEstadoStyle} from "./TablaCotizaciones";
+import TablaCotizaciones, { getEstadoStyle, LeyendaEstados } from "./TablaCotizaciones";
 import TablaPlanchasCotizacion from "./TablaPlanchaCotizacion";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -75,6 +75,14 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
 
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState([]);
+  const [modoSeleccion, setModoSeleccion] = useState('ot_equipo');
+  const [terminoBusqueda, setTerminoBusqueda] = useState('');
+  const [sugerencias, setSugerencias] = useState([]);
+  const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
+  const [busquedaMaterialActiva, setBusquedaMaterialActiva] = useState('');
+  const [loadingBusqueda, setLoadingBusqueda] = useState(false);
+  const [errorBusqueda, setErrorBusqueda] = useState(null);
+  const debounceRef = useRef(null);
   const [cubicacion, setCubicacion] = useState([]);
   const [error, setError] = useState(null);
 
@@ -336,12 +344,64 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
     return "Acero";
   };
 
-  const generarCotizacion = async () => {
+  const buscarSugerencias = useCallback((q) => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (!q || q.trim().length < 2) { setSugerencias([]); setMostrarSugerencias(false); return; }
+    debounceRef.current = setTimeout(async () => {
+      try {
+        const { data } = await api.get('/oc/buscar-material', { params: { q: q.trim() } });
+        const seen = new Set();
+        const sugs = (data || [])
+          .map(r => r.caracteristicas)
+          .filter(v => v && !seen.has(v) && seen.add(v))
+          .slice(0, 10);
+        setSugerencias(sugs);
+        setMostrarSugerencias(sugs.length > 0);
+      } catch {}
+    }, 300);
+  }, []);
+
+  const buscarPorMaterial = async (termino = null) => {
+    const q = (termino ?? terminoBusqueda).trim();
+    if (!q) return;
+    setMostrarSugerencias(false);
+    setLoadingBusqueda(true);
+    setErrorBusqueda(null);
+    setRows([]);
+    setPlanchasGrupos([]);
+    clearSelection();
+    try {
+      const { data } = await api.get('/oc/buscar-material', { params: { q } });
+      const equiposMap = new Map();
+      for (const it of (data || [])) {
+        if (!equiposMap.has(it.id_equipo)) {
+          equiposMap.set(it.id_equipo, {
+            ot: { value: it.id_ot, label: `OT ${it.ot}`, raw: { id_ot: it.id_ot, ot: it.ot } },
+            equipo: { value: it.id_equipo, label: `${it.nro_equipo} - ${it.nombre_equipo}`, raw: { id_equipo: it.id_equipo } }
+          });
+        }
+      }
+      if (equiposMap.size === 0) {
+        setErrorBusqueda('No se encontraron materiales con ese nombre en las OTs activas.');
+        return;
+      }
+      const combinacionesMaterial = Array.from(equiposMap.values());
+      setBusquedaMaterialActiva(q);
+      await generarCotizacion(combinacionesMaterial);
+    } catch (e) {
+      setErrorBusqueda('Error al buscar materiales.');
+    } finally {
+      setLoadingBusqueda(false);
+    }
+  };
+
+  const generarCotizacion = async (combinacionesParam = null) => {
     setError(null);
     setLoading(true);
     clearSelection();
-    try {
-      const equiposSel = combinaciones.map((c) => c?.equipo?.value).filter(Boolean);
+    const combosAUsar = Array.isArray(combinacionesParam) ? combinacionesParam : combinaciones;    try {
+    const equiposSel = combosAUsar.map((c) => c?.equipo?.value).filter(Boolean);
+      
       if (equiposSel.length === 0) {
         setRows([]);
         setCubicacion([]);
@@ -351,7 +411,7 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
 
       const resultados = [];
       for (const id_equipo of equiposSel) {
-        const combo = combinaciones.find((c) => c?.equipo?.value === id_equipo);
+        const combo = combosAUsar.find((c) => c?.equipo?.value === id_equipo);
         const otObj = combo?.ot;
         const equipoObj = combo?.equipo;
         const [pmt, componentes, pernos, electricos] = await Promise.all([
@@ -670,6 +730,9 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
     setPlanchasGrupos([]);
     setError(null);
     clearSelection();
+    setBusquedaMaterialActiva('');
+    setSugerencias([]);
+    setMostrarSugerencias(false);
   };
 
   useEffect(() => {
@@ -690,107 +753,201 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
   }, [combinaciones, loading]);
 
 
-  const canExport = selectedKeys.size > 0 ||
-    planchasGrupos.some((p) => p.incluir);
+  const canExport = selectedKeys.size > 0 || planchasGrupos.some((p) => p.incluir);
 
-  return (
-    <div className="container-fluid py-3">
-    <div className="card shadow">
-      <div className="card-header">
-        <h5 className="card-title">Cotizaciones</h5>
-      </div>
-      <div className="card-body">
-        {combinaciones.length > 0 && (
-          <SelectCotizaciones
-            index={0}
-            ot={combinaciones[0].ot}
-            equipo={combinaciones[0].equipo}
-            opcionesOt={opcionesOt}
-            opcionesEquipo={
-              combinaciones[0].ot
-                ? (equiposPorOt[combinaciones[0].ot.value] || []).map((eq) => ({
-                  value: eq.id_equipo,
-                  label: `${eq.nro_equipo} - ${eq.nombre_equipo}`,
-                  raw: eq,
-                }))
-                : []
-            }
-            onChangeOt={handleOtChange}
-            onChangeEquipo={handleEquipoChange}
-            onAgregar={agregarFila}
-            mostrarAgregar={true}
-          />
-        )}
+  const esBusquedaPlancha = modoSeleccion === 'material' && busquedaMaterialActiva && /(^PL\s*\d+|^PLANCHA)/i.test(busquedaMaterialActiva);
+  const planchasAMostrar = useMemo(() => {
+    if (!esBusquedaPlancha) return planchasGrupos;
+    const q = busquedaMaterialActiva.toLowerCase().replace('plancha', '').trim();
+    return planchasGrupos.filter(g => g.espesor_label.toLowerCase().includes(q));
+  }, [planchasGrupos, esBusquedaPlancha, busquedaMaterialActiva]);
+  const estaCargando = loading || loadingBusqueda;
+  const mostrarTablaNormal = estaCargando || modoSeleccion === 'ot_equipo' || (modoSeleccion === 'material' && !esBusquedaPlancha);
+  const mostrarTablaPlanchas = !estaCargando && ((modoSeleccion === 'ot_equipo' && planchasGrupos.length > 0) || (esBusquedaPlancha && planchasAMostrar.length > 0));
 
-        {combinaciones.slice(1).map((combo, i) => (
-          <SelectCotizaciones
-            key={i + 1}
-            index={i + 1}
-            ot={combo.ot}
-            equipo={combo.equipo}
-            opcionesOt={opcionesOt}
-            opcionesEquipo={
-              combo.ot
-                ? (equiposPorOt[combo.ot.value] || []).map((eq) => ({
-                  value: eq.id_equipo,
-                  label: `${eq.nro_equipo} - ${eq.nombre_equipo}`,
-                  raw: eq,
-                }))
-                : []
-            }
-            onChangeOt={handleOtChange}
-            onChangeEquipo={handleEquipoChange}
-            onEliminar={eliminarFila}
-          />
-        ))}
 
-        <div className="d-flex gap-2 justify-content-center mt-3 mb-3">
-          <button className="btn btn-outline-secondary btn-sm" onClick={limpiar} disabled={loading}>
-            Limpiar
-          </button>
-          <button className="btn btn-primary btn-sm" onClick={generarCotizacion} disabled={loading}>
-            {loading ? "Cargando..." : "Mostrar materiales a cotizar"}
-          </button>
+    return (
+      <div className="container-fluid py-3">
+        <div className="card shadow">
+          
+          <div className="card-header">
+            <h5 className="card-title mb-0">Cotizaciones</h5>
+          </div>
+          
+          <div className="card-body">
+            <div className="d-flex align-items-center mb-4 gap-2">
+              <span className="small text-muted me-1">Buscar por:</span>
+              <button
+                className={`btn btn-sm ${modoSeleccion === 'ot_equipo' ? 'btn-primary' : 'btn-outline-primary'}`}
+                onClick={() => { setModoSeleccion('ot_equipo'); setBusquedaMaterialActiva(''); setSugerencias([]); setMostrarSugerencias(false); setErrorBusqueda(null); setRows([]); setPlanchasGrupos([]); clearSelection(); }}
+              >
+                OT / Equipo
+              </button>
+              <button
+                className={`btn btn-sm ${modoSeleccion === 'material' ? 'btn-primary' : 'btn-outline-primary'}`}
+                onClick={() => { setModoSeleccion('material'); setRows([]); setPlanchasGrupos([]); clearSelection(); setBusquedaMaterialActiva(''); }}
+              >
+                <i className="bi bi-search me-1"></i>Material
+              </button>
+            </div>
+  
+            {modoSeleccion === 'material' && (
+              <div className="mb-3">
+                <div className="position-relative">
+                  <div className="d-flex gap-2 align-items-center">
+                    <div className="flex-grow-1 position-relative">
+                      <label className="form-label small mb-1">Buscar material en todas las OTs activas</label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder="Ej: tubular 100x100x4, perno M12..."
+                        value={terminoBusqueda}
+                        autoComplete="off"
+                        onChange={e => { setTerminoBusqueda(e.target.value); buscarSugerencias(e.target.value); }}
+                        onKeyDown={e => { if (e.key === 'Enter') buscarPorMaterial(); if (e.key === 'Escape') setMostrarSugerencias(false); }}
+                        onBlur={() => setTimeout(() => setMostrarSugerencias(false), 150)}
+                        onFocus={() => sugerencias.length > 0 && setMostrarSugerencias(true)}
+                      />
+                      {mostrarSugerencias && sugerencias.length > 0 && (
+                        <ul className="list-group position-absolute w-100 shadow-sm" style={{ zIndex: 1050, top: '100%', maxHeight: '220px', overflowY: 'auto' }}>
+                          {sugerencias.map((s, i) => (
+                            <li key={i} className="list-group-item list-group-item-action py-1 px-2"
+                              style={{ cursor: 'pointer', fontSize: '0.82rem' }}
+                              onMouseDown={() => { setTerminoBusqueda(s); setMostrarSugerencias(false); buscarPorMaterial(s); }}
+                            >
+                              {s}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <div className="d-flex gap-2 align-items-end" style={{ paddingTop: '22px' }}>
+                      <button className="btn btn-primary btn-sm" onClick={() => buscarPorMaterial()} disabled={loadingBusqueda || terminoBusqueda.trim().length < 2}>
+                        {loadingBusqueda ? <><span className="spinner-border spinner-border-sm me-1" />Buscando...</> : <><i className="bi bi-search me-1" />Buscar</>}
+                      </button>
+                      {(busquedaMaterialActiva || terminoBusqueda) && (
+                        <button className="btn btn-outline-secondary btn-sm" onClick={() => { setTerminoBusqueda(''); setBusquedaMaterialActiva(''); setSugerencias([]); setMostrarSugerencias(false); setRows([]); setPlanchasGrupos([]); clearSelection(); setErrorBusqueda(null); }}>
+                          Limpiar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                {errorBusqueda && <div className="alert alert-danger py-2 mt-2 small">{errorBusqueda}</div>}
+                
+                {!loadingBusqueda && terminoBusqueda.trim().length >= 2 && !errorBusqueda && rows.length === 0 && busquedaMaterialActiva && (
+                  <div className="alert alert-info py-2 mt-2 small">No se encontraron materiales con ese nombre en las OTs activas.</div>
+                )}
+              </div>
+            )}
+  
+            {modoSeleccion === 'ot_equipo' && (
+              <>
+                {combinaciones.length > 0 && (
+                  <SelectCotizaciones
+                    index={0}
+                    ot={combinaciones[0].ot}
+                    equipo={combinaciones[0].equipo}
+                    opcionesOt={opcionesOt}
+                    opcionesEquipo={
+                      combinaciones[0].ot
+                        ? (equiposPorOt[combinaciones[0].ot.value] || []).map((eq) => ({
+                          value: eq.id_equipo,
+                          label: `${eq.nro_equipo} - ${eq.nombre_equipo}`,
+                          raw: eq,
+                        }))
+                        : []
+                    }
+                    onChangeOt={handleOtChange}
+                    onChangeEquipo={handleEquipoChange}
+                    onAgregar={agregarFila}
+                    mostrarAgregar={true}
+                  />
+                )}
+  
+                {combinaciones.slice(1).map((combo, i) => (
+                  <SelectCotizaciones
+                    key={i + 1}
+                    index={i + 1}
+                    ot={combo.ot}
+                    equipo={combo.equipo}
+                    opcionesOt={opcionesOt}
+                    opcionesEquipo={
+                      combo.ot
+                        ? (equiposPorOt[combo.ot.value] || []).map((eq) => ({
+                          value: eq.id_equipo,
+                          label: `${eq.nro_equipo} - ${eq.nombre_equipo}`,
+                          raw: eq,
+                        }))
+                        : []
+                    }
+                    onChangeOt={handleOtChange}
+                    onChangeEquipo={handleEquipoChange}
+                    onEliminar={eliminarFila}
+                  />
+                ))}
+  
+                <div className="d-flex gap-2 justify-content-center mt-3 mb-3">
+                  <button className="btn btn-outline-secondary btn-sm" onClick={limpiar} disabled={loading}>
+                    Limpiar
+                  </button>
+                  <button className="btn btn-primary btn-sm" onClick={generarCotizacion} disabled={loading}>
+                    {loading ? "Cargando..." : "Mostrar materiales a cotizar"}
+                  </button>
+                </div>
+              </>
+            )}
+  
+            {error && <div className="alert alert-danger mt-3">{error}</div>}
+            
+            {(mostrarTablaNormal || mostrarTablaPlanchas) && (
+            <div className="mt-3">
+              <LeyendaEstados filtroEstado={filtroEstado} onSetFiltro={setFiltroEstado} />
+            </div>
+          )}
+
+            {mostrarTablaNormal && (
+            <TablaCotizaciones
+              loading={estaCargando}
+              cubicacion={cubicacion}
+              rows={rows}
+              selectedKeys={selectedKeys}
+              onAddKeys={addKeys}
+              onRemoveKeys={removeKeys}
+              onClear={clearSelection}
+              filtroEstado={filtroEstado}
+              onSetFiltroEstado={setFiltroEstado}
+              busquedaDefault={modoSeleccion === 'material' ? busquedaMaterialActiva : ''}
+              modoSeleccion={modoSeleccion}
+            />
+          )}
+
+          {mostrarTablaPlanchas && (
+            <TablaPlanchasCotizacion
+              planchasGrupos={planchasAMostrar}
+              setPlanchasGrupos={setPlanchasGrupos}
+              estadoPlanchasByEsp={estadoPlanchasByEsp}
+              togglePlanchaSeleccion={togglePlanchaSeleccion}
+              filtroEstado={filtroEstado}
+            />
+          )}
+  
+            <div className="d-flex justify-content-center mt-3">
+              <button
+                className="btn btn-outline-dark"
+                onClick={exportarPDFSeleccionados}
+                disabled={!canExport}
+                title={!canExport ? "Selecciona filas o marca alguna plancha" : ""}
+              >
+                Exportar PDF para cotizar
+              </button>
+            </div>
+  
+          {/* ¡AQUÍ ESTÁN LOS CIERRES QUE FALTABAN PARA LA TARJETA BLANCA! */}
+          </div> 
         </div>
-
-        {error && <div className="alert alert-danger mt-3">{error}</div>}
-
-        <TablaCotizaciones
-          loading={loading}
-          cubicacion={cubicacion}
-          rows={rows}
-          selectedKeys={selectedKeys}
-          onAddKeys={addKeys}
-          onRemoveKeys={removeKeys}
-          onClear={clearSelection}
-          filtroEstado={filtroEstado}
-          onSetFiltroEstado={setFiltroEstado}
-        />
-
-      {planchasGrupos.length > 0 && (
-        <TablaPlanchasCotizacion
-          planchasGrupos={planchasGrupos}
-          setPlanchasGrupos={setPlanchasGrupos}
-          estadoPlanchasByEsp={estadoPlanchasByEsp}
-          togglePlanchaSeleccion={togglePlanchaSeleccion}
-          filtroEstado={filtroEstado}
-        />
-      )}
-
-        <div className="d-flex justify-content-center mt-3">
-          <button
-            className="btn btn-outline-dark"
-            onClick={exportarPDFSeleccionados}
-            disabled={!canExport}
-            title={!canExport ? "Selecciona filas o marca alguna plancha" : ""}
-          >
-            Exportar PDF para cotizar
-          </button>
-        </div>
       </div>
-    </div>
-    </div>
-  );
+    );
 };
 
 

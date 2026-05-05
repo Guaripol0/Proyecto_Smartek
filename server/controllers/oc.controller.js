@@ -538,24 +538,33 @@ export const crearRecepciones = async (req, res) => {
       const { 
         id_detalle, 
         fecha, 
-        cantidad:  cantidadRecibida,
-        documento      = null, 
-        tipo_documento = null,
-        obs            = null, 
-        recepcionado_por = null 
+        cantidad:           cantidadRecibida,
+        cantidad_rechazada: cantidadRechazadaRaw = null,
+        motivo_rechazo      = null,
+        documento           = null, 
+        tipo_documento      = null,
+        obs                 = null, 
+        recepcionado_por    = null 
       } = r;
 
-      const cantBody = Number(cantidadRecibida) || 0;
+      const cantBody      = Number(cantidadRecibida)     || 0;
+      const cantRechazada = Number(cantidadRechazadaRaw) || 0;
 
-      const cantidadBarras = cantBody > 0 ? cantBody : 1;
+      if (cantBody === 0 && cantRechazada === 0) continue;
+
+      const cantidadBarras = cantBody > 0 ? cantBody : 0;
 
       const { rows: rec } = await client.query(
-        `INSERT INTO oc_recepcion(id_detalle, fecha, documento, tipo_documento, obs, recepcionado_por, cantidad_barras)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)
+        `INSERT INTO oc_recepcion(id_detalle, fecha, documento, tipo_documento, obs, recepcionado_por, cantidad_barras, cantidad_rechazada, motivo_rechazo)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
          RETURNING id_recep`,
-        [id_detalle, fecha, documento, tipo_documento, obs, recepcionado_por, cantidadBarras]
+        [id_detalle, fecha, documento, tipo_documento, obs, recepcionado_por, cantidadBarras,
+         cantRechazada > 0 ? cantRechazada : null,
+         cantRechazada > 0 ? motivo_rechazo : null]
       );
       const id_recep = rec[0].id_recep;
+
+      if (cantBody === 0) continue;
 
       let items = Array.isArray(r.items) && r.items.length > 0 && r.items[0].tipo
         ? r.items
@@ -873,6 +882,8 @@ export const getRecepcionesOC = async (req, res) => {
         r.recepcionado_por,
         r.created_at,
         r.cantidad_barras,
+        r.cantidad_rechazada,
+        r.motivo_rechazo,
         d.mat_o_caract,
         d.ot,
         d.equipo,
@@ -1822,3 +1833,96 @@ export async function eliminarTodasRecepciones(req, res) {
     client.release();
   }
 }
+
+export const buscarMaterial = async (req, res) => {
+  const { q, solo_cotizacion } = req.query;
+
+  if (!q || q.trim().length < 2) {
+    return res.status(400).json({ error: 'Ingresa al menos 2 caracteres para buscar' });
+  }
+
+  const term = `%${q.trim()}%`;
+  const soloEnCotizacion = solo_cotizacion === 'true';
+
+  try {
+    const { rows } = await pool.query(`
+      SELECT
+        'pmt'             AS tipo,
+        p.id_pmt          AS id_item,
+        p.material,
+        p.caracteristicas,
+        p.largo           AS largo,
+        p.requerido       AS cantidad,
+        p.estado_compra,
+        'ud'              AS unidad,
+        e.id_equipo,
+        e.nro_equipo,
+        e.nombre_equipo,
+        o.id_ot,
+        o.ot
+      FROM pmt p
+      JOIN listado l ON l.id_listado = p.id_listado
+      JOIN equipo  e ON e.id_equipo  = l.id_equipo
+      JOIN ot      o ON o.id_ot      = e.id_ot
+      WHERE o.estado_ot = true
+        AND p.caracteristicas ILIKE $1
+        ${soloEnCotizacion ? "AND p.estado_compra IN ('En cotización', 'Compra Incompleta')" : ''}
+
+      UNION ALL
+
+      SELECT
+        CASE WHEN c.tipo_componente IS NOT NULL AND c.tipo_componente <> '' 
+             THEN c.tipo_componente ELSE 'componente' END AS tipo,
+        c.id_componente           AS id_item,
+        c.material,
+        c.material                AS caracteristicas,
+        NULL                      AS largo,
+        c.cantidad,
+        c.estado_compra,
+        COALESCE(c.unidad, 'ud')  AS unidad,
+        e.id_equipo,
+        e.nro_equipo,
+        e.nombre_equipo,
+        o.id_ot,
+        o.ot
+      FROM componente c
+      JOIN listado l ON l.id_listado = c.id_listado
+      JOIN equipo  e ON e.id_equipo  = l.id_equipo
+      JOIN ot      o ON o.id_ot      = e.id_ot
+      WHERE o.estado_ot = true
+        AND c.material ILIKE $1
+        ${soloEnCotizacion ? "AND c.estado_compra IN ('En cotización', 'Compra Incompleta')" : ''}
+
+      UNION ALL
+
+      SELECT
+        'perno'           AS tipo,
+        pe.id_pernos      AS id_item,
+        NULL              AS material,
+        pe.descripcion    AS caracteristicas,
+        NULL              AS largo,
+        pe.cantidad,
+        pe.estado_compra,
+        'ud'              AS unidad,
+        e.id_equipo,
+        e.nro_equipo,
+        e.nombre_equipo,
+        o.id_ot,
+        o.ot
+      FROM pernos pe
+      JOIN listado l ON l.id_listado = pe.id_listado
+      JOIN equipo  e ON e.id_equipo  = l.id_equipo
+      JOIN ot      o ON o.id_ot      = e.id_ot
+      WHERE o.estado_ot = true
+        AND pe.descripcion ILIKE $1
+        ${soloEnCotizacion ? "AND pe.estado_compra IN ('En cotización', 'Compra Incompleta')" : ''}
+
+      ORDER BY ot, nro_equipo, tipo, caracteristicas
+    `, [term]);
+
+    res.json(rows);
+  } catch (e) {
+    console.error('[buscarMaterial]', e);
+    res.status(500).json({ error: e.message });
+  }
+};

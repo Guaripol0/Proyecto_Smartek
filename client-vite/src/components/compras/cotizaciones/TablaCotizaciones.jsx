@@ -84,10 +84,13 @@ const TablaCotizaciones = ({
   onClear = () => {},
   filtroEstado: filtroEstadoProp = null,
   onSetFiltroEstado: onSetFiltroEstadoProp = null,
+  busquedaDefault = '',
+  modoSeleccion = 'ot_equipo',
 }) => {
   const [filtroTipo, setFiltroTipo] = useState("TODOS");
   const [filtroCategoria, setFiltroCategoria] = useState("TODAS");
-  const [busqueda, setBusqueda] = useState("");
+  const [busqueda, setBusqueda] = useState(busquedaDefault);
+  useEffect(() => { setBusqueda(busquedaDefault); }, [busquedaDefault]);
   const [filtroEstadoInterno, setFiltroEstadoInterno] = useState(null);
   const filtroEstado = onSetFiltroEstadoProp !== null ? filtroEstadoProp : filtroEstadoInterno;
   const setFiltroEstado = onSetFiltroEstadoProp !== null ? onSetFiltroEstadoProp : setFiltroEstadoInterno;
@@ -151,22 +154,24 @@ const TablaCotizaciones = ({
 
   return (
     <div>
-      <LeyendaEstados filtroEstado={filtroEstado} onSetFiltro={setFiltroEstado} />
-
       <div className="d-flex flex-wrap gap-2 align-items-center mb-2">
-        <select className="form-select form-select-sm" style={{ width: 150 }} value={filtroTipo} onChange={onChangeTipo}>
-          {valoresTipo.map((v) => <option key={v} value={v}>{v}</option>)}
-        </select>
-        <select className="form-select form-select-sm" style={{ width: 150 }} value={filtroCategoria} onChange={onChangeCategoria}>
-          {valoresCategoria.map((v) => <option key={v} value={v}>{v}</option>)}
-        </select>
-        <input
-          className="form-control form-control-sm"
-          style={{ maxWidth: 240 }}
-          placeholder="Buscar Material/Caract…"
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-        />
+      {modoSeleccion === 'ot_equipo' && (
+          <>
+            <select className="form-select form-select-sm" style={{ width: 150 }} value={filtroTipo} onChange={onChangeTipo}>
+              {valoresTipo.map((v) => <option key={v} value={v}>{v}</option>)}
+            </select>
+            <select className="form-select form-select-sm" style={{ width: 150 }} value={filtroCategoria} onChange={onChangeCategoria}>
+              {valoresCategoria.map((v) => <option key={v} value={v}>{v}</option>)}
+            </select>
+            <input
+              className="form-control form-control-sm"
+              style={{ maxWidth: 240 }}
+              placeholder="Buscar Material/Caract…"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+            />
+          </>
+        )}
         <button className="btn btn-outline-primary btn-sm" onClick={() => onAddKeys(elegibleKeys)} disabled={elegibles.length === 0}>
           Seleccionar visibles ({elegibles.length})
         </button>

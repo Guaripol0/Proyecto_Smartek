@@ -15,21 +15,26 @@ export const create = async (req, res) => {
 	const client = await pool.connect();
 
 	try {
+		await client.query("BEGIN");
 		await verificarOtActiva(client, id_ot);
 
-		await pool.query(
+		await client.query(
 			"INSERT INTO equipo (nro_equipo, nombre_equipo, costo, id_ot, presupuesto) VALUES ($1, $2, 0, $3, $4)",
 			[nro_equipo, nombre_equipo, id_ot, presupuesto]
 		);
-    await actualizarPresupuestoOt(id_ot);
-    await client.query("COMMIT");
+		await actualizarPresupuestoOt(id_ot);
+		await client.query("COMMIT");
 		res.status(200).send("Equipo registrado exitosamente");
 	} catch (err) {
+		await client.query("ROLLBACK").catch(() => {});
+		console.error("[create equipo]", err);
 		if (err.code === "23505") {
 			res.status(409).send("Ya existe un equipo con ese número");
 		} else {
 			res.status(500).send("Error al crear el equipo");
 		}
+	} finally {
+		client.release();
 	}
 };
 

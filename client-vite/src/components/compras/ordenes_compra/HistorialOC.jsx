@@ -491,6 +491,8 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 	const [obsRecep, setObsRecep] = useState("");
 	const [recepcionadoPor, setRecepcionadoPor] = useState("");
 	const [registrandoRecep, setRegistrandoRecep] = useState(false);
+	const [cantidadesRechazadas, setCantidadesRechazadas] = useState({});
+	const [motivosRechazo, setMotivosRechazo] = useState({});
 
 
 	useEffect(() => {
@@ -502,6 +504,8 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 				const inicial = {};
 				(data || []).forEach(it => { inicial[it.id_detalle] = 0; });
 				setCantidadesRecibidas(inicial);
+				setCantidadesRechazadas({...inicial});
+				setMotivosRechazo({});
 			})
 			.catch(() => Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo cargar el detalle' }))
 			.finally(() => setLoadingRecep(false));
@@ -513,29 +517,44 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 		const n = Number(val);
 		if (Number.isFinite(n) && n >= 0) setCantidadesRecibidas(prev => ({ ...prev, [id]: Math.min(n, max) }));
 	};
+	const incrementarRechazo = (id, max) => setCantidadesRechazadas(prev => ({ ...prev, [id]: Math.min((prev[id] || 0) + 1, max) }));
+	const decrementarRechazo = (id) => setCantidadesRechazadas(prev => ({ ...prev, [id]: Math.max((prev[id] || 0) - 1, 0) }));
+	const cambiarCantidadRechazo = (id, val, max) => {
+		const n = Number(val);
+		if (Number.isFinite(n) && n >= 0) setCantidadesRechazadas(prev => ({ ...prev, [id]: Math.min(n, max) }));
+	};
+	const cambiarMotivoRechazo = (id, val) => setMotivosRechazo(prev => ({ ...prev, [id]: val }));
+
 	const totalRecibiendo = Object.values(cantidadesRecibidas).reduce((s, v) => s + (Number(v) || 0), 0);
+	const totalRechazando = Object.values(cantidadesRechazadas).reduce((s, v) => s + (Number(v) || 0), 0);
 
 	const registrarRecepcion = async () => {
 		const itemsConCantidad = detalleRecep
-			.filter(it => (cantidadesRecibidas[it.id_detalle] || 0) > 0)
-			.map(it => ({
-				id_detalle: it.id_detalle,
-				fecha: fechaRecep,
-				documento: numDocumento || null,
-				tipo_documento: tipoDocumento || null,
-				obs: obsRecep || null,
-				recepcionado_por: recepcionadoPor || null,
-				cantidad: cantidadesRecibidas[it.id_detalle],
-				items: (it.items?.length > 0 && it.items[0]?.tipo)
-					? (() => {
-						const frac = it.ordenado > 0 ? cantidadesRecibidas[it.id_detalle] / it.ordenado : 1;
-						return it.items.map(i => ({ tipo: i.tipo, id_item: i.id_item, cantidad: Math.round(i.cantidad * frac) })).filter(i => i.cantidad > 0);
-					})()
-					: []
-			}));
+			.filter(it => (cantidadesRecibidas[it.id_detalle] || 0) > 0 || (cantidadesRechazadas[it.id_detalle] || 0) > 0)
+			.map(it => {
+				const cantRecibida  = cantidadesRecibidas[it.id_detalle]  || 0;
+				const cantRechazada = cantidadesRechazadas[it.id_detalle] || 0;
+				return {
+					id_detalle: it.id_detalle,
+					fecha: fechaRecep,
+					documento: numDocumento || null,
+					tipo_documento: tipoDocumento || null,
+					obs: obsRecep || null,
+					recepcionado_por: recepcionadoPor || null,
+					cantidad: cantRecibida,
+					cantidad_rechazada: cantRechazada > 0 ? cantRechazada : null,
+					motivo_rechazo: cantRechazada > 0 ? (motivosRechazo[it.id_detalle] || null) : null,
+					items: (it.items?.length > 0 && it.items[0]?.tipo && cantRecibida > 0)
+						? (() => {
+							const frac = it.ordenado > 0 ? cantRecibida / it.ordenado : 1;
+							return it.items.map(i => ({ tipo: i.tipo, id_item: i.id_item, cantidad: Math.round(i.cantidad * frac) })).filter(i => i.cantidad > 0);
+						})()
+						: []
+				};
+			});
 
 		if (itemsConCantidad.length === 0) {
-			await Swal.fire({ icon: 'warning', title: 'Sin ítems', text: 'Ingresa al menos una cantidad' });
+			await Swal.fire({ icon: 'warning', title: 'Sin ítems', text: 'Ingresa al menos una cantidad recibida o rechazada' });
 			return;
 		}
 		setRegistrandoRecep(true);
@@ -544,6 +563,7 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 			localStorage.setItem('smartek-recepciones-timestamp', Date.now().toString());
 			await Swal.fire({ icon: 'success', title: 'Recepción registrada', timer: 1800, showConfirmButton: false });
 			setTipoDocumento(""); setNumDocumento(""); setObsRecep(""); setRecepcionadoPor("");
+			setCantidadesRechazadas({}); setMotivosRechazo({});
 			if (onRecepcionEliminada) onRecepcionEliminada();
 			setTab('recepciones');
 		} catch (e) {
@@ -782,7 +802,7 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 													<th style={{ width: '30px' }}>#</th>
 													<th style={{ width: '12%' }}>OT/Equipo</th>
 													<th>Descripción</th>
-													<th style={{ width: '55px' }}>Unid.</th>
+													<th style={{ width: '70px' }}>Unid.</th>
 													<th style={{ width: '70px' }} className="text-end">Cant.</th>
 													<th style={{ width: '65px' }} className="text-end">Recib.</th>
 													<th style={{ width: '65px' }} className="text-end">Pend.</th>
@@ -905,9 +925,9 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 												<table className="table table-bordered table-sm table-compact">
 													<thead>
 														<tr>
-															<th style={{ width: '75px' }}>Fecha</th>
+															<th style={{ width: '85px' }}>Fecha</th>
 															<th>Ítem</th>
-															<th style={{ width: '70px' }} className="text-center">Cant.</th>
+															<th style={{ width: '70px' }} className="text-center">Recibido / Rechazado</th>
 															<th style={{ width: '14%' }}>Documento</th>
 															<th style={{ width: '14%' }}>Recepcionado por</th>
 															<th>Observaciones</th>
@@ -927,7 +947,9 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 																	</small>
 																</td>
 																<td className="text-center">
-																	<span className="badge bg-success">{Math.round(rec.cantidad_recibida)}</span>
+																	{rec.cantidad_recibida > 0 && <span className="badge bg-success me-1">{Math.round(rec.cantidad_recibida)}</span>}
+																	{rec.cantidad_rechazada > 0 && <span className="badge bg-danger">{Math.round(rec.cantidad_rechazada)}</span>}
+																	{!rec.cantidad_recibida && !rec.cantidad_rechazada && <span className="text-muted">—</span>}
 																</td>
 																<td>
 																	{rec.tipo_documento ? (
@@ -941,7 +963,13 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 																</td>
 																<td>{rec.recepcionado_por || <span className="text-muted">—</span>}</td>
 																<td>
-																	<small>{rec.obs || <span className="text-muted">—</span>}</small>
+																	{rec.obs && <small className="d-block">{rec.obs}</small>}
+																	{rec.motivo_rechazo && (
+																		<small className="d-block text-danger">
+																			<i className="bi bi-x-circle me-1"></i>Rechazo: {rec.motivo_rechazo}
+																		</small>
+																	)}
+																	{!rec.obs && !rec.motivo_rechazo && <span className="text-muted">—</span>}
 																</td>
 																{!esAnulada && (
 																	<td className="text-center">
@@ -1008,11 +1036,13 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 															<tr>
 																<th>OT/Equipo</th>
 																<th>Descripción</th>
-																<th style={{ width: '55px' }}>Unid.</th>
+																<th style={{ width: '70px' }}>Unid.</th>
 																<th style={{ width: '60px' }} className="text-center">Pedido</th>
 																<th style={{ width: '60px' }} className="text-center">Recib.</th>
 																<th style={{ width: '60px' }} className="text-center">Pend.</th>
-																<th style={{ width: '110px' }} className="text-center">Recibiendo</th>
+																<th style={{ width: '110px' }} className="text-center">Cant. a recibir</th>
+																<th style={{ width: '110px' }} className="text-center text-danger">Cant. rechazada</th>
+																<th style={{ width: '150px' }}>Motivo rechazo</th>
 															</tr>
 														</thead>
 														<tbody>
@@ -1046,6 +1076,31 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 																				</button>
 																			</div>
 																		</td>
+																		<td>
+																			<div className="btn-group-h">
+																				<button className="btn btn-outline-danger btn-sm btn-icon" onClick={() => decrementarRechazo(it.id_detalle)} disabled={(cantidadesRechazadas[it.id_detalle] || 0) <= 0}>
+																					<i className="bi bi-dash"></i>
+																				</button>
+																				<input type="number" className="form-control form-control-sm text-center" style={{ width: '46px', padding: '2px' }}
+																					min={0} max={pendiente} value={cantidadesRechazadas[it.id_detalle] || 0}
+																					onChange={e => cambiarCantidadRechazo(it.id_detalle, e.target.value, pendiente)} />
+																				<button className="btn btn-outline-danger btn-sm btn-icon" onClick={() => incrementarRechazo(it.id_detalle, pendiente)} disabled={(cantidadesRechazadas[it.id_detalle] || 0) >= pendiente}>
+																					<i className="bi bi-plus"></i>
+																				</button>
+																			</div>
+																		</td>
+																		<td>
+																			{(cantidadesRechazadas[it.id_detalle] || 0) > 0 && (
+																				<input
+																					type="text"
+																					className="form-control form-control-sm"
+																					placeholder="Motivo del rechazo..."
+																					value={motivosRechazo[it.id_detalle] || ''}
+																					onChange={e => cambiarMotivoRechazo(it.id_detalle, e.target.value)}
+																					style={{ fontSize: '0.75rem', padding: '2px 6px' }}
+																				/>
+																			)}
+																		</td>
 																	</tr>
 																);
 															})}
@@ -1054,13 +1109,15 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 															<tr>
 																<td colSpan={6} className="text-end"><strong>Total recibiendo:</strong></td>
 																<td className="text-center"><strong className="badge bg-primary">{totalRecibiendo}</strong></td>
+																<td className="text-center">{totalRechazando > 0 && <strong className="badge bg-danger">{totalRechazando}</strong>}</td>
+																<td></td>
 															</tr>
 														</tfoot>
 													</table>
 												</div>
 
 												<div className="d-flex justify-content-end mt-2">
-													<button className="btn btn-success btn-sm" onClick={registrarRecepcion} disabled={registrandoRecep || totalRecibiendo === 0}>
+													<button className="btn btn-success btn-sm" onClick={registrarRecepcion} disabled={registrandoRecep || (totalRecibiendo === 0 && totalRechazando === 0)}>
 														{registrandoRecep ? <><span className="spinner-border spinner-border-sm me-1"></span>Registrando...</> : "Registrar Recepción"}
 													</button>
 												</div>

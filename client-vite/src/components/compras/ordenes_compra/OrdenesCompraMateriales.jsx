@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { api } from "../../../context/api";
 import SelectCotizaciones from "../cotizaciones/SelectCotizaciones";
 import TablaOrdenesCompra from "./TablaOrdenesCompra";
@@ -97,6 +97,14 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor, combinaciones:
 	const [fechaCompra, setFechaCompra] = useState(() => new Date().toISOString().slice(0, 10));
 	const [fechaEntrega, setFechaEntrega] = useState("");
 	const [loading, setLoading] = useState(false);
+	const [modoSeleccion, setModoSeleccion] = useState('ot_equipo');
+	const [terminoBusqueda, setTerminoBusqueda] = useState('');
+	const [sugerencias, setSugerencias] = useState([]);
+	const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
+	const [busquedaMaterialActiva, setBusquedaMaterialActiva] = useState('');
+	const [loadingBusqueda, setLoadingBusqueda] = useState(false);
+	const [errorBusqueda, setErrorBusqueda] = useState(null);
+	const debounceRef = useRef(null);
 	const [generatingOC, setGeneratingOC] = useState(false);
 	const [rows, setRows] = useState([]);
 	const [selectedKeys, setSelectedKeys] = useState(new Set());
@@ -211,17 +219,77 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor, combinaciones:
 			resultado = resultado.filter(r => getTipoGrupo(r) === filtroTipoMaterial);
 		}
 
-		return resultado;
-	}, [rows, filtroEquipo, filtroTipoMaterial, combinaciones]);
 
-	const generarTablaOC = async () => {
+		// Filtro por búsqueda de material activa
+		if (busquedaMaterialActiva && modoSeleccion === 'material') {
+			const qm = busquedaMaterialActiva.trim().toLowerCase();
+			resultado = resultado.filter(r =>
+				String(r.mat_o_caract || '').toLowerCase().includes(qm)
+			);
+		}
+
+		return resultado;
+	}, [rows, filtroEquipo, filtroTipoMaterial, combinaciones, busquedaMaterialActiva, modoSeleccion]);
+
+	const buscarSugerencias = useCallback((q) => {
+		if (debounceRef.current) clearTimeout(debounceRef.current);
+		if (!q || q.trim().length < 2) { setSugerencias([]); setMostrarSugerencias(false); return; }
+		debounceRef.current = setTimeout(async () => {
+			try {
+				const { data } = await api.get('/oc/buscar-material', { params: { q: q.trim(), solo_cotizacion: 'true' } });
+				const seen = new Set();
+				const sugs = (data || [])
+					.map(r => r.caracteristicas)
+					.filter(v => v && !seen.has(v) && seen.add(v))
+					.slice(0, 10);
+				setSugerencias(sugs);
+				setMostrarSugerencias(sugs.length > 0);
+			} catch {}
+		}, 300);
+	}, []);
+
+	const buscarPorMaterial = async (termino = null) => {
+		const q = (termino ?? terminoBusqueda).trim();
+		if (!q) return;
+		setMostrarSugerencias(false);
+		setLoadingBusqueda(true);
+		setErrorBusqueda(null);
+		setRows([]);
+		setSelectedKeys(new Set());
+		try {
+			const { data } = await api.get('/oc/buscar-material', { params: { q, solo_cotizacion: 'true' } });
+			const equiposMap = new Map();
+			for (const it of (data || [])) {
+				if (!equiposMap.has(it.id_equipo)) {
+					equiposMap.set(it.id_equipo, {
+						ot: { value: it.id_ot, label: `OT ${it.ot}`, raw: { id_ot: it.id_ot, ot: it.ot } },
+						equipo: { value: it.id_equipo, label: `${it.nro_equipo} - ${it.nombre_equipo}`, raw: { id_equipo: it.id_equipo } }
+					});
+				}
+			}
+			if (equiposMap.size === 0) {
+				setErrorBusqueda('No hay materiales en cotización con ese nombre en las OTs activas.');
+				return;
+			}
+			const combinacionesMaterial = Array.from(equiposMap.values());
+			setBusquedaMaterialActiva(q);
+			await generarTablaOC(combinacionesMaterial);
+		} catch (e) {
+			setErrorBusqueda('Error al buscar materiales.');
+		} finally {
+			setLoadingBusqueda(false);
+		}
+	};
+
+	const generarTablaOC = async (combinacionesParam = null) => {
+		const combs = combinacionesParam ?? combinaciones;
 		setLoading(true);
 		setSelectedKeys(new Set());
 		setFiltroEquipo("");
 		setFiltroTipoMaterial("");
 
 		try {
-			const equiposSel = combinaciones.map(c => c?.equipo?.value).filter(Boolean);
+			const equiposSel = combs.map(c => c?.equipo?.value).filter(Boolean);
 			if (equiposSel.length === 0) {
 				setRows([]);
 				setLoading(false);
@@ -235,7 +303,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor, combinaciones:
 			const compradoPernoPorEquipo = new Map();
 
 			for (const id_equipo of equiposSel) {
-				const combo = combinaciones.find(c => c?.equipo?.value === id_equipo);
+				const combo = combs.find(c => c?.equipo?.value === id_equipo);
 				const otObj = combo?.ot;
 				const equipoObj = combo?.equipo;
 
@@ -1041,6 +1109,81 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor, combinaciones:
 				</div>
 			</div>
 
+			<div className="d-flex gap-2 mb-3 align-items-center">
+				<span className="small text-muted me-1">Buscar por:</span>
+				<button
+					className={`btn btn-sm ${modoSeleccion === 'ot_equipo' ? 'btn-primary' : 'btn-outline-primary'}`}
+					onClick={() => { setModoSeleccion('ot_equipo'); setBusquedaMaterialActiva(''); setSugerencias([]); setMostrarSugerencias(false); setErrorBusqueda(null); setRows([]); setSelectedKeys(new Set()); }}
+				>
+					OT / Equipo
+				</button>
+				<button
+					className={`btn btn-sm ${modoSeleccion === 'material' ? 'btn-primary' : 'btn-outline-primary'}`}
+					onClick={() => { setModoSeleccion('material'); setRows([]); setSelectedKeys(new Set()); setBusquedaMaterialActiva(''); }}
+				>
+					<i className="bi bi-search me-1"></i>Material
+				</button>
+			</div>
+
+			{modoSeleccion === 'material' && (
+				<div className="mb-3">
+					<div className="position-relative">
+						<div className="d-flex gap-2 align-items-center">
+							<div className="flex-grow-1 position-relative">
+								<label className="form-label small mb-1">
+									Buscar material <span className="badge bg-info text-dark">En cotización</span> en todas las OTs activas
+								</label>
+								<input
+									type="text"
+									className="form-control form-control-sm"
+									placeholder="Ej: tubular 100x100x4, perno M12..."
+									value={terminoBusqueda}
+									autoComplete="off"
+									onChange={e => { setTerminoBusqueda(e.target.value); buscarSugerencias(e.target.value); }}
+									onKeyDown={e => { if (e.key === 'Enter') buscarPorMaterial(); if (e.key === 'Escape') setMostrarSugerencias(false); }}
+									onBlur={() => setTimeout(() => setMostrarSugerencias(false), 150)}
+									onFocus={() => sugerencias.length > 0 && setMostrarSugerencias(true)}
+								/>
+								{mostrarSugerencias && sugerencias.length > 0 && (
+									<ul className="list-group position-absolute w-100 shadow-sm" style={{ zIndex: 1050, top: '100%', maxHeight: '220px', overflowY: 'auto' }}>
+										{sugerencias.map((s, i) => (
+											<li key={i} className="list-group-item list-group-item-action py-1 px-2"
+												style={{ cursor: 'pointer', fontSize: '0.82rem' }}
+												onMouseDown={() => { setTerminoBusqueda(s); setMostrarSugerencias(false); buscarPorMaterial(s); }}
+											>
+												{s}
+											</li>
+										))}
+									</ul>
+								)}
+							</div>
+							<div className="d-flex gap-2 align-items-end" style={{ paddingTop: '22px' }}>
+								<button className="btn btn-primary btn-sm" onClick={() => buscarPorMaterial()} disabled={loadingBusqueda || terminoBusqueda.trim().length < 2}>
+									{loadingBusqueda ? <><span className="spinner-border spinner-border-sm me-1" />Buscando...</> : <><i className="bi bi-search me-1" />Buscar</>}
+								</button>
+								{(busquedaMaterialActiva || terminoBusqueda) && (
+									<button className="btn btn-outline-secondary btn-sm" onClick={() => { setTerminoBusqueda(''); setBusquedaMaterialActiva(''); setSugerencias([]); setMostrarSugerencias(false); setRows([]); setSelectedKeys(new Set()); setErrorBusqueda(null); }}>
+										Limpiar
+									</button>
+								)}
+							</div>
+						</div>
+					</div>
+					{errorBusqueda && <div className="alert alert-danger py-2 mt-2 small">{errorBusqueda}</div>}
+					{busquedaMaterialActiva && !loadingBusqueda && (
+						<div className="mt-2 small text-muted">
+							Mostrando materiales <span className="badge bg-info text-dark">En cotización</span> para: <strong>"{busquedaMaterialActiva}"</strong>
+							{rows.length > 0 && <> — <span className="text-success">{rowsFiltradas.length} ítems encontrados</span></>}
+						</div>
+					)}
+				</div>
+			)}
+					{!loadingBusqueda && terminoBusqueda.trim().length >= 2 && !errorBusqueda && (
+						<div className="alert alert-info py-2 mt-2 small">No hay materiales en cotización con ese nombre en las OTs activas.</div>
+					)}
+
+			{modoSeleccion === 'ot_equipo' && (
+				<>
 			{combinaciones.length > 0 && (
 				<SelectCotizaciones
 					index={0}
@@ -1105,6 +1248,10 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor, combinaciones:
 					{loading ? "Cargando..." : "Mostrar materiales en cotización"}
 				</button>
 			</div>
+
+			
+				</>
+			)}
 
 			{rows.length > 0 && (
 				<div className="row g-2 mb-2 align-items-end">
