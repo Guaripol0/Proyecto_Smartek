@@ -121,11 +121,32 @@ export const update_componente = async (req, res) => {
   const { id_componente } = req.params;
   const { pieza, categoria, uso, cantidad, unidad, material, conjunto, marca } = req.body;
 
+  const setClauses = [];
+  const valores = [];
+
+  const agregar = (campo, valor) => {
+    valores.push(valor);
+    setClauses.push(`${campo} = $${valores.length}`);
+  };
+
+  if (pieza      !== undefined) agregar("pieza",      pieza);
+  if (categoria  !== undefined) agregar("categoria",  categoria);
+  if (uso        !== undefined) agregar("uso",        uso);
+  if (cantidad   !== undefined) agregar("cantidad",   cantidad);
+  if (unidad     !== undefined) agregar("unidad",     unidad);
+  if (material   !== undefined) agregar("material",   material);
+  if (conjunto   !== undefined) agregar("conjunto",   conjunto);
+  if (marca      !== undefined) agregar("marca",      marca || null);
+
+  if (setClauses.length === 0) {
+    return res.status(400).send("No se enviaron campos para actualizar");
+  }
+
+  valores.push(id_componente);
+  const query = `UPDATE componente SET ${setClauses.join(", ")} WHERE id_componente = $${valores.length}`;
+
   try {
-    await pool.query(
-      `UPDATE componente SET pieza = $1, categoria = $2, uso = $3, cantidad = $4, unidad = $5, material = $6, conjunto = $7, marca = $8 WHERE id_componente = $9`,
-      [pieza, categoria, uso, cantidad, unidad, material, conjunto, marca || null, id_componente]
-    );
+    await pool.query(query, valores);
     res.status(200).send("Componente actualizado correctamente");
   } catch (err) {
     console.error(err);

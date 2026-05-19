@@ -129,23 +129,36 @@ export const update_pmt = async (req, res) => {
     pesoNorm = Number.isFinite(parsed) ? parsed : null;
   }
 
+  const setClauses = [];
+  const valores = [];
+
+  const agregar = (campo, valor) => {
+    valores.push(valor);
+    setClauses.push(`${campo} = $${valores.length}`);
+  };
+
+  if (marca      !== undefined) agregar("marca",          marca);
+  if (conjunto   !== undefined) agregar("conjunto",       conjunto);
+  if (plano      !== undefined) agregar("plano",          plano);
+  if (material   !== undefined) agregar("material",       material);
+  if (proceso    !== undefined) agregar("proceso",        proceso);
+  if (caracteristicas !== undefined) agregar("caracteristicas", caracteristicas);
+  if (largo      !== undefined) agregar("largo",          largo);
+  if (requerido  !== undefined) agregar("requerido",      requerido);
+  if (comentario !== undefined) agregar("comentario",     comentarioNorm);
+  if (peso       !== undefined) agregar("peso",           pesoNorm);
+  if (cortado    !== undefined) agregar("cortado",        cortado);
+  if (listo      !== undefined) agregar("listo",          listo);
+
+  if (setClauses.length === 0) {
+    return res.status(400).send("No se enviaron campos para actualizar");
+  }
+
+  valores.push(id_pmt);
+  const query = `UPDATE pmt SET ${setClauses.join(", ")} WHERE id_pmt = $${valores.length}`;
+
   try {
-    await pool.query(
-      `UPDATE pmt 
-         SET marca = $1, conjunto = $2, plano = $3, material = $4, proceso = $5,
-             caracteristicas = $6, largo = $7, requerido = $8,
-             comentario = $9, peso = $10,
-             cortado = COALESCE($11, cortado),
-             listo   = COALESCE($12,  listo)
-       WHERE id_pmt = $13`,
-      [
-        marca, conjunto, plano, material, proceso,
-        caracteristicas, largo, requerido,
-        comentarioNorm, pesoNorm,
-        cortado, listo,
-        id_pmt
-      ]
-    );
+    await pool.query(query, valores);
     res.status(200).send("PMT actualizado exitosamente");
   } catch (err) {
     console.error(err);

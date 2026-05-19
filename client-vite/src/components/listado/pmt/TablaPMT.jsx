@@ -19,9 +19,11 @@ const TablaPMT = ({ pmtPaginados, eliminarPMT, onDeleteSuccess }) => {
 	const [editandoId, setEditandoId] = useState(null);
 	const [datosEdicion, setDatosEdicion] = useState({});
 	const [guardando, setGuardando] = useState(false);
+	const [editandoBloqueado, setEditandoBloqueado] = useState(false);
 
-	const iniciarEdicion = (pmt) => {
+	const iniciarEdicion = (pmt, bloqueado = false) => {
 		setEditandoId(pmt.id_pmt);
+		setEditandoBloqueado(bloqueado);
 		setDatosEdicion({
 			marca: pmt.marca || '', conjunto: pmt.conjunto || '', plano: pmt.plano || '',
 			material: pmt.material || '', proceso: pmt.proceso || '', caracteristicas: pmt.caracteristicas || '',
@@ -29,23 +31,35 @@ const TablaPMT = ({ pmtPaginados, eliminarPMT, onDeleteSuccess }) => {
 		});
 	};
 
-	const cancelarEdicion = () => { setEditandoId(null); setDatosEdicion({}); };
+	const cancelarEdicion = () => { setEditandoId(null); setDatosEdicion({}); setEditandoBloqueado(false); };
 
 	const actualizarCampo = (campo, valor) => setDatosEdicion(prev => ({ ...prev, [campo]: valor }));
 
 	const guardarEdicion = async () => {
-		const material = datosEdicion.material?.trim().toUpperCase();
-		if (material !== 'F' && material !== 'M' && material !== 'L') {
-			Swal.fire({ icon: 'error', title: 'Material inválido', text: 'Solo se permiten F, M o L' });
-			return;
+		if (!editandoBloqueado) {
+			const material = datosEdicion.material?.trim().toUpperCase();
+			if (material !== 'F' && material !== 'M' && material !== 'L') {
+				Swal.fire({ icon: 'error', title: 'Material inválido', text: 'Solo se permiten F, M o L' });
+				return;
+			}
 		}
 		setGuardando(true);
 		try {
-			const pesoStr = datosEdicion.peso?.toString().trim();
-			const peso = pesoStr ? Number(pesoStr.replace(",", ".")) : null;
-			await api.put(`/listado/pmt/update/${editandoId}`, { ...datosEdicion, material, comentario: datosEdicion.comentario?.trim() || null, peso });
+			let payload;
+			if (editandoBloqueado) {
+				payload = {
+					conjunto: datosEdicion.conjunto,
+					comentario: datosEdicion.comentario?.trim() || null
+				};
+			} else {
+				const material = datosEdicion.material?.trim().toUpperCase();
+				const pesoStr = datosEdicion.peso?.toString().trim();
+				const peso = pesoStr ? Number(pesoStr.replace(",", ".")) : null;
+				payload = { ...datosEdicion, material, comentario: datosEdicion.comentario?.trim() || null, peso };
+			}
+			await api.put(`/listado/pmt/update/${editandoId}`, payload);
 			Swal.fire({ icon: 'success', title: 'PMT actualizado', timer: 1200, showConfirmButton: false });
-			setEditandoId(null); setDatosEdicion({});
+			setEditandoId(null); setDatosEdicion({}); setEditandoBloqueado(false);
 			if (onDeleteSuccess) onDeleteSuccess();
 		} catch (error) {
 			Swal.fire({ icon: 'error', title: 'Error al actualizar', text: error.response?.data || 'Error de conexión' });
@@ -105,16 +119,16 @@ const TablaPMT = ({ pmtPaginados, eliminarPMT, onDeleteSuccess }) => {
 						<tr key={pmt.id_pmt ?? i} className={getRowClass(pmt, editandoId, 'id_pmt')}>
 							{editandoId === pmt.id_pmt ? (
 								<>
-									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.marca} onChange={(e) => actualizarCampo('marca', e.target.value)} onKeyDown={handleKeyDown} /></td>
+									<td>{editandoBloqueado ? pmt.marca : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.marca} onChange={(e) => actualizarCampo('marca', e.target.value)} onKeyDown={handleKeyDown} />}</td>
 									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.conjunto} onChange={(e) => actualizarCampo('conjunto', e.target.value)} onKeyDown={handleKeyDown} /></td>
-									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.plano} onChange={(e) => actualizarCampo('plano', e.target.value)} onKeyDown={handleKeyDown} /></td>
-									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.material} onChange={(e) => actualizarCampo('material', e.target.value)} onKeyDown={handleKeyDown} maxLength={1} /></td>
-									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.proceso} onChange={(e) => actualizarCampo('proceso', e.target.value)} onKeyDown={handleKeyDown} /></td>
-									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.caracteristicas} onChange={(e) => actualizarCampo('caracteristicas', e.target.value)} onKeyDown={handleKeyDown} /></td>
-									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.largo} onChange={(e) => actualizarCampo('largo', e.target.value)} onKeyDown={handleKeyDown} /></td>
-									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.requerido} onChange={(e) => actualizarCampo('requerido', e.target.value)} onKeyDown={handleKeyDown} /></td>
+									<td>{editandoBloqueado ? pmt.plano : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.plano} onChange={(e) => actualizarCampo('plano', e.target.value)} onKeyDown={handleKeyDown} />}</td>
+									<td>{editandoBloqueado ? pmt.material : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.material} onChange={(e) => actualizarCampo('material', e.target.value)} onKeyDown={handleKeyDown} maxLength={1} />}</td>
+									<td>{editandoBloqueado ? pmt.proceso : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.proceso} onChange={(e) => actualizarCampo('proceso', e.target.value)} onKeyDown={handleKeyDown} />}</td>
+									<td>{editandoBloqueado ? pmt.caracteristicas : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.caracteristicas} onChange={(e) => actualizarCampo('caracteristicas', e.target.value)} onKeyDown={handleKeyDown} />}</td>
+									<td>{editandoBloqueado ? pmt.largo : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.largo} onChange={(e) => actualizarCampo('largo', e.target.value)} onKeyDown={handleKeyDown} />}</td>
+									<td>{editandoBloqueado ? pmt.requerido : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.requerido} onChange={(e) => actualizarCampo('requerido', e.target.value)} onKeyDown={handleKeyDown} />}</td>
 									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.comentario} onChange={(e) => actualizarCampo('comentario', e.target.value)} onKeyDown={handleKeyDown} /></td>
-									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.peso} onChange={(e) => actualizarCampo('peso', e.target.value)} onKeyDown={handleKeyDown} /></td>
+									<td>{editandoBloqueado ? pmt.peso : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.peso} onChange={(e) => actualizarCampo('peso', e.target.value)} onKeyDown={handleKeyDown} />}</td>
 									<td>{pmt.fecha_ingreso?.split("T")[0]}</td>
 									<td>{pmt.ingresa_iniciales || pmt.ingresa}</td>
 									<td className="text-center"><i className={pmt.listo ? "bi bi-check-lg text-success fw-bold" : "bi bi-x-lg text-danger"}></i></td>
@@ -143,11 +157,17 @@ const TablaPMT = ({ pmtPaginados, eliminarPMT, onDeleteSuccess }) => {
 									<td className="col-acciones">
 										<div className="btn-group-h">
 											<button className="btn btn-info btn-sm btn-icon" title="Editar"
-												disabled={editandoId !== null || estaBloqueado(pmt)}
+												disabled={editandoId !== null}
 												onClick={async () => {
 													if (estaEnCotizacion(pmt)) {
 														const r = await Swal.fire({ icon:"info", title:"Ítem en cotización", html:`Este ítem está siendo cotizado.<br>Si necesita editarlo, <b>notifique al supervisor</b> antes de continuar.`, showCancelButton:true, confirmButtonText:"Sí, editar", cancelButtonText:"Cancelar" });
 														if (!r.isConfirmed) return;
+													}
+													if (estaBloqueado(pmt)) {
+														const r = await Swal.fire({ icon:"warning", title:"Ítem comprado", html:`Este ítem ya fue comprado.<br>Solo se permite modificar el <b>conjunto</b> y el <b>comentario</b>.`, showCancelButton:true, confirmButtonText:"Sí, editar", cancelButtonText:"Cancelar" });
+														if (!r.isConfirmed) return;
+														iniciarEdicion(pmt, true);
+														return;
 													}
 													iniciarEdicion(pmt);
 												}}
