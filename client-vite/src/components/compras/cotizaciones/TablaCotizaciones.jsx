@@ -86,6 +86,8 @@ const TablaCotizaciones = ({
   onSetFiltroEstado: onSetFiltroEstadoProp = null,
   busquedaDefault = '',
   modoSeleccion = 'ot_equipo',
+  materialesLockeados = new Set(),
+  selectedKeysMaterial = new Set(),
 }) => {
   const [filtroTipo, setFiltroTipo] = useState("TODOS");
   const [filtroCategoria, setFiltroCategoria] = useState("TODAS");
@@ -98,7 +100,8 @@ const TablaCotizaciones = ({
 
   const isSinCotizar = (e = "") => String(e || "").trim().toLowerCase() === "sin cotizar";
   const getEstado = (row) => (row?.estado_compra ?? row?.estado ?? "Sin cotizar");
-  const isDisabledRow = (row) => !isSinCotizar(getEstado(row));
+  const isLockedByMaterial = (row) => materialesLockeados.has(row.mat_o_caract);
+  const isDisabledRow = (row) => !isSinCotizar(getEstado(row)) || isLockedByMaterial(row);
 
   const valoresTipo = useMemo(
     () => ["TODOS", ...Array.from(new Set(rows.map((r) => r.tipo).filter(Boolean)))],
@@ -219,14 +222,15 @@ const TablaCotizaciones = ({
               const conOC = ESTADOS_CON_OC.includes(String(estadoVal || "").trim().toLowerCase()) && opsForInfo.length > 0;
 
               return (
-                <tr key={key}>
+                <tr key={key} style={isLockedByMaterial(r) ? { backgroundColor: '#f0fff4' } : undefined}>
                   <td className="text-center">
                     <input
                       type="checkbox"
-                      checked={checked}
+                      checked={checked || selectedKeysMaterial.has(key)}
                       disabled={disabled}
-                      title={disabled ? 'No seleccionable: estado ≠ "Sin cotizar"' : ""}
+                      title={isLockedByMaterial(r) ? '✓ Ya seleccionado en búsqueda por material' : (disabled ? 'No seleccionable: estado ≠ "Sin cotizar"' : "")}
                       onChange={(e) => toggleFila(key, e.target.checked)}
+                      style={isLockedByMaterial(r) ? { accentColor: '#198754' } : undefined}
                     />
                   </td>
                   <td>{r.ot}</td>

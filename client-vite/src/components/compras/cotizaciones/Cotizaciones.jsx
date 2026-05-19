@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../../context/api";
 import SelectCotizaciones from "./SelectCotizaciones";
-import TablaCotizaciones, { getEstadoStyle, LeyendaEstados } from "./TablaCotizaciones";
+import TablaCotizaciones, { LeyendaEstados } from "./TablaCotizaciones";
 import TablaPlanchasCotizacion from "./TablaPlanchaCotizacion";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -87,6 +87,8 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
   const [error, setError] = useState(null);
 
   const [selectedKeys, setSelectedKeys] = useState(new Set());
+  const [selectedKeysMaterial, setSelectedKeysMaterial] = useState(new Set());
+  const [rowsMaterial, setRowsMaterial] = useState([]); // acumulados de búsquedas por material
   const [filtroEstado, setFiltroEstado] = useState(null);
 
   const fetchAll = async (endpoint) => {
@@ -122,7 +124,10 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
       }
     }
 
-    const seleccionadas = rows.filter((r) => selectedKeys.has(r.key));
+    const seleccionadas = [
+      ...rowsMaterial.filter(r => selectedKeysMaterial.has(r.key)),
+      ...rows.filter(r => selectedKeys.has(r.key)),
+    ];
 
     if (seleccionadas.length === 0 && planchasIncluidas.length === 0) {
       const algunaMarcadaSinMedidas = inclMarcadas.length > 0;
@@ -167,13 +172,13 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
         if (res.status === "fulfilled")
           okPairSet.add(`${ops[i].table}|${ops[i].id}`);
       });
-      setRows((prev) =>
-        prev.map((r) => {
-          const misOps = (r.ops || []).map((op) => ({ table: op.table, id: op.id }));
-          const todasOk = misOps.length > 0 && misOps.every((op) => okPairSet.has(`${op.table}|${op.id}`));
-          return todasOk ? { ...r, estado: "En cotización" } : r;
-        })
-      );
+      const actualizarEstadoRow = (r) => {
+        const misOps = (r.ops || []).map((op) => ({ table: op.table, id: op.id }));
+        const todasOk = misOps.length > 0 && misOps.every((op) => okPairSet.has(`${op.table}|${op.id}`));
+        return todasOk ? { ...r, estado: "En cotización" } : r;
+      };
+      setRows(prev => prev.map(actualizarEstadoRow));
+      setRowsMaterial(prev => prev.map(actualizarEstadoRow));
     } catch (e) {
       console.error("No se pudo actualizar estado_compra:", e);
     }
@@ -271,6 +276,34 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
   });
   const clearSelection = () => setSelectedKeys(new Set());
 
+  const addKeysMaterial = (keys) => setSelectedKeysMaterial(prev => { const next = new Set(prev); for (const k of keys) if (k) next.add(k); return next; });
+  const removeKeysMaterial = (keys) => setSelectedKeysMaterial(prev => { const next = new Set(prev); for (const k of keys) next.delete(k); return next; });
+  const clearSelectionMaterial = () => setSelectedKeysMaterial(new Set());
+
+  const materialesLockeados = useMemo(() => {
+    const locked = new Set();
+    rowsMaterial.forEach(r => { if (selectedKeysMaterial.has(r.key)) locked.add(r.mat_o_caract); });
+    return locked;
+  }, [rowsMaterial, selectedKeysMaterial]);
+
+  const resumenSeleccionMaterial = useMemo(() => {
+    if (selectedKeysMaterial.size === 0) return [];
+    const selRows = rowsMaterial.filter(r => selectedKeysMaterial.has(r.key));
+    const grupos = new Map();
+    for (const r of selRows) {
+      const k = r.mat_o_caract;
+      if (!grupos.has(k)) grupos.set(k, { mat_o_caract: k, unidad: r.unidad, largo_total_mm_sum: 0, cantidad_sum: 0, largo_tira_mm: r.largo_tira_mm || 6000, esBarraF: r.unidad === 'barra 6m' });
+      const g = grupos.get(k);
+      if (r.unidad === 'barra 6m') g.largo_total_mm_sum += Number(r.largo_total_mm) || 0;
+      else g.cantidad_sum += Number(r.cantidad) || 0;
+    }
+    return Array.from(grupos.values()).map(g => ({
+      ...g,
+      barrasConsolidadas: g.esBarraF ? Math.ceil(g.largo_total_mm_sum / (g.largo_tira_mm || 6000)) : null,
+      metrosTotales: g.esBarraF ? (g.largo_total_mm_sum / 1000).toFixed(2) : null,
+    }));
+  }, [rowsMaterial, selectedKeysMaterial]);
+
   useEffect(() => {
     api
       .get("/ot/activas")
@@ -367,9 +400,6 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
     setMostrarSugerencias(false);
     setLoadingBusqueda(true);
     setErrorBusqueda(null);
-    setRows([]);
-    setPlanchasGrupos([]);
-    clearSelection();
     try {
       const { data } = await api.get('/oc/buscar-material', { params: { q } });
       const equiposMap = new Map();
@@ -567,6 +597,8 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
             mat_o_caract,
             cantidad: cantidadFinal,
             unidad: g.unidad,
+            largo_total_mm: g.largo_total_mm,
+            largo_tira_mm: g.largo_tira_mm,
             estado: g.estado ?? "Sin cotizar",
             ops: cantidadFinal > 0 ? g.ids_pending.map(id => ({ table: "pmt", id })) : [],
             opsInfo: g.ids_all.length > 0 ? g.ids_all.map(id => ({ table: "pmt", id })) : undefined,
@@ -724,12 +756,25 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
     }
   };
 
+  useEffect(() => {
+    if (modoSeleccion === 'material' && rows.length > 0) {
+      setRowsMaterial(prev => {
+        const existingKeys = new Set(prev.map(r => r.key));
+        const nuevas = rows.filter(r => !existingKeys.has(r.key));
+        return nuevas.length > 0 ? [...prev, ...nuevas] : prev;
+      });
+      setRows([]); 
+    }
+  }, [rows, modoSeleccion]);
+
   const limpiar = () => {
     setRows([]);
     setCubicacion([]);
     setPlanchasGrupos([]);
     setError(null);
     clearSelection();
+    clearSelectionMaterial();
+    setRowsMaterial([]);
     setBusquedaMaterialActiva('');
     setSugerencias([]);
     setMostrarSugerencias(false);
@@ -753,7 +798,7 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
   }, [combinaciones, loading]);
 
 
-  const canExport = selectedKeys.size > 0 || planchasGrupos.some((p) => p.incluir);
+  const canExport = selectedKeys.size > 0 || selectedKeysMaterial.size > 0 || planchasGrupos.some((p) => p.incluir);
 
   const esBusquedaPlancha = modoSeleccion === 'material' && busquedaMaterialActiva && /(^PL\s*\d+|^PLANCHA)/i.test(busquedaMaterialActiva);
   const planchasAMostrar = useMemo(() => {
@@ -785,7 +830,7 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
               </button>
               <button
                 className={`btn btn-sm ${modoSeleccion === 'material' ? 'btn-primary' : 'btn-outline-primary'}`}
-                onClick={() => { setModoSeleccion('material'); setRows([]); setPlanchasGrupos([]); clearSelection(); setBusquedaMaterialActiva(''); }}
+                onClick={() => { setModoSeleccion('material'); setRows([]); setPlanchasGrupos([]); clearSelection(); }}
               >
                 <i className="bi bi-search me-1"></i>Material
               </button>
@@ -826,7 +871,7 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
                         {loadingBusqueda ? <><span className="spinner-border spinner-border-sm me-1" />Buscando...</> : <><i className="bi bi-search me-1" />Buscar</>}
                       </button>
                       {(busquedaMaterialActiva || terminoBusqueda) && (
-                        <button className="btn btn-outline-secondary btn-sm" onClick={() => { setTerminoBusqueda(''); setBusquedaMaterialActiva(''); setSugerencias([]); setMostrarSugerencias(false); setRows([]); setPlanchasGrupos([]); clearSelection(); setErrorBusqueda(null); }}>
+                        <button className="btn btn-outline-secondary btn-sm" onClick={() => { setTerminoBusqueda(''); setBusquedaMaterialActiva(''); setSugerencias([]); setMostrarSugerencias(false); setRowsMaterial([]); clearSelectionMaterial(); setErrorBusqueda(null); }}>
                           Limpiar
                         </button>
                       )}
@@ -906,21 +951,77 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
             </div>
           )}
 
-            {mostrarTablaNormal && (
+            {mostrarTablaNormal && (<>
+            {modoSeleccion === 'material' && resumenSeleccionMaterial.length > 0 && (
+              <div className="card border-success mb-3" style={{ fontSize: '0.82rem' }}>
+                <div className="card-header bg-success text-white py-2 d-flex justify-content-between align-items-center">
+                  <strong><i className="bi bi-calculator me-1" />Resumen de selección ({selectedKeysMaterial.size} ítem{selectedKeysMaterial.size !== 1 ? 's' : ''})</strong>
+                  <span className="small opacity-75">Se actualiza al seleccionar/deseleccionar filas</span>
+                </div>
+                <div className="card-body p-0">
+                  <table className="table table-sm mb-0">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Material / Características</th>
+                        <th className="text-end" style={{ width: '120px' }}>Total necesario</th>
+                        <th className="text-center" style={{ width: '130px' }}>Barras / Unidades</th>
+                        <th className="text-end" style={{ width: '80px' }}>Unidad</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {resumenSeleccionMaterial.map((g, i) => (
+                        <tr key={i}>
+                          <td>{g.mat_o_caract}</td>
+                          <td className="text-end text-muted">
+                            {g.esBarraF ? `${g.metrosTotales} m` : '—'}
+                          </td>
+                          <td className="text-center">
+                            {g.esBarraF ? (
+                              <strong className="text-success" style={{ fontSize: '0.9rem' }}>
+                                {g.barrasConsolidadas}
+                              </strong>
+                            ) : (
+                              <strong className="text-primary">{g.cantidad_sum}</strong>
+                            )}
+                          </td>
+                          <td className="text-end text-muted">{g.unidad}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    {resumenSeleccionMaterial.filter(g => g.esBarraF).length > 1 && (
+                      <tfoot className="table-success">
+                        <tr>
+                          <td colSpan={2} className="text-end fw-semibold">Total barras de 6m:</td>
+                          <td className="text-center">
+                            <strong style={{ fontSize: '1rem' }}>
+                              {resumenSeleccionMaterial.filter(g => g.esBarraF).reduce((s, g) => s + g.barrasConsolidadas, 0)}
+                            </strong>
+                          </td>
+                          <td className="text-muted">barra 6m</td>
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
+              </div>
+            )}
+
             <TablaCotizaciones
-              loading={estaCargando}
+              loading={estaCargando || loadingBusqueda}
               cubicacion={cubicacion}
-              rows={rows}
-              selectedKeys={selectedKeys}
-              onAddKeys={addKeys}
-              onRemoveKeys={removeKeys}
-              onClear={clearSelection}
+              rows={modoSeleccion === 'material' ? rowsMaterial : rows}
+              selectedKeys={modoSeleccion === 'material' ? selectedKeysMaterial : selectedKeys}
+              onAddKeys={modoSeleccion === 'material' ? addKeysMaterial : addKeys}
+              onRemoveKeys={modoSeleccion === 'material' ? removeKeysMaterial : removeKeys}
+              onClear={modoSeleccion === 'material' ? clearSelectionMaterial : clearSelection}
               filtroEstado={filtroEstado}
               onSetFiltroEstado={setFiltroEstado}
               busquedaDefault={modoSeleccion === 'material' ? busquedaMaterialActiva : ''}
               modoSeleccion={modoSeleccion}
+              materialesLockeados={modoSeleccion === 'ot_equipo' ? materialesLockeados : new Set()}
+              selectedKeysMaterial={selectedKeysMaterial}
             />
-          )}
+          </>)}
 
           {mostrarTablaPlanchas && (
             <TablaPlanchasCotizacion
@@ -943,7 +1044,6 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
               </button>
             </div>
   
-          {/* ¡AQUÍ ESTÁN LOS CIERRES QUE FALTABAN PARA LA TARJETA BLANCA! */}
           </div> 
         </div>
       </div>
