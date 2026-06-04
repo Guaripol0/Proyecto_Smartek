@@ -36,7 +36,8 @@ const ListadoMaterial = () => {
 
   const breadcrumbMap =
     esTaller ? {
-      listado_taller_pmt: 'Listado Taller - PMT'
+      listado_taller_pmt: 'Listado Taller - PMT',
+      listado_taller_mh: 'Control Avance PMT - M&H',
     } :
       esIngenieria ? { registro: 'Registro de Material', } :
         {
@@ -53,7 +54,7 @@ const ListadoMaterial = () => {
 
   const [estadoTallerPMT, setEstadoTallerPMT] = useState(
     esTaller
-      ? { sierra1: crearSierraBase(), sierra2: crearSierraBase() }
+      ? { sierra1: crearSierraBase(), sierra2: crearSierraBase(), CNC: crearSierraBase() }
       : { sierra1: crearSierraBase(), sierra2: crearSierraBase(), CNC: crearSierraBase() }
   );
 

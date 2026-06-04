@@ -91,7 +91,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
     return true;
   };
 
-  const mapTrabajosToEstado = (trabajos) => {
+  const mapTrabajosToEstado = (trabajos, equiposMap = {}) => {
     const base = { sierra1: crearBase(), sierra2: crearBase(), CNC: crearBase() };
     const seen = new Set();
   
@@ -103,11 +103,23 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
       if (seen.has(area)) continue;
       seen.add(area);
   
-      const combos = (pack.items || []).map(it => ({
-        ot: { value: it.ot_id, label: `OT ${it.ot ?? it.ot_id}` },
-        equipo: { value: it.equipo_id, label: `Equipo ${it.equipo_id}` },
-        conjuntos: it.todos_conjuntos ? null : { value: it.conjunto, label: it.conjunto }
-      }));
+      const combos = (pack.items || []).map(it => {
+        const equipoReal = (equiposMap[it.ot_id] || []).find(e => e.id_equipo === it.equipo_id);
+        return {
+          ot: {
+            value: it.ot_id,
+            label: `OT ${it.nro_ot ?? it.ot ?? it.ot_id}`
+          },
+          equipo: {
+            value: it.equipo_id,
+            label: equipoReal
+              ? `${equipoReal.nro_equipo} - ${equipoReal.nombre_equipo}`
+              : (it.nro_equipo ? `${it.nro_equipo}${it.nombre_equipo ? ' - ' + it.nombre_equipo : ''}` : `Equipo ${it.equipo_id}`),
+            raw: equipoReal ?? (it.nro_equipo ? { nro_equipo: it.nro_equipo, nombre_equipo: it.nombre_equipo } : undefined)
+          },
+          conjuntos: it.todos_conjuntos ? null : { value: it.conjunto, label: it.conjunto }
+        };
+      });
   
       const ordenados = normalizeCombos(combos);
   
@@ -168,7 +180,18 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
         if (sig === lastSigRef.current) return;
         lastSigRef.current = sig;
 
-        const next = mapTrabajosToEstado(data.trabajos);
+        const otIds = [...new Set((data.trabajos || []).flatMap(t =>
+          (t.items || []).map(it => it.ot_id).filter(Boolean)
+        ))];
+        const equiposMap = {};
+        await Promise.all(otIds.map(async (otId) => {
+          try {
+            const res = await api.get(`/equipo/ot/${otId}`);
+            equiposMap[otId] = res.data || [];
+          } catch { equiposMap[otId] = []; }
+        }));
+
+        const next = mapTrabajosToEstado(data.trabajos, equiposMap);
         setEstadoTallerPMT(prev => {
           const isFreshState = (combos) =>
             combos.length === 1 && !combos[0]?.ot && !combos[0]?.equipo;
@@ -215,12 +238,26 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
           return;
         }
         lastSigRef.current = sig;
-        const next = mapTrabajosToEstado(data.trabajos);
+
+        const otIds = [...new Set((data.trabajos || []).flatMap(t =>
+          (t.items || []).map(it => it.ot_id).filter(Boolean)
+        ))];
+        const equiposMap = {};
+        await Promise.all(otIds.map(async (otId) => {
+          try {
+            const res = await api.get(`/equipo/ot/${otId}`);
+            equiposMap[otId] = res.data || [];
+          } catch { equiposMap[otId] = []; }
+        }));
+
+        const next = mapTrabajosToEstado(data.trabajos, equiposMap);
 
         setEstadoTallerPMT(prev => {
           let changed = false;
           const out = { ...prev };
+          const equiposPorOtActualizado = { ...prev };
           for (const key of Object.keys(next)) {
+            if (key === 'CNC') continue; 
             const prevComb = prev[key]?.combinaciones ?? [];
             const nextComb = next[key]?.combinaciones ?? [];
             if (!sameCombos(prevComb, nextComb)) {
@@ -230,6 +267,25 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
           }
           return changed ? out : prev;
         });
+
+        setEstadoTallerPMT(prev => {
+          const out = { ...prev };
+          let changed = false;
+          for (const [otId, equipos] of Object.entries(equiposMap)) {
+            const otIdNum = Number(otId);
+            for (const key of ['sierra1', 'sierra2']) {
+              if (!(out[key]?.equiposPorOt?.[otIdNum])) {
+                out[key] = {
+                  ...out[key],
+                  equiposPorOt: { ...out[key]?.equiposPorOt, [otIdNum]: equipos }
+                };
+                changed = true;
+              }
+            }
+          }
+          return changed ? out : prev;
+        });
+
       } finally {
         if (!stopped) setAsignLoaded(true);
       }
@@ -258,12 +314,25 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
         const sig = signTrabajos(data.trabajos);
         if (sig === lastSigRef.current) return;
         lastSigRef.current = sig;
-        const next = mapTrabajosToEstado(data.trabajos);
+
+        const otIds = [...new Set((data.trabajos || []).flatMap(t =>
+          (t.items || []).map(it => it.ot_id).filter(Boolean)
+        ))];
+        const equiposMap = {};
+        await Promise.all(otIds.map(async (otId) => {
+          try {
+            const res = await api.get(`/equipo/ot/${otId}`);
+            equiposMap[otId] = res.data || [];
+          } catch { equiposMap[otId] = []; }
+        }));
+
+        const next = mapTrabajosToEstado(data.trabajos, equiposMap);
 
         setEstadoTallerPMT(prev => {
           let changed = false;
           const out = { ...prev };
           for (const key of Object.keys(next)) {
+            if (key === 'CNC') continue; 
             const prevComb = prev[key]?.combinaciones ?? [];
             const nextComb = next[key]?.combinaciones ?? [];
             if (!sameCombos(prevComb, nextComb)) {
@@ -542,16 +611,14 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
                     </button>
                   </li>
                 ))}
-                {!esTaller && (
-                  <li className="nav-item">
+                <li className="nav-item">
                     <button
                       className={`nav-link ${pestanaActiva === 'CNC' ? 'active' : ""}`}
                       onClick={() => setPestanaActiva('CNC')}
                     >
                       CNC
                     </button>
-                  </li>
-                )}
+                </li>              
               </ul>
 
               {pestanaActiva !== "CNC" && (
@@ -590,7 +657,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
                 />
               )}
 
-              {!esTaller && pestanaActiva === 'CNC' && (
+              {pestanaActiva === 'CNC' && sierraState.CNC && (
                 <CNC
                   combinaciones={sierraState.CNC.combinaciones}
                   setCombinaciones={val => updateCampoCNC("combinaciones", val)}
@@ -616,7 +683,7 @@ const ListadoTaller = ({ subSeccionTaller, estadoTallerPMT, setEstadoTallerPMT }
             </>
           )}
 
-          {subSeccionTaller === 'mh' && esSupervisor && (
+          {subSeccionTaller === 'mh' && (
             <Pmt_MH />
           )}
         </div>

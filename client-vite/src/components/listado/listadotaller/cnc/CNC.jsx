@@ -258,71 +258,53 @@ const CNC = ({
       </div>
 
       <div className="rounded-bottom mt-3">
-        {esTaller ? (
-          <div className="p-3 bg-light border rounded">
+        <>
+          {combinaciones.map((combo, index) => (
+            <SelectTriple
+              key={index}
+              index={index}
+              ot={combo.ot}
+              equipo={combo.equipo}
+              opcionesOt={opcionesOt}
+              opcionesEquipo={combo.ot ? obtenerOpcionesEquipoFiltradas(index, combo.ot.value) : []}
+              onChangeOt={handleOtChange}
+              onChangeEquipo={handleEquipoChange}
+              onAgregar={index === 0 ? agregarFila : undefined}
+              onEliminar={index !== 0 ? eliminarFila : undefined}
+              mostrarAgregar={index === 0}
+              conjuntos={combo.conjuntos}
+              opcionesConjunto={opcionesConjuntoPorFila[index] || []}
+              onChangeConjunto={handleConjuntoChange}
+            />
+          ))}
+          
+          <div className="align-items-center mb-2">
+            <button
+              className="btn btn-success btn-sm"
+              disabled={!haySeleccionValida}
+              onClick={() => {
+                setTrabajoDefinido(true);
+                obtenerPMTData();
+              }}
+            >
+              Definir Trabajo
+            </button>
+          </div>
+
+          <div className="p-3 bg-light border rounder">
             {trabajoDefinido ? (
               <TablaCNC
                 pmtData={localRows}
                 onLocalUpdate={(id, cortado, listo) =>
-                  setLocalRows(prev => prev.map(r => (r.id_pmt === id ? { ...r, cortado, listo } : r)))
+                  setLocalRows(prev => prev.map(r => r.id_pmt === id ? { ...r, cortado, listo } : r))
                 }
-                esTaller
+                esTaller={false}
               />
             ) : (
-              <div className="text-muted mb-3">
-                No tiene trabajo definido. Comuníquese con el supervisor.
-              </div>
+              <span className="text-muted">Defina OTs y equipos para el trabajo</span>
             )}
           </div>
-        ) : (
-          <>
-            {combinaciones.map((combo, index) => (
-              <SelectTriple
-                key={index}
-                index={index}
-                ot={combo.ot}
-                equipo={combo.equipo}
-                opcionesOt={opcionesOt}
-                opcionesEquipo={combo.ot ? obtenerOpcionesEquipoFiltradas(index, combo.ot.value) : []}
-                onChangeOt={handleOtChange}
-                onChangeEquipo={handleEquipoChange}
-                onAgregar={index === 0 ? agregarFila : undefined}
-                onEliminar={index !== 0 ? eliminarFila : undefined}
-                mostrarAgregar={index === 0}
-                conjuntos={combo.conjuntos}
-                opcionesConjunto={opcionesConjuntoPorFila[index] || []}
-                onChangeConjunto={handleConjuntoChange}
-              />
-            ))}
-
-            <div className="align-items-center mb-2">
-              <button
-                className="btn btn-success btn-sm"
-                disabled={!haySeleccionValida}
-                onClick={() => {
-                  setTrabajoDefinido(true);
-                  obtenerPMTData();
-                }}
-              >
-                Definir Trabajo
-              </button>
-            </div>
-
-            <div className="p-3 bg-light border rounder">
-              {trabajoDefinido ? (
-                <TablaCNC
-                  pmtData={localRows}
-                  onLocalUpdate={(id, cortado, listo) =>
-                    setLocalRows(prev => prev.map(r => r.id_pmt === id ? { ...r, cortado, listo } : r))
-                  }
-                  esTaller={false}
-                />
-              ) : (
-                <span className="text-muted">Defina OTs y equipos para el trabajo</span>
-              )}
-            </div>
           </>
-        )}
       </div>
     </div>
   );
