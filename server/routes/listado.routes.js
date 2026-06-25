@@ -4,6 +4,7 @@ import * as componentesController from "../controllers/listado/componentes.contr
 import * as pmtController from "../controllers/listado/pmt.controller.js";
 import * as pernosController from "../controllers/listado/pernos.controller.js";
 import * as planosController from "../controllers/listado/planos.controller.js";
+import * as ldmController from "../controllers/listado/Ldm.controller.js";
 
 const router = Router();
 
@@ -44,5 +45,9 @@ router.delete("/planos/delete/:id_plano", planosController.delete_plano);
 router.put("/planos/update/:id_plano", planosController.update_plano);
 router.get("/planos/:id_equipo/conjuntos", planosController.get_conjuntosUnicosByEquipo);
 router.put("/planos/update-estado/:id_plano", planosController.update_estado_plano);
+
+router.get("/import/validar-equipo", ldmController.validar_equipo_ldm);
+router.post("/import/ldm",           ldmController.import_ldm);
+router.get("/arbol/:id_equipo",      ldmController.get_arbol_equipo);
 
 export default router;
