@@ -18,6 +18,7 @@ import TablaElectrico from './electrico/TablaElectrico'
 import TablaPMT from './pmt/TablaPMT'
 import TablaPernos from './pernos/TablaPernos'
 import TablaPlanos from './planos/TablaPlanos'
+import ImportarLDM, { TreeNode } from './listadoexcel/Importarldm';
 import '../../css/Tables.css';
 import '../../css/Forms.css';
 
@@ -25,7 +26,7 @@ import '../../css/Forms.css';
 const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
   const [otsDisponibles, setOtsDisponibles] = useState([]);
   const [equiposDisponibles, setEquiposDisponibles] = useState([]);
-  const [pestanaActiva, setPestanaActiva] = useState("componentes");
+  const [pestanaActiva, setPestanaActiva] = useState("ldm");
   const [masivo, setMasivo] = useState(false);
   const [registrando, setRegistrando] = useState(false);
   const [registros, setRegistros] = useState([]);
@@ -38,6 +39,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
   const [pmtTodos, setPmtTodos] = useState([]);
   const [pernosTodos, setPernosTodos] = useState([]);
   const [planosTodos, setPlanosTodos] = useState([]);
+  const [arbolEquipo, setArbolEquipo] = useState(null);
 
   const acciones =
     pestanaActiva === "componentes"
@@ -292,15 +294,28 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
   const onRefreshData = useCallback(() => {
     fetchData();
     fetchConjuntos();
-  }, [fetchData, fetchConjuntos]);
+    if (estadoRegistro.equipoSeleccionado) {
+      api.get(`/listado/arbol/${estadoRegistro.equipoSeleccionado.id_equipo}`)
+        .then(res => setArbolEquipo(res.data))
+        .catch(() => {});
+    }
+  }, [fetchData, fetchConjuntos, estadoRegistro.equipoSeleccionado]);
 
   const tabLabels = {
+    ldm: '🌳 Árbol',
     componentes: 'Componentes',
     electrico: 'Eléctrico',
     pmt: 'PMT',
     pernos: 'Pernos',
-    planos: 'Planos'
+    planos: 'Planos',
   };
+
+  useEffect(() => {
+    if (!estadoRegistro.equipoSeleccionado) { setArbolEquipo(null); return; }
+    api.get(`/listado/arbol/${estadoRegistro.equipoSeleccionado.id_equipo}`)
+      .then(res => setArbolEquipo(res.data))
+      .catch(() => setArbolEquipo(null));
+  }, [estadoRegistro.equipoSeleccionado]);
 
   return (
     <div className="container-fluid py-3">
@@ -394,8 +409,10 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
             </div>
           </div>
 
+          <ImportarLDM onImportSuccess={onRefreshData}/>
+
           <ul className="nav nav-tabs">
-            {['componentes', 'electrico', 'pmt', 'pernos', 'planos'].map((key) => (
+            {[ 'ldm', 'componentes', 'electrico', 'pmt', 'pernos', 'planos'].map((key) => (
               <li className="nav-item" key={key}>
                 <button
                   className={`nav-link ${pestanaActiva === key ? "active" : ""}`}
@@ -424,34 +441,68 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
           )}
         </div>
 
-        <div className="card-footer text-muted">
-          <AccionesListado
-            masivo={masivo}
-            registrar={async () => {
-              setRegistrando(true);
-              try {
-                await acciones.registrar({
-                  registros,
-                  equipoSeleccionado: estadoRegistro.equipoSeleccionado,
-                  setRegistros,
-                  setMasivo,
-                  onRegistroExitoso: onRefreshData
-                });
-              } finally {
-                setRegistrando(false);
-              }
-            }}
-            registros={registros}
-            setMasivo={setMasivo}
-            setRegistros={setRegistros}
-            registroVacio={acciones.registroVacio}
-            otSeleccionada={estadoRegistro.otSeleccionada}
-            equipoSeleccionado={estadoRegistro.equipoSeleccionado}
-            registrando={registrando}
-          />
-        </div>
+        {/* Footer con acciones de registro — solo en pestañas que no son LDM */}
+        {pestanaActiva !== "ldm" && (
+          <div className="card-footer text-muted">
+            <AccionesListado
+              masivo={masivo}
+              registrar={async () => {
+                setRegistrando(true);
+                try {
+                  await acciones.registrar({
+                    registros,
+                    equipoSeleccionado: estadoRegistro.equipoSeleccionado,
+                    setRegistros,
+                    setMasivo,
+                    onRegistroExitoso: onRefreshData
+                  });
+                } finally {
+                  setRegistrando(false);
+                }
+              }}
+              registros={registros}
+              setMasivo={setMasivo}
+              setRegistros={setRegistros}
+              registroVacio={acciones.registroVacio}
+              otSeleccionada={estadoRegistro.otSeleccionada}
+              equipoSeleccionado={estadoRegistro.equipoSeleccionado}
+              registrando={registrando}
+            />
+          </div>
+        )}
 
-        {estadoRegistro.equipoSeleccionado ? (
+        {/* Pestaña LDM: árbol del equipo */}
+        {pestanaActiva === "ldm" && estadoRegistro.equipoSeleccionado && (
+          <div className="px-3 py-3">
+            {!arbolEquipo?.arbol ? (
+              <div className="text-center my-4 text-muted">
+                <i className="bi bi-tree fs-3 d-block mb-2"></i>
+                <p className="mb-1">Este equipo no tiene un árbol LDM importado aún.</p>
+                <p style={{ fontSize: '0.85rem' }}>
+                  Usa el botón <strong>Importar LDM desde Excel</strong> para generarlo.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="d-flex align-items-center gap-2 mb-3">
+                  <span className="badge bg-success">LDM importado</span>
+                  <span className="text-muted" style={{ fontSize: '0.82rem' }}>
+                    Equipo {arbolEquipo.nro_equipo} — {arbolEquipo.nombre_equipo}
+                  </span>
+                </div>
+                <div style={{ fontFamily: 'monospace', maxHeight: '60vh', overflowY: 'auto', border: '1px solid #dee2e6', borderRadius: 6, padding: '12px 16px', background: '#fafafa' }}>
+                  <TreeNode
+                    node={{ ...arbolEquipo.arbol, label: `A0 - ${arbolEquipo.nombre_equipo}` }}
+                    depth={0}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Tablas de listado — solo en pestañas que no son LDM */}
+        {pestanaActiva !== "ldm" && estadoRegistro.equipoSeleccionado && (
           <>
             <div className="px-3 pb-2">
               <div className="row align-items-center">
@@ -471,7 +522,6 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                 </div>
               </div>
             </div>
-
             {pestanaActiva === "componentes" && (
               <TablaComponentes
                 componentesPaginados={componentesFiltrados}
@@ -508,11 +558,15 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
               />
             )}
           </>
-        ) : (
+        )}
+
+        {/* Mensaje cuando no hay equipo seleccionado — aplica a todas las pestañas */}
+        {!estadoRegistro.equipoSeleccionado && (
           <div className="text-center my-3">
             <span className="text-muted">Seleccione una OT y un Equipo para ver el listado asociado</span>
           </div>
         )}
+
       </div>
     </div>
   );

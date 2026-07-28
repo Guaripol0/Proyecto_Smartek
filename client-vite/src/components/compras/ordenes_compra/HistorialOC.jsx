@@ -477,9 +477,10 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 	const [eliminandoRecep, setEliminandoRecep] = useState(null);
 	const [eliminandoTodas, setEliminandoTodas] = useState(false);
 	
-	const [editableItems, setEditableItems] = useState([]);
 	const [saving, setSaving] = useState(false);
-	const [hasChanges, setHasChanges] = useState(false);
+	const [editandoDetalleId, setEditandoDetalleId] = useState(null);
+	const [datosEdicion, setDatosEdicion] = useState({});
+	const [eliminandoDetalleId, setEliminandoDetalleId] = useState(null);
 
 	const [detalleRecep, setDetalleRecep] = useState([]);
 	const [loadingRecep, setLoadingRecep] = useState(false);
@@ -490,6 +491,8 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 	const [obsRecep, setObsRecep] = useState("");
 	const [recepcionadoPor, setRecepcionadoPor] = useState("");
 	const [registrandoRecep, setRegistrandoRecep] = useState(false);
+	const [cantidadesRechazadas, setCantidadesRechazadas] = useState({});
+	const [motivosRechazo, setMotivosRechazo] = useState({});
 
 
 	useEffect(() => {
@@ -501,6 +504,8 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 				const inicial = {};
 				(data || []).forEach(it => { inicial[it.id_detalle] = 0; });
 				setCantidadesRecibidas(inicial);
+				setCantidadesRechazadas({...inicial});
+				setMotivosRechazo({});
 			})
 			.catch(() => Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo cargar el detalle' }))
 			.finally(() => setLoadingRecep(false));
@@ -512,29 +517,44 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 		const n = Number(val);
 		if (Number.isFinite(n) && n >= 0) setCantidadesRecibidas(prev => ({ ...prev, [id]: Math.min(n, max) }));
 	};
+	const incrementarRechazo = (id, max) => setCantidadesRechazadas(prev => ({ ...prev, [id]: Math.min((prev[id] || 0) + 1, max) }));
+	const decrementarRechazo = (id) => setCantidadesRechazadas(prev => ({ ...prev, [id]: Math.max((prev[id] || 0) - 1, 0) }));
+	const cambiarCantidadRechazo = (id, val, max) => {
+		const n = Number(val);
+		if (Number.isFinite(n) && n >= 0) setCantidadesRechazadas(prev => ({ ...prev, [id]: Math.min(n, max) }));
+	};
+	const cambiarMotivoRechazo = (id, val) => setMotivosRechazo(prev => ({ ...prev, [id]: val }));
+
 	const totalRecibiendo = Object.values(cantidadesRecibidas).reduce((s, v) => s + (Number(v) || 0), 0);
+	const totalRechazando = Object.values(cantidadesRechazadas).reduce((s, v) => s + (Number(v) || 0), 0);
 
 	const registrarRecepcion = async () => {
 		const itemsConCantidad = detalleRecep
-			.filter(it => (cantidadesRecibidas[it.id_detalle] || 0) > 0)
-			.map(it => ({
-				id_detalle: it.id_detalle,
-				fecha: fechaRecep,
-				documento: numDocumento || null,
-				tipo_documento: tipoDocumento || null,
-				obs: obsRecep || null,
-				recepcionado_por: recepcionadoPor || null,
-				cantidad: cantidadesRecibidas[it.id_detalle],
-				items: (it.items?.length > 0 && it.items[0]?.tipo)
-					? (() => {
-						const frac = it.ordenado > 0 ? cantidadesRecibidas[it.id_detalle] / it.ordenado : 1;
-						return it.items.map(i => ({ tipo: i.tipo, id_item: i.id_item, cantidad: Math.round(i.cantidad * frac) })).filter(i => i.cantidad > 0);
-					})()
-					: []
-			}));
+			.filter(it => (cantidadesRecibidas[it.id_detalle] || 0) > 0 || (cantidadesRechazadas[it.id_detalle] || 0) > 0)
+			.map(it => {
+				const cantRecibida  = cantidadesRecibidas[it.id_detalle]  || 0;
+				const cantRechazada = cantidadesRechazadas[it.id_detalle] || 0;
+				return {
+					id_detalle: it.id_detalle,
+					fecha: fechaRecep,
+					documento: numDocumento || null,
+					tipo_documento: tipoDocumento || null,
+					obs: obsRecep || null,
+					recepcionado_por: recepcionadoPor || null,
+					cantidad: cantRecibida,
+					cantidad_rechazada: cantRechazada > 0 ? cantRechazada : null,
+					motivo_rechazo: cantRechazada > 0 ? (motivosRechazo[it.id_detalle] || null) : null,
+					items: (it.items?.length > 0 && it.items[0]?.tipo && cantRecibida > 0)
+						? (() => {
+							const frac = it.ordenado > 0 ? cantRecibida / it.ordenado : 1;
+							return it.items.map(i => ({ tipo: i.tipo, id_item: i.id_item, cantidad: Math.round(i.cantidad * frac) })).filter(i => i.cantidad > 0);
+						})()
+						: []
+				};
+			});
 
 		if (itemsConCantidad.length === 0) {
-			await Swal.fire({ icon: 'warning', title: 'Sin ítems', text: 'Ingresa al menos una cantidad' });
+			await Swal.fire({ icon: 'warning', title: 'Sin ítems', text: 'Ingresa al menos una cantidad recibida o rechazada' });
 			return;
 		}
 		setRegistrandoRecep(true);
@@ -543,6 +563,7 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 			localStorage.setItem('smartek-recepciones-timestamp', Date.now().toString());
 			await Swal.fire({ icon: 'success', title: 'Recepción registrada', timer: 1800, showConfirmButton: false });
 			setTipoDocumento(""); setNumDocumento(""); setObsRecep(""); setRecepcionadoPor("");
+			setCantidadesRechazadas({}); setMotivosRechazo({});
 			if (onRecepcionEliminada) onRecepcionEliminada();
 			setTab('recepciones');
 		} catch (e) {
@@ -553,17 +574,6 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 	const fmt = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL"));
 	const fmt2 = (n) => (n == null ? "" : Number(n).toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-	useEffect(() => {
-		if (items && oc?.tipo_oc === 'importacion') {
-			setEditableItems(items.map(it => ({
-				...it,
-				cantidad_edit: it.cantidad,
-				precio_unit_edit: it.precio_unit
-			})));
-		}
-	}, [items, oc?.tipo_oc]);
-
-	const esImportacion = oc?.tipo_oc === 'importacion';
 	const esAnulada = oc?.estado === 'Anulada';
 	
 	const tieneKG = items?.some(it => it.kg_unitario != null || it.precio_kg != null);
@@ -576,54 +586,46 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 		document.body.appendChild(a); a.click(); a.remove();
 	};
 
-	const updateEditableItem = (index, field, value) => {
-		setEditableItems(prev => {
-			const updated = [...prev];
-			updated[index] = { ...updated[index], [field]: value };
-			return updated;
-		});
-		setHasChanges(true);
+	const iniciarEdicion = (it) => {
+		setEditandoDetalleId(it.id_detalle);
+		setDatosEdicion({ cantidad: it.cantidad, precio_unit: it.precio_unit });
 	};
+	const cancelarEdicion = () => { setEditandoDetalleId(null); setDatosEdicion({}); };
 
-	const guardarCambios = async () => {
+	const guardarEdicion = async (id_detalle) => {
 		setSaving(true);
 		try {
-			const itemsToUpdate = editableItems.map(it => ({
-				id_detalle: it.id_detalle,
-				cantidad: Number(it.cantidad_edit) || 0,
-				precio_unit: Number(it.precio_unit_edit) || 0
-			}));
-
-			await api.put(`/oc/${oc.id_oc}/detalle`, { items: itemsToUpdate });
-			
-			await Swal.fire({
-				icon: 'success',
-				title: 'Cambios guardados',
-				timer: 1500,
-				showConfirmButton: false
+			await api.put(`/oc/${oc.id_oc}/detalle`, {
+				items: [{ id_detalle, cantidad: Number(datosEdicion.cantidad) || 0, precio_unit: Number(datosEdicion.precio_unit) || 0 }]
 			});
-
-			setHasChanges(false);
+			setEditandoDetalleId(null); setDatosEdicion({});
 			if (onItemsUpdated) onItemsUpdated();
 		} catch (e) {
-			console.error(e);
-			Swal.fire({
-				icon: 'error',
-				title: 'Error',
-				text: 'No se pudieron guardar los cambios'
-			});
-		} finally {
-			setSaving(false);
-		}
+			Swal.fire({ icon: 'error', title: 'Error', text: e?.response?.data || 'No se pudo guardar' });
+		} finally { setSaving(false); }
 	};
 
-	const calcTotalEditable = () => {
-		return editableItems.reduce((sum, it) => {
-			const qty = Number(it.cantidad_edit) || 0;
-			const pu = Number(it.precio_unit_edit) || 0;
-			return sum + (qty * pu);
-		}, 0);
+	const eliminarDetalle = async (it) => {
+		const confirm = await Swal.fire({
+			icon: 'warning',
+			title: '¿Eliminar ítem?',
+			html: `<b>${it.mat_o_caract || it.equipo || '—'}</b><br><small class="text-muted">Los materiales asociados volverán a estado "En cotización"</small>`,
+			showCancelButton: true,
+			confirmButtonText: 'Sí, eliminar',
+			cancelButtonText: 'Cancelar',
+			confirmButtonColor: '#d33'
+		});
+		if (!confirm.isConfirmed) return;
+		setEliminandoDetalleId(it.id_detalle);
+		try {
+			await api.delete(`/oc/detalle/${it.id_detalle}`);
+			if (onItemsUpdated) onItemsUpdated();
+		} catch (e) {
+			Swal.fire({ icon: 'error', title: 'Error', text: e?.response?.data || 'No se pudo eliminar' });
+		} finally { setEliminandoDetalleId(null); }
 	};
+
+	const calcTotal = () => Math.ceil((items || []).reduce((s, it) => s + (Number(it.precio_total) || 0), 0));
 
 	const eliminarRecepcion = async (rec) => {
 		const confirm = await Swal.fire({
@@ -736,7 +738,7 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 							</li>
 							<li className="nav-item">
 								<button className={`nav-link ${tab === 'items' ? 'active' : ''}`} onClick={() => setTab('items')}>
-									Ítems {!loading && esImportacion && !esAnulada && <span className="badge bg-warning text-dark ms-1">Editable</span>}
+									Ítems {!loading && !esAnulada && <span className="badge bg-info text-dark ms-1">Editable</span>}
 								</button>
 							</li>
 							{!esAnulada && (
@@ -788,9 +790,10 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 
 								{tab === 'items' && (
 									<div className="table-compact-wrap">
-										{esImportacion && !esAnulada && (
-											<div className="alert alert-warning py-2 mb-2">
-												<small>Puede modificar cantidades y precios de esta OC de importación</small>
+										{!esAnulada && (
+											<div className="alert alert-info py-2 mb-2 d-flex align-items-center gap-2">
+												<i className="bi bi-pencil-square"></i>
+												<small>Puede editar cantidades y precios haciendo click en ✎. Al eliminar un ítem, los materiales vuelven a "En cotización".</small>
 											</div>
 										)}
 										<table className="table table-bordered table-sm table-compact">
@@ -798,115 +801,92 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 												<tr>
 													<th style={{ width: '30px' }}>#</th>
 													<th style={{ width: '12%' }}>OT/Equipo</th>
-													<th style={{ width: '300px'}}>Descripción</th>
-													<th style={{ width: '90px' }}>Unidad</th>
-													<th style={{ width: '65px' }} className="text-end">Cant.</th>
+													<th>Descripción</th>
+													<th style={{ width: '70px' }}>Unid.</th>
+													<th style={{ width: '70px' }} className="text-end">Cant.</th>
 													<th style={{ width: '65px' }} className="text-end">Recib.</th>
 													<th style={{ width: '65px' }} className="text-end">Pend.</th>
-													<th style={{ width: '80px' }} className="text-end">P.Unit</th>
-													<th style={{ width: '85px' }} className="text-end">P.Total</th>
-													{tieneKG && !esImportacion && (
+													<th style={{ width: '85px' }} className="text-end">P.Unit</th>
+													<th style={{ width: '110px', whiteSpace: 'nowrap' }} className="text-end">P.Total</th>
+													{tieneKG && (
 														<>
 															<th style={{ width: '65px' }} className="text-end">Kg/Unit</th>
 															<th style={{ width: '65px' }} className="text-end">$/Kg</th>
 														</>
 													)}
+													{!esAnulada && <th style={{ width: '60px' }} className="text-center">Acc.</th>}
 												</tr>
 											</thead>
 											<tbody>
-												{(esImportacion && !esAnulada ? editableItems : items)?.length ? 
-													(esImportacion && !esAnulada ? editableItems : items).map((it, i) => {
+												{!items?.length ? (
+													<tr><td colSpan={tieneKG ? 12 : 10} className="text-center">Sin ítems</td></tr>
+												) : items.map((it, i) => {
 													const otEq = [it.ot, it.equipo].filter(Boolean).join(" / ");
 													const desc = `${it.categoria ? it.categoria + " " : ""}${it.mat_o_caract || ""}`.trim();
-													
-													if (esImportacion && !esAnulada) {
-														const qty = Number(it.cantidad_edit) || 0;
-														const pu = Number(it.precio_unit_edit) || 0;
-														const pt = qty * pu;
-														
-														return (
-															<tr key={it.id_detalle || i}>
-																<td>{i + 1}</td>
-																<td>{otEq}</td>
-																<td>{desc}</td>
-																<td>{it.unidad}</td>
-																<td className="text-end">
-																	<input
-																		type="number"
-																		className="form-control form-control-sm text-end"
-																		style={{ padding: '2px 4px', fontSize: '0.75rem' }}
-																		value={it.cantidad_edit}
-																		onChange={(e) => updateEditableItem(i, 'cantidad_edit', e.target.value)}
-																		min="0"
-																	/>
+													const enEdicion = editandoDetalleId === it.id_detalle;
+													const eliminando = eliminandoDetalleId === it.id_detalle;
+													const inputStyle = { padding: '2px 4px', fontSize: '0.75rem', width: '100%' };
+													return (
+														<tr key={it.id_detalle || i} className={enEdicion ? 'table-warning' : ''}>
+															<td>{i + 1}</td>
+															<td><small>{otEq || "—"}</small></td>
+															<td>{desc}</td>
+															<td>{it.unidad}</td>
+															<td className="text-end">
+																{enEdicion
+																	? <input type="number" className="form-control form-control-sm text-end" style={inputStyle} value={datosEdicion.cantidad} onChange={e => setDatosEdicion(p => ({ ...p, cantidad: e.target.value }))} min="0" />
+																	: fmt(it.cantidad)}
+															</td>
+															<td className="text-end">{fmt(it.recepcionado)}</td>
+															<td className="text-end">{fmt(it.pendiente)}</td>
+															<td className="text-end">
+																{enEdicion
+																	? <input type="number" className="form-control form-control-sm text-end" style={inputStyle} value={datosEdicion.precio_unit} onChange={e => setDatosEdicion(p => ({ ...p, precio_unit: e.target.value }))} min="0" />
+																	: `$${fmt(it.precio_unit)}`}
+															</td>
+															<td className="text-end">
+																{enEdicion
+																	? `$${fmt(Math.ceil((Number(datosEdicion.cantidad) || 0) * (Number(datosEdicion.precio_unit) || 0)))}`
+																	: `$${fmt(Math.ceil(it.precio_total))}`}
+															</td>
+															{tieneKG && (
+																<>
+																	<td className="text-end">{it.kg_unitario != null ? fmt2(it.kg_unitario) : "—"}</td>
+																	<td className="text-end">{it.precio_kg != null ? fmt(Math.ceil(it.precio_kg)) : "—"}</td>
+																</>
+															)}
+															{!esAnulada && (
+																<td className="text-center">
+																	{enEdicion ? (
+																		<div className="btn-group-h">
+																			<button className="btn btn-success btn-sm btn-icon" onClick={() => guardarEdicion(it.id_detalle)} disabled={saving} title="Guardar">
+																				{saving ? <span className="spinner-border spinner-border-sm" /> : '✓'}
+																			</button>
+																			<button className="btn btn-secondary btn-sm btn-icon" onClick={cancelarEdicion} disabled={saving} title="Cancelar">✕</button>
+																		</div>
+																	) : (
+																		<div className="btn-group-h">
+																			<button className="btn btn-info btn-sm btn-icon" onClick={() => iniciarEdicion(it)} disabled={editandoDetalleId !== null || eliminando} title="Editar">✎</button>
+																			<button className="btn btn-danger btn-sm btn-icon" onClick={() => eliminarDetalle(it)} disabled={editandoDetalleId !== null || eliminando} title="Eliminar">
+																				{eliminando ? <span className="spinner-border spinner-border-sm" /> : '🗑'}
+																			</button>
+																		</div>
+																	)}
 																</td>
-																<td className="text-end">{fmt(it.recepcionado)}</td>
-																<td className="text-end">{fmt(Math.max(0, qty - (it.recepcionado || 0)))}</td>
-																<td className="text-end">
-																	<input
-																		type="number"
-																		className="form-control form-control-sm text-end"
-																		style={{ padding: '2px 4px', fontSize: '0.75rem' }}
-																		value={it.precio_unit_edit}
-																		onChange={(e) => updateEditableItem(i, 'precio_unit_edit', e.target.value)}
-																		min="0"
-																	/>
-																</td>
-																<td className="text-end"><strong>{fmt(pt)}</strong></td>
-															</tr>
-														);
-													} else {
-														return (
-															<tr key={it.id_detalle || i}>
-																<td>{i + 1}</td>
-																<td>{otEq}</td>
-																<td>{desc}</td>
-																<td>{it.unidad}</td>
-																<td className="text-end">{fmt(it.cantidad)}</td>
-																<td className="text-end">{fmt(it.recepcionado)}</td>
-																<td className="text-end">{fmt(it.pendiente)}</td>
-																<td className="text-end">${fmt(it.precio_unit)}</td>
-																<td className="text-end">${fmt(it.precio_total)}</td>
-																{tieneKG && !esImportacion && (
-																	<>
-																		<td className="text-end">{it.kg_unitario != null ? fmt2(it.kg_unitario) : "—"}</td>
-																		<td className="text-end">{it.precio_kg != null ? fmt(Math.ceil(it.precio_kg)) : "—"}</td>
-																	</>
-																)}
-															</tr>
-														);
-													}
-												}) : (
-													<tr>
-														<td colSpan={tieneKG && !esImportacion ? 11 : 9} className="text-center">Sin ítems</td>
-													</tr>
-												)}
+															)}
+														</tr>
+													);
+												})}
 											</tbody>
-											{esImportacion && !esAnulada && editableItems.length > 0 && (
-												<tfoot>
-													<tr>
-														<td colSpan="8" className="text-end"><strong>Total:</strong></td>
-														<td className="text-end"><strong>{fmt(calcTotalEditable())}</strong></td>
-													</tr>
-												</tfoot>
-											)}
+											<tfoot>
+												<tr>
+													<td colSpan={8} className="text-end"><strong>Total:</strong></td>
+													<td className="text-end" style={{ whiteSpace: 'nowrap' }}><strong>${fmt(calcTotal())}</strong></td>
+													{tieneKG && <td colSpan={2}></td>}
+													{!esAnulada && <td></td>}
+												</tr>
+											</tfoot>
 										</table>
-										
-										{esImportacion && !esAnulada && (
-											<div className="d-flex justify-content-end mt-2">
-												<button
-													className="btn btn-success btn-sm"
-													onClick={guardarCambios}
-													disabled={saving || !hasChanges}
-												>
-													{saving ? (
-														<><span className="spinner-border spinner-border-sm me-1"></span>Guardando...</>
-													) : (
-														<>Guardar cambios</>
-													)}
-												</button>
-											</div>
-										)}
 									</div>
 								)}
 
@@ -945,9 +925,9 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 												<table className="table table-bordered table-sm table-compact">
 													<thead>
 														<tr>
-															<th style={{ width: '75px' }}>Fecha</th>
+															<th style={{ width: '85px' }}>Fecha</th>
 															<th>Ítem</th>
-															<th style={{ width: '70px' }} className="text-center">Cant.</th>
+															<th style={{ width: '70px' }} className="text-center">Recibido / Rechazado</th>
 															<th style={{ width: '14%' }}>Documento</th>
 															<th style={{ width: '14%' }}>Recepcionado por</th>
 															<th>Observaciones</th>
@@ -967,7 +947,9 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 																	</small>
 																</td>
 																<td className="text-center">
-																	<span className="badge bg-success">{Math.round(rec.cantidad_recibida)}</span>
+																	{rec.cantidad_recibida > 0 && <span className="badge bg-success me-1">{Math.round(rec.cantidad_recibida)}</span>}
+																	{rec.cantidad_rechazada > 0 && <span className="badge bg-danger">{Math.round(rec.cantidad_rechazada)}</span>}
+																	{!rec.cantidad_recibida && !rec.cantidad_rechazada && <span className="text-muted">—</span>}
 																</td>
 																<td>
 																	{rec.tipo_documento ? (
@@ -981,7 +963,13 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 																</td>
 																<td>{rec.recepcionado_por || <span className="text-muted">—</span>}</td>
 																<td>
-																	<small>{rec.obs || <span className="text-muted">—</span>}</small>
+																	{rec.obs && <small className="d-block">{rec.obs}</small>}
+																	{rec.motivo_rechazo && (
+																		<small className="d-block text-danger">
+																			<i className="bi bi-x-circle me-1"></i>Rechazo: {rec.motivo_rechazo}
+																		</small>
+																	)}
+																	{!rec.obs && !rec.motivo_rechazo && <span className="text-muted">—</span>}
 																</td>
 																{!esAnulada && (
 																	<td className="text-center">
@@ -1048,11 +1036,13 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 															<tr>
 																<th>OT/Equipo</th>
 																<th>Descripción</th>
-																<th style={{ width: '55px' }}>Unid.</th>
+																<th style={{ width: '70px' }}>Unid.</th>
 																<th style={{ width: '60px' }} className="text-center">Pedido</th>
 																<th style={{ width: '60px' }} className="text-center">Recib.</th>
 																<th style={{ width: '60px' }} className="text-center">Pend.</th>
-																<th style={{ width: '110px' }} className="text-center">Recibiendo</th>
+																<th style={{ width: '110px' }} className="text-center">Cant. a recibir</th>
+																<th style={{ width: '110px' }} className="text-center text-danger">Cant. rechazada</th>
+																<th style={{ width: '150px' }}>Motivo rechazo</th>
 															</tr>
 														</thead>
 														<tbody>
@@ -1086,6 +1076,31 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 																				</button>
 																			</div>
 																		</td>
+																		<td>
+																			<div className="btn-group-h">
+																				<button className="btn btn-outline-danger btn-sm btn-icon" onClick={() => decrementarRechazo(it.id_detalle)} disabled={(cantidadesRechazadas[it.id_detalle] || 0) <= 0}>
+																					<i className="bi bi-dash"></i>
+																				</button>
+																				<input type="number" className="form-control form-control-sm text-center" style={{ width: '46px', padding: '2px' }}
+																					min={0} max={pendiente} value={cantidadesRechazadas[it.id_detalle] || 0}
+																					onChange={e => cambiarCantidadRechazo(it.id_detalle, e.target.value, pendiente)} />
+																				<button className="btn btn-outline-danger btn-sm btn-icon" onClick={() => incrementarRechazo(it.id_detalle, pendiente)} disabled={(cantidadesRechazadas[it.id_detalle] || 0) >= pendiente}>
+																					<i className="bi bi-plus"></i>
+																				</button>
+																			</div>
+																		</td>
+																		<td>
+																			{(cantidadesRechazadas[it.id_detalle] || 0) > 0 && (
+																				<input
+																					type="text"
+																					className="form-control form-control-sm"
+																					placeholder="Motivo del rechazo..."
+																					value={motivosRechazo[it.id_detalle] || ''}
+																					onChange={e => cambiarMotivoRechazo(it.id_detalle, e.target.value)}
+																					style={{ fontSize: '0.75rem', padding: '2px 6px' }}
+																				/>
+																			)}
+																		</td>
 																	</tr>
 																);
 															})}
@@ -1094,13 +1109,15 @@ function ModalOC({ data, onClose, loading, onItemsUpdated, onRecepcionEliminada 
 															<tr>
 																<td colSpan={6} className="text-end"><strong>Total recibiendo:</strong></td>
 																<td className="text-center"><strong className="badge bg-primary">{totalRecibiendo}</strong></td>
+																<td className="text-center">{totalRechazando > 0 && <strong className="badge bg-danger">{totalRechazando}</strong>}</td>
+																<td></td>
 															</tr>
 														</tfoot>
 													</table>
 												</div>
 
 												<div className="d-flex justify-content-end mt-2">
-													<button className="btn btn-success btn-sm" onClick={registrarRecepcion} disabled={registrandoRecep || totalRecibiendo === 0}>
+													<button className="btn btn-success btn-sm" onClick={registrarRecepcion} disabled={registrandoRecep || (totalRecibiendo === 0 && totalRechazando === 0)}>
 														{registrandoRecep ? <><span className="spinner-border spinner-border-sm me-1"></span>Registrando...</> : "Registrar Recepción"}
 													</button>
 												</div>

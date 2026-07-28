@@ -47,6 +47,18 @@ const TablaPlanchasCotizacion = ({
       })
     : planchasGrupos;
 
+    const elegibles = gruposFiltrados.filter(g => {
+      const ep = g.estado || estadoPlanchasByEsp[g.espesor_label] || 'Sin cotizar';
+      return ep.trim().toLowerCase() === "sin cotizar";
+    });
+    
+    const allElegiblesSelected = elegibles.length > 0 && elegibles.every(g => g.incluir);
+    const cantSeleccionados = planchasGrupos.filter(p => p.incluir).length;
+  
+    const seleccionarVisibles = () => setPlanchasGrupos(prev => prev.map(p => elegibles.includes(p) ? { ...p, incluir: true } : p));
+    const quitarVisibles = () => setPlanchasGrupos(prev => prev.map(p => gruposFiltrados.includes(p) ? { ...p, incluir: false } : p));
+    const limpiar = () => setPlanchasGrupos(prev => prev.map(p => ({ ...p, incluir: false })));
+
   return (
     <div className="mt-4">
       <h6 className="mb-2">
@@ -57,11 +69,33 @@ const TablaPlanchasCotizacion = ({
           </span>
         )}
       </h6>
+
+      <div className="d-flex flex-wrap gap-2 align-items-center mb-2">
+        <button className="btn btn-outline-primary btn-sm" onClick={seleccionarVisibles} disabled={elegibles.length === 0}>
+          Seleccionar visibles ({elegibles.length})
+        </button>
+        <button className="btn btn-outline-secondary btn-sm" onClick={quitarVisibles} disabled={gruposFiltrados.length === 0}>
+          Quitar visibles
+        </button>
+        <button className="btn btn-outline-danger btn-sm" onClick={limpiar} disabled={cantSeleccionados === 0}>
+          Limpiar ({cantSeleccionados})
+        </button>
+      </div>
+
       <div className="table-compact-wrap">
         <table className="table table-bordered table-sm table-compact">
           <thead>
             <tr>
-              <th style={{ width: colWidths.check }} className="text-center"></th>
+              <th style={{ width: colWidths.check }} className="text-center">
+                <input 
+                  type="checkbox" 
+                  checked={allElegiblesSelected}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setPlanchasGrupos(prev => prev.map(p => elegibles.includes(p) ? { ...p, incluir: checked } : p));
+                  }}
+                />
+              </th>              
               <th style={{ width: colWidths.ot }}>OT</th>
               <th style={{ width: colWidths.equipo }}>Equipo</th>
               <th style={{ width: colWidths.espesor }}>Espesor</th>

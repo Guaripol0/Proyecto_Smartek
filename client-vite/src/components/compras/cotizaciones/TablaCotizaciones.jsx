@@ -84,10 +84,15 @@ const TablaCotizaciones = ({
   onClear = () => {},
   filtroEstado: filtroEstadoProp = null,
   onSetFiltroEstado: onSetFiltroEstadoProp = null,
+  busquedaDefault = '',
+  modoSeleccion = 'ot_equipo',
+  materialesLockeados = new Set(),
+  selectedKeysMaterial = new Set(),
 }) => {
   const [filtroTipo, setFiltroTipo] = useState("TODOS");
   const [filtroCategoria, setFiltroCategoria] = useState("TODAS");
-  const [busqueda, setBusqueda] = useState("");
+  const [busqueda, setBusqueda] = useState(busquedaDefault);
+  useEffect(() => { setBusqueda(busquedaDefault); }, [busquedaDefault]);
   const [filtroEstadoInterno, setFiltroEstadoInterno] = useState(null);
   const filtroEstado = onSetFiltroEstadoProp !== null ? filtroEstadoProp : filtroEstadoInterno;
   const setFiltroEstado = onSetFiltroEstadoProp !== null ? onSetFiltroEstadoProp : setFiltroEstadoInterno;
@@ -95,7 +100,8 @@ const TablaCotizaciones = ({
 
   const isSinCotizar = (e = "") => String(e || "").trim().toLowerCase() === "sin cotizar";
   const getEstado = (row) => (row?.estado_compra ?? row?.estado ?? "Sin cotizar");
-  const isDisabledRow = (row) => !isSinCotizar(getEstado(row));
+  const isLockedByMaterial = (row) => materialesLockeados.has(row.mat_o_caract);
+  const isDisabledRow = (row) => !isSinCotizar(getEstado(row)) || isLockedByMaterial(row);
 
   const valoresTipo = useMemo(
     () => ["TODOS", ...Array.from(new Set(rows.map((r) => r.tipo).filter(Boolean)))],
@@ -151,22 +157,24 @@ const TablaCotizaciones = ({
 
   return (
     <div>
-      <LeyendaEstados filtroEstado={filtroEstado} onSetFiltro={setFiltroEstado} />
-
       <div className="d-flex flex-wrap gap-2 align-items-center mb-2">
-        <select className="form-select form-select-sm" style={{ width: 150 }} value={filtroTipo} onChange={onChangeTipo}>
-          {valoresTipo.map((v) => <option key={v} value={v}>{v}</option>)}
-        </select>
-        <select className="form-select form-select-sm" style={{ width: 150 }} value={filtroCategoria} onChange={onChangeCategoria}>
-          {valoresCategoria.map((v) => <option key={v} value={v}>{v}</option>)}
-        </select>
-        <input
-          className="form-control form-control-sm"
-          style={{ maxWidth: 240 }}
-          placeholder="Buscar Material/Caract…"
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-        />
+      {modoSeleccion === 'ot_equipo' && (
+          <>
+            <select className="form-select form-select-sm" style={{ width: 150 }} value={filtroTipo} onChange={onChangeTipo}>
+              {valoresTipo.map((v) => <option key={v} value={v}>{v}</option>)}
+            </select>
+            <select className="form-select form-select-sm" style={{ width: 150 }} value={filtroCategoria} onChange={onChangeCategoria}>
+              {valoresCategoria.map((v) => <option key={v} value={v}>{v}</option>)}
+            </select>
+            <input
+              className="form-control form-control-sm"
+              style={{ maxWidth: 240 }}
+              placeholder="Buscar Material/Caract…"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+            />
+          </>
+        )}
         <button className="btn btn-outline-primary btn-sm" onClick={() => onAddKeys(elegibleKeys)} disabled={elegibles.length === 0}>
           Seleccionar visibles ({elegibles.length})
         </button>
@@ -214,14 +222,15 @@ const TablaCotizaciones = ({
               const conOC = ESTADOS_CON_OC.includes(String(estadoVal || "").trim().toLowerCase()) && opsForInfo.length > 0;
 
               return (
-                <tr key={key}>
+                <tr key={key} style={isLockedByMaterial(r) ? { backgroundColor: '#f0fff4' } : undefined}>
                   <td className="text-center">
                     <input
                       type="checkbox"
-                      checked={checked}
+                      checked={checked || selectedKeysMaterial.has(key)}
                       disabled={disabled}
-                      title={disabled ? 'No seleccionable: estado ≠ "Sin cotizar"' : ""}
+                      title={isLockedByMaterial(r) ? '✓ Ya seleccionado en búsqueda por material' : (disabled ? 'No seleccionable: estado ≠ "Sin cotizar"' : "")}
                       onChange={(e) => toggleFila(key, e.target.checked)}
+                      style={isLockedByMaterial(r) ? { accentColor: '#198754' } : undefined}
                     />
                   </td>
                   <td>{r.ot}</td>

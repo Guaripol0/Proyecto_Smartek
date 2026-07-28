@@ -8,6 +8,9 @@ const Compras = () => {
   const location = useLocation();
   const [seccionActiva, setSeccionActiva] = useState("cotizaciones");
 
+  const [combinaciones, setCombinaciones] = useState([{ ot: null, equipo: null }]);
+  const [equiposPorOt, setEquiposPorOt] = useState({});
+
   useEffect(() => {
     if (location.state?.seccion) {
       setSeccionActiva(location.state.seccion);
@@ -46,8 +49,18 @@ const Compras = () => {
       </nav>
 
       <div className="mt-4">
-        {seccionActiva === "cotizaciones" && <div><Cotizaciones/></div>}
-        {seccionActiva === "ordenes_compra" && <div><OrdenesCompra/></div>}
+        {seccionActiva === "cotizaciones" && <div><Cotizaciones
+          combinaciones={combinaciones}
+          setCombinaciones={setCombinaciones}
+          equiposPorOt={equiposPorOt}
+          setEquiposPorOt={setEquiposPorOt}
+        /></div>}
+        {seccionActiva === "ordenes_compra" && <div><OrdenesCompra
+          combinaciones={combinaciones}
+          setCombinaciones={setCombinaciones}
+          equiposPorOt={equiposPorOt}
+          setEquiposPorOt={setEquiposPorOt}
+        /></div>}
         {seccionActiva === "costos_adicionales" && <div><RegistroHH/></div>}
       </div>
     </div>

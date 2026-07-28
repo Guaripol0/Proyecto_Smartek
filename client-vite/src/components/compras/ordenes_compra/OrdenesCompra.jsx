@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../../../context/api";
 import OrdenesCompraServicios from "./OrdenesCompraServicios";
 import OrdenesCompraMateriales from "./OrdenesCompraMateriales";
 import ModalProveedor from "./ModalProveedor";
 import HistorialOC from "./HistorialOC";
 
-const OrdenesCompra = () => {
+const OrdenesCompra = ({ combinaciones, setCombinaciones, equiposPorOt, setEquiposPorOt }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const [proveedores, setProveedores] = useState([]);
   const [tab, setTab] = useState("materiales");
   const [abrirOcId, setAbrirOcId] = useState(null);
@@ -15,9 +16,12 @@ const OrdenesCompra = () => {
   const [showModalProv, setShowModalProv] = useState(false);
 
   useEffect(() => {
-    if (location.state?.tab) setTab(location.state.tab);
-    if (location.state?.abrirOcId) setAbrirOcId(location.state.abrirOcId);
-  }, [location.state?.tab, location.state?.abrirOcId]);
+    if (location.state?.tab) {
+      setTab(location.state.tab);
+      if (location.state?.abrirOcId) setAbrirOcId(location.state.abrirOcId);
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state?.tab]);
 
   const cargarProveedores = async () => {
     try {
@@ -79,6 +83,10 @@ const OrdenesCompra = () => {
               proveedores={proveedores}
               onNuevoProveedor={() => setShowModalProv(true)}
               onProveedorCreado={onProveedorCreado}
+              combinaciones={combinaciones}
+              setCombinaciones={setCombinaciones}
+              equiposPorOt={equiposPorOt}
+              setEquiposPorOt={setEquiposPorOt}
             />
           )}
 
@@ -87,6 +95,10 @@ const OrdenesCompra = () => {
               proveedores={proveedores}
               onNuevoProveedor={() => setShowModalProv(true)}
               onProveedorCreado={onProveedorCreado}
+              combinaciones={combinaciones}
+              setCombinaciones={setCombinaciones}
+              equiposPorOt={equiposPorOt}
+              setEquiposPorOt={setEquiposPorOt}
             />
           )}
 

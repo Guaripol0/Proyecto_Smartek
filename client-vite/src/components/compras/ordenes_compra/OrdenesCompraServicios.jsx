@@ -44,9 +44,11 @@ const ProveedorSearch = ({ proveedores, value, onChange, placeholder = "— Sele
 	);
 };
 
-const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
+const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor, combinaciones: combinacionesProp, setCombinaciones: setCombinacionesProp, equiposPorOt: equiposPorOtProp, setEquiposPorOt: setEquiposPorOtProp }) => {
 	const [ots, setOts] = useState([]);
-	const [equiposPorOt, setEquiposPorOt] = useState({});
+	const [equiposPorOtLocal, setEquiposPorOtLocal] = useState({});
+	const equiposPorOt = equiposPorOtProp ?? equiposPorOtLocal;
+	const setEquiposPorOt = setEquiposPorOtProp ?? setEquiposPorOtLocal;
 	const [proveedorSeleccionado, setProveedorSeleccionado] = useState('');
 	const [formaPago, setFormaPago] = useState('');
 	const [dirKey, setDirKey] = useState("taller_1");
@@ -62,7 +64,41 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 	}]);
 
 	useEffect(() => { cargarOTs(); }, []);
-  
+	
+	const [itemsInicializados, setItemsInicializados] = useState(false);
+
+	useEffect(() => {
+		if (!combinacionesProp?.length) return;
+		if (itemsInicializados) return; 
+		const nuevosItems = combinacionesProp.map(combo => ({
+			ot_id: combo?.ot?.value ? String(combo.ot.value) : '',
+			ot_nombre: combo?.ot?.label || '',
+			equipo_id: combo?.equipo?.value ? String(combo.equipo.value) : '',
+			equipo_nombre: combo?.equipo?.label || '',
+			descripcion: '',
+			cantidad: 1,
+			unidad: tipoOC === 'importacion' ? 'Unidad' : 'Servicio',
+			precio_unit: '',
+			precio_total: ''
+		}));
+
+		nuevosItems.forEach(item => {
+			if (item.ot_id && !equiposPorOt[item.ot_id]) {
+				api.get(`/equipo/ot/${item.ot_id}`)
+					.then(({ data }) => {
+						setEquiposPorOt(prev => ({
+							...prev,
+							[item.ot_id]: data || []
+						}));
+					})
+					.catch(() => {});
+			}
+		});
+	
+		setItems(nuevosItems);
+		setItemsInicializados(true); 
+	}, [combinacionesProp, itemsInicializados, tipoOC]);
+	
 	const cargarOTs = async () => {
 		try {
 			const { data } = await api.get('/ot/activas');
@@ -85,6 +121,19 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 				nuevosItems[itemIndex].equipo_id = '';
 				nuevosItems[itemIndex].equipo_nombre = '';
 				setItems(nuevosItems);
+
+				if (setCombinacionesProp) {
+					setCombinacionesProp(prev => {
+						const nuevas = [...prev];
+						if (!nuevas[itemIndex]) nuevas[itemIndex] = { ot: null, equipo: null };
+						nuevas[itemIndex] = {
+							...nuevas[itemIndex],
+							ot: { value: Number(otId), label: `OT ${ot.ot}`, raw: ot },
+							equipo: null
+						};
+						return nuevas;
+					});
+				}
 			}
 		} catch (err) { console.error('Error al cargar equipos:', err); }
 	};
@@ -92,12 +141,20 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 	const getEquiposForItem = (otId) => equiposPorOt[otId] || [];
 
 	const agregarItem = () => {
-		setItems([...items, {
-			ot_id: '', ot_nombre: '', equipo_id: '', equipo_nombre: '', descripcion: '',
-			cantidad: 1, unidad: tipoOC === 'importacion' ? 'Unidad' : 'Servicio', precio_unit: '', precio_total: ''
-		}]);
+		const lastItem = items[items.length - 1];
+		const nuevoItem = {
+			ot_id: lastItem?.ot_id || '',
+			ot_nombre: lastItem?.ot_nombre || '',
+			equipo_id: lastItem?.equipo_id || '',
+			equipo_nombre: lastItem?.equipo_nombre || '',
+			descripcion: '',
+			cantidad: 1,
+			unidad: tipoOC === 'importacion' ? 'Unidad' : 'Servicio',
+			precio_unit: '',
+			precio_total: ''
+		};
+		setItems(prev => [...prev, nuevoItem]);
 	};
-
 	const eliminarItem = (index) => {
 		if (items.length === 1) return;
 		setItems(items.filter((_, i) => i !== index));
@@ -113,6 +170,18 @@ const OrdenesCompraServicios = ({ proveedores, onNuevoProveedor }) => {
 			nuevosItems[index].equipo_nombre = equipo 
 				? `${equipo.nro_equipo} - ${equipo.nombre_equipo}` 
 				: '';
+
+			if (setCombinacionesProp && equipo) {
+				setCombinacionesProp(prev => {
+					const nuevas = [...prev];
+					if (!nuevas[index]) nuevas[index] = { ot: nuevas[0]?.ot ?? null, equipo: null };
+					nuevas[index] = {
+						...nuevas[index],
+						equipo: { value: equipo.id_equipo, label: `${equipo.nro_equipo} - ${equipo.nombre_equipo}`, raw: equipo }
+					};
+					return nuevas;
+				});
+			}
 		}
 		
 		if (campo === 'cantidad' || campo === 'precio_unit') {
