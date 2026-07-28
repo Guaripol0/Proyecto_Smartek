@@ -88,7 +88,7 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
 
   const [selectedKeys, setSelectedKeys] = useState(new Set());
   const [selectedKeysMaterial, setSelectedKeysMaterial] = useState(new Set());
-  const [rowsMaterial, setRowsMaterial] = useState([]); // acumulados de búsquedas por material
+  const [rowsMaterial, setRowsMaterial] = useState([]); 
   const [filtroEstado, setFiltroEstado] = useState(null);
 
   const fetchAll = async (endpoint) => {
@@ -764,6 +764,19 @@ const Cotizaciones = ({ combinaciones: combinacionesProp, setCombinaciones: setC
         return nuevas.length > 0 ? [...prev, ...nuevas] : prev;
       });
       setRows([]); 
+    }
+  }, [rows, modoSeleccion]);
+
+
+
+  useEffect(() => {
+    if (modoSeleccion === 'material' && rows.length > 0) {
+      setRowsMaterial(prev => {
+        const existingKeys = new Set(prev.map(r => r.key));
+        const nuevas = rows.filter(r => !existingKeys.has(r.key));
+        return nuevas.length > 0 ? [...prev, ...nuevas] : prev;
+      });
+      setRows([]);  
     }
   }, [rows, modoSeleccion]);
 
