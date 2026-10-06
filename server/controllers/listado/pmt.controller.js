@@ -15,6 +15,7 @@ const getInicialesQuery = () => `
   ) AS ingresa_iniciales
 `;
 
+// Helper: obtiene id_equipo a partir de un id de material via listado
 async function getEquipoIdFromListado(db, table, idCol, idValue) {
   const { rows } = await db.query(
     `SELECT l.id_equipo FROM ${table} t
@@ -62,6 +63,7 @@ export const create_pmt = async (req, res) => {
       );
     }
 
+    // Reconstruir árbol después de crear PMTs
     await reconstruirArbol(client, id_equipo);
 
     await client.query("COMMIT");
@@ -164,15 +166,24 @@ export const update_pmt = async (req, res) => {
 
     await client.query(
       `UPDATE pmt
-         SET marca = $1, conjunto = $2, plano = $3, material = $4, proceso = $5,
-             caracteristicas = $6, largo = $7, requerido = $8,
-             comentario = $9, peso = $10,
-             cortado = COALESCE($11, cortado),
-             listo   = COALESCE($12,  listo)
+         SET marca           = COALESCE($1,  marca),
+             conjunto        = COALESCE($2,  conjunto),
+             plano           = COALESCE($3,  plano),
+             material        = COALESCE($4,  material),
+             proceso         = COALESCE($5,  proceso),
+             caracteristicas = COALESCE($6,  caracteristicas),
+             largo           = COALESCE($7,  largo),
+             requerido       = COALESCE($8,  requerido),
+             comentario      = $9,
+             peso            = $10,
+             cortado         = COALESCE($11, cortado),
+             listo           = COALESCE($12, listo)
        WHERE id_pmt = $13`,
       [
-        marca, conjunto, plano, material, proceso,
-        caracteristicas, largo, requerido,
+        marca || null, conjunto || null, plano || null,
+        material || null, proceso || null,
+        caracteristicas || null, largo || null,
+        requerido ?? null,
         comentarioNorm, pesoNorm,
         cortado, listo,
         id_pmt
