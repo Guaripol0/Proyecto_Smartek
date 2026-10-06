@@ -2,12 +2,10 @@ import dotenv from 'dotenv';
 import fs from 'node:fs';
 
 if (fs.existsSync('/etc/smartek-api.env')) dotenv.config({ path: '/etc/smartek-api.env' });
-else dotenv.config(); 
+else dotenv.config();
 
 import express from 'express';
 import cors from 'cors';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 
@@ -42,7 +40,8 @@ io.on('connection', (socket) => {
 });
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 app.use('/ot', otRoutes);
 app.use('/equipo', equipoRoutes);
