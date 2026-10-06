@@ -18,6 +18,7 @@ import TablaElectrico from './electrico/TablaElectrico'
 import TablaPMT from './pmt/TablaPMT'
 import TablaPernos from './pernos/TablaPernos'
 import TablaPlanos from './planos/TablaPlanos'
+import Swal from 'sweetalert2'
 import ImportarLDM, { TreeNode } from './listadoexcel/Importarldm';
 import '../../css/Tables.css';
 import '../../css/Forms.css';
@@ -154,7 +155,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
       pestanaActiva === "pmt"         ? "pmt"         :
       pestanaActiva === "planos"      ? "planos"      : null;
     if (!endpoint) return;
-  
+
     try {
       const res = await api.get(`/listado/${endpoint}/${estadoRegistro.equipoSeleccionado.id_equipo}/conjuntos`);
       setConjuntosDisponibles(res.data || []);
@@ -163,16 +164,16 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
       setConjuntosDisponibles([]);
     }
   }, [estadoRegistro.equipoSeleccionado, pestanaActiva, permiteFiltrarConjunto]);
-  
+
   useEffect(() => { fetchConjuntos(); }, [fetchConjuntos]);
-  
+
   const componentesFiltrados = useMemo(() => {
     let datos = componentesTodos;
-    
+
     if (filtroConjunto) {
       datos = datos.filter(c => c.conjunto?.toLowerCase().includes(filtroConjunto.toLowerCase()));
     }
-    
+
     if (busqueda.trim()) {
       const termino = busqueda.toLowerCase();
       datos = datos.filter(c =>
@@ -184,17 +185,17 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
         c.conjunto?.toLowerCase().includes(termino)
       );
     }
-    
+
     return datos;
   }, [componentesTodos, filtroConjunto, busqueda]);
 
   const electricosFiltrados = useMemo(() => {
     let datos = electricosTodos;
-    
+
     if (filtroConjunto) {
       datos = datos.filter(c => c.conjunto?.toLowerCase().includes(filtroConjunto.toLowerCase()));
     }
-    
+
     if (busqueda.trim()) {
       const termino = busqueda.toLowerCase();
       datos = datos.filter(c =>
@@ -206,18 +207,18 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
         c.conjunto?.toLowerCase().includes(termino)
       );
     }
-    
+
     return datos;
   }, [electricosTodos, filtroConjunto, busqueda]);
 
 
   const pmtFiltrados = useMemo(() => {
     let datos = pmtTodos;
-    
+
     if (filtroConjunto) {
       datos = datos.filter(p => p.conjunto?.toLowerCase().includes(filtroConjunto.toLowerCase()));
     }
-    
+
     if (busqueda.trim()) {
       const termino = busqueda.toLowerCase();
       datos = datos.filter(p =>
@@ -229,13 +230,13 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
         p.proceso?.toLowerCase().includes(termino)
       );
     }
-    
+
     return datos;
   }, [pmtTodos, filtroConjunto, busqueda]);
 
   const pernosFiltrados = useMemo(() => {
     let datos = pernosTodos;
-    
+
     if (busqueda.trim()) {
       const termino = busqueda.toLowerCase();
       datos = datos.filter(p =>
@@ -244,17 +245,17 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
         p.calidad?.toLowerCase().includes(termino)
       );
     }
-    
+
     return datos;
   }, [pernosTodos, busqueda]);
 
   const planosFiltrados = useMemo(() => {
     let datos = planosTodos;
-    
+
     if (filtroConjunto) {
       datos = datos.filter(p => p.conjunto?.toLowerCase().includes(filtroConjunto.toLowerCase()));
     }
-    
+
     if (busqueda.trim()) {
       const termino = busqueda.toLowerCase();
       datos = datos.filter(p =>
@@ -265,7 +266,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
         p.descripcion?.toLowerCase().includes(termino)
       );
     }
-    
+
     return datos;
   }, [planosTodos, filtroConjunto, busqueda]);
 
@@ -301,8 +302,71 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
     }
   }, [fetchData, fetchConjuntos, estadoRegistro.equipoSeleccionado]);
 
+  const borrarTodoElTipo = async () => {
+    if (!estadoRegistro.equipoSeleccionado) return;
+    const tipoMap = {
+      componentes: 'componente', electrico: 'electrico',
+      pmt: 'pmt', pernos: 'perno', planos: 'plano'
+    };
+    const tipo = tipoMap[pestanaActiva];
+    if (!tipo) return;
+
+    const r = await Swal.fire({
+      icon: 'warning',
+      title: `¿Eliminar todos los ${pestanaActiva}?`,
+      html: 'Se eliminarán todos los registros <b>no comprados</b> de esta pestaña.<br>Los ítems comprados o en recepción serán conservados.',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      confirmButtonText: 'Sí, eliminar todo',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!r.isConfirmed) return;
+
+    try {
+      const res = await api.delete(`/listado/bulk-delete/${tipo}/${estadoRegistro.equipoSeleccionado.id_equipo}`);
+      const { eliminados, bloqueados } = res.data;
+      Swal.fire({
+        icon: 'success',
+        title: 'Eliminación completada',
+        html: `${eliminados} registros eliminados.${bloqueados > 0 ? `<br>${bloqueados} ítems comprados fueron conservados.` : ''}`,
+        timer: 2500,
+      });
+      onRefreshData();
+    } catch (err) {
+      Swal.fire({ icon: 'error', title: 'Error', text: err.response?.data || 'Error de conexión' });
+    }
+  };
+
+  const eliminarArbolYListados = async () => {
+    if (!estadoRegistro.equipoSeleccionado) return;
+
+    const r = await Swal.fire({
+      icon: 'warning',
+      title: '¿Eliminar árbol LDM y todos los listados?',
+      html: 'Esta acción eliminará el árbol y <b>todos los registros</b> de PMT, componentes, pernos y planos.<br>Los ítems comprados o en recepción serán conservados.',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      confirmButtonText: 'Sí, eliminar todo',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!r.isConfirmed) return;
+
+    try {
+      const res = await api.delete(`/listado/arbol/${estadoRegistro.equipoSeleccionado.id_equipo}`);
+      const { eliminados, bloqueados } = res.data;
+      Swal.fire({
+        icon: 'success',
+        title: 'Eliminación completada',
+        html: `Árbol eliminado. ${eliminados} registros eliminados.${bloqueados > 0 ? `<br>${bloqueados} ítems comprados fueron conservados.` : ''}`,
+      });
+      onRefreshData();
+    } catch (err) {
+      Swal.fire({ icon: 'error', title: 'Error', text: err.response?.data || 'Error de conexión' });
+    }
+  };
+
   const tabLabels = {
-    ldm: '🌳 Árbol',
+    ldm: 'Árbol',
     componentes: 'Componentes',
     electrico: 'Eléctrico',
     pmt: 'PMT',
@@ -316,6 +380,16 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
       .then(res => setArbolEquipo(res.data))
       .catch(() => setArbolEquipo(null));
   }, [estadoRegistro.equipoSeleccionado]);
+
+  // Parsear arbol: puede venir como string JSON o como array/objeto
+  const arbolParseado = useMemo(() => {
+    if (!arbolEquipo?.arbol) return null;
+    let arbol = arbolEquipo.arbol;
+    if (typeof arbol === 'string') {
+      try { arbol = JSON.parse(arbol); } catch { return null; }
+    }
+    return arbol;
+  }, [arbolEquipo]);
 
   return (
     <div className="container-fluid py-3">
@@ -441,7 +515,6 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
           )}
         </div>
 
-        {/* Footer con acciones de registro — solo en pestañas que no son LDM */}
         {pestanaActiva !== "ldm" && (
           <div className="card-footer text-muted">
             <AccionesListado
@@ -471,10 +544,9 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
           </div>
         )}
 
-        {/* Pestaña LDM: árbol del equipo */}
         {pestanaActiva === "ldm" && estadoRegistro.equipoSeleccionado && (
           <div className="px-3 py-3">
-            {!arbolEquipo?.arbol ? (
+            {!arbolParseado ? (
               <div className="text-center my-4 text-muted">
                 <i className="bi bi-tree fs-3 d-block mb-2"></i>
                 <p className="mb-1">Este equipo no tiene un árbol LDM importado aún.</p>
@@ -489,10 +561,23 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                   <span className="text-muted" style={{ fontSize: '0.82rem' }}>
                     Equipo {arbolEquipo.nro_equipo} — {arbolEquipo.nombre_equipo}
                   </span>
+                  <button
+                    className="btn btn-outline-danger btn-sm ms-auto"
+                    style={{ fontSize: '0.75rem' }}
+                    onClick={eliminarArbolYListados}
+                  >
+                    <i className="bi bi-trash me-1"></i>Eliminar árbol y listados
+                  </button>
                 </div>
                 <div style={{ fontFamily: 'monospace', maxHeight: '60vh', overflowY: 'auto', border: '1px solid #dee2e6', borderRadius: 6, padding: '12px 16px', background: '#fafafa' }}>
                   <TreeNode
-                    node={{ ...arbolEquipo.arbol, label: `A0 - ${arbolEquipo.nombre_equipo}` }}
+                    node={{
+                      label: `A0 - ${arbolEquipo.nombre_equipo}`,
+                      esEnsamblaje: true,
+                      children: Array.isArray(arbolParseado)
+                        ? arbolParseado
+                        : (arbolParseado?.children || [])
+                    }}
                     depth={0}
                   />
                 </div>
@@ -501,7 +586,6 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
           </div>
         )}
 
-        {/* Tablas de listado — solo en pestañas que no son LDM */}
         {pestanaActiva !== "ldm" && estadoRegistro.equipoSeleccionado && (
           <>
             <div className="px-3 pb-2">
@@ -515,10 +599,20 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                     onChange={(e) => setBusqueda(e.target.value)}
                   />
                 </div>
-                <div className="col-md-6 text-md-end mt-2 mt-md-0">
+                <div className="col-md-6 text-md-end mt-2 mt-md-0 d-flex align-items-center justify-content-end gap-2">
                   <small className="text-muted">
                     Mostrando {getDatosFiltrados().length} de {getTotalDatos()} registros
                   </small>
+                  {getTotalDatos() > 0 && (
+                    <button
+                      className="btn btn-outline-danger btn-sm"
+                      style={{ fontSize: '0.72rem', padding: '2px 8px' }}
+                      onClick={borrarTodoElTipo}
+                      title={`Eliminar todos los ${pestanaActiva} no comprados`}
+                    >
+                      <i className="bi bi-trash me-1"></i>Vaciar
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -560,7 +654,6 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
           </>
         )}
 
-        {/* Mensaje cuando no hay equipo seleccionado — aplica a todas las pestañas */}
         {!estadoRegistro.equipoSeleccionado && (
           <div className="text-center my-3">
             <span className="text-muted">Seleccione una OT y un Equipo para ver el listado asociado</span>

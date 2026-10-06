@@ -77,6 +77,12 @@ export function TreeNode({ node, depth }) {
   const matColor = MAT_COLOR[node.mat];
   const esPerneria = PERNERIA.has(node.mat);
 
+  // Generar label si no existe (compatibilidad con árboles reconstruidos desde DB)
+  const displayLabel = node.label
+    || (node.sufijo
+      ? `${node.sufijo}${node.descripcion ? ' - ' + node.descripcion : ''}`
+      : (node.descripcion || node.marcaCompleta || ''));
+
   const leafDotColor = node.mat
     ? (matColor?.bg || (esPerneria ? '#dc3545' : '#6c757d'))
     : '#adb5bd';
@@ -86,7 +92,7 @@ export function TreeNode({ node, depth }) {
       <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
           <span style={{ color: '#0d6efd', fontSize: '0.9rem' }}>◉</span>
-          <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0d6efd' }}>{node.label}</span>
+          <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0d6efd' }}>{displayLabel}</span>
         </div>
         <div style={{ marginLeft: 12, borderLeft: '2px solid #0d6efd', paddingLeft: 8 }}>
           {node.children.map((child, i) => <TreeNode key={i} node={child} depth={1} />)}
@@ -137,7 +143,7 @@ export function TreeNode({ node, depth }) {
               cursor: hasChildren ? 'pointer' : 'default',
             }}
           >
-            {node.label}
+            {displayLabel}
           </span>
 
           {node.mat && (
@@ -196,7 +202,7 @@ export function TreeNode({ node, depth }) {
             cursor: hasChildren ? 'pointer' : 'default',
           }}
         >
-          {node.label}
+          {displayLabel}
         </span>
 
         {node.mat && (

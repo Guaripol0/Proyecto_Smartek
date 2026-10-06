@@ -1242,7 +1242,7 @@ const OrdenesCompraMateriales = ({ proveedores, onNuevoProveedor, combinaciones:
 				</button>
 				<button
 					className="btn btn-primary btn-sm"
-					onClick={generarTablaOC}
+					onClick={() => generarTablaOC()}
 					disabled={loading}
 				>
 					{loading ? "Cargando..." : "Mostrar materiales en cotización"}
