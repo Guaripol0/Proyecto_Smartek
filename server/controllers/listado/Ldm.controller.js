@@ -28,6 +28,105 @@ export const validar_equipo_ldm = async (req, res) => {
 };
 
 
+export const preview_import_ldm = async (req, res) => {
+  const { id_equipo, pmt = [], componentes = [], pernos = [], planos = [] } = req.body;
+  if (!id_equipo) return res.status(400).send("Falta id_equipo");
+
+  try {
+    const getListadoId = async (tipo) => {
+      const r = await pool.query(
+        `SELECT id_listado FROM listado WHERE id_equipo = $1 AND tipo = $2 LIMIT 1`,
+        [id_equipo, tipo]
+      );
+      return r.rows.length > 0 ? r.rows[0].id_listado : null;
+    };
+
+    let pmtNuevos = pmt.length, compNuevos = componentes.length;
+    let perNuevos = pernos.length, plaNuevos = planos.length;
+
+    const idPmt = await getListadoId('pmt');
+    if (idPmt && pmt.length > 0) {
+      const { rows: existentes } = await pool.query(
+        `SELECT LOWER(TRIM(COALESCE(marca,''))) || '||' || LOWER(TRIM(COALESCE(conjunto,''))) || '||' || LOWER(TRIM(COALESCE(material,''))) as clave
+         FROM pmt WHERE id_listado = $1`, [idPmt]
+      );
+      const claves = new Set(existentes.map(e => e.clave));
+      const clavesVistas = new Set();
+      let nuevos = 0;
+      for (const r of pmt) {
+        const clave = `${(r.marca||'').trim().toLowerCase()}||${(r.conjunto||'').trim().toLowerCase()}||${(r.material||'').trim().toLowerCase()}`;
+        if (!claves.has(clave) && !clavesVistas.has(clave)) nuevos++;
+        clavesVistas.add(clave);
+      }
+      pmtNuevos = nuevos;
+    }
+
+    const idComp = await getListadoId('componente');
+    if (idComp && componentes.length > 0) {
+      const { rows: existentes } = await pool.query(
+        `SELECT LOWER(TRIM(COALESCE(pieza,''))) || '||' || LOWER(TRIM(COALESCE(conjunto,''))) as clave
+         FROM componente WHERE id_listado = $1`, [idComp]
+      );
+      const claves = new Set(existentes.map(e => e.clave));
+      const clavesVistas = new Set();
+      let nuevos = 0;
+      for (const r of componentes) {
+        const clave = `${(r.pieza||'').trim().toLowerCase()}||${(r.conjunto||'').trim().toLowerCase()}`;
+        if (!claves.has(clave) && !clavesVistas.has(clave)) nuevos++;
+        clavesVistas.add(clave);
+      }
+      compNuevos = nuevos;
+    }
+
+    const idPer = await getListadoId('perno');
+    if (idPer && pernos.length > 0) {
+      const { rows: existentes } = await pool.query(
+        `SELECT LOWER(TRIM(COALESCE(descripcion,''))) || '||' || LOWER(TRIM(COALESCE(tipo,''))) || '||' || LOWER(TRIM(COALESCE(calidad,''))) as clave
+         FROM pernos WHERE id_listado = $1`, [idPer]
+      );
+      const claves = new Set(existentes.map(e => e.clave));
+      const clavesVistas = new Set();
+      let nuevos = 0;
+      for (const r of pernos) {
+        const clave = `${(r.descripcion||'').trim().toLowerCase()}||${(r.tipo||'').trim().toLowerCase()}||${(r.calidad||'').trim().toLowerCase()}`;
+        if (!claves.has(clave) && !clavesVistas.has(clave)) nuevos++;
+        clavesVistas.add(clave);
+      }
+      perNuevos = nuevos;
+    }
+
+    const idPla = await getListadoId('plano');
+    if (idPla && planos.length > 0) {
+      const { rows: existentes } = await pool.query(
+        `SELECT LOWER(TRIM(COALESCE(plano,''))) || '||' || LOWER(TRIM(COALESCE(area,''))) as clave
+         FROM planos WHERE id_listado = $1`, [idPla]
+      );
+      const claves = new Set(existentes.map(e => e.clave));
+      const clavesVistas = new Set();
+      let nuevos = 0;
+      for (const r of planos) {
+        const clave = `${(r.plano||'').trim().toLowerCase()}||${(r.area||'').trim().toLowerCase()}`;
+        if (!claves.has(clave) && !clavesVistas.has(clave)) nuevos++;
+        clavesVistas.add(clave);
+      }
+      plaNuevos = nuevos;
+    }
+
+    const totalNuevos = pmtNuevos + compNuevos + perNuevos + plaNuevos;
+    const totalExcel = pmt.length + componentes.length + pernos.length + planos.length;
+
+    res.status(200).json({
+      nuevos: { pmt: pmtNuevos, componentes: compNuevos, pernos: perNuevos, planos: plaNuevos },
+      totalNuevos,
+      totalExcel,
+    });
+  } catch (err) {
+    console.error("Error preview_import_ldm:", err);
+    res.status(500).send("Error al verificar duplicados");
+  }
+};
+
+
 export const import_ldm = async (req, res) => {
   const { id_equipo, pmt = [], componentes = [], pernos = [], planos = [], arbol } = req.body;
   const usuario = req.user?.id_usuario || 1;
@@ -51,9 +150,25 @@ export const import_ldm = async (req, res) => {
       return n.rows[0].id_listado;
     };
 
+    let pmtInsertados = 0, pmtOmitidos = 0;
+    let compInsertados = 0, compOmitidos = 0;
+    let perInsertados = 0, perOmitidos = 0;
+    let plaInsertados = 0, plaOmitidos = 0;
+
     if (pmt.length > 0) {
       const id_listado = await getOrCreateListado('pmt');
+      const { rows: existentes } = await client.query(
+        `SELECT LOWER(TRIM(COALESCE(marca,''))) || '||' || LOWER(TRIM(COALESCE(conjunto,''))) || '||' || LOWER(TRIM(COALESCE(material,''))) as clave
+         FROM pmt WHERE id_listado = $1`,
+        [id_listado]
+      );
+      const claves = new Set(existentes.map(e => e.clave));
+
       for (const r of pmt) {
+        const clave = `${(r.marca||'').trim().toLowerCase()}||${(r.conjunto||'').trim().toLowerCase()}||${(r.material||'').trim().toLowerCase()}`;
+        if (claves.has(clave)) { pmtOmitidos++; continue; }
+        claves.add(clave);
+
         await client.query(
           `INSERT INTO pmt (marca, conjunto, plano, material, proceso, caracteristicas,
               largo, requerido, comentario, peso, id_listado, ingresa)
@@ -73,12 +188,24 @@ export const import_ldm = async (req, res) => {
             usuario,
           ]
         );
+        pmtInsertados++;
       }
     }
 
     if (componentes.length > 0) {
       const id_listado = await getOrCreateListado('componente');
+      const { rows: existentes } = await client.query(
+        `SELECT LOWER(TRIM(COALESCE(pieza,''))) || '||' || LOWER(TRIM(COALESCE(conjunto,''))) as clave
+         FROM componente WHERE id_listado = $1`,
+        [id_listado]
+      );
+      const claves = new Set(existentes.map(e => e.clave));
+
       for (const r of componentes) {
+        const clave = `${(r.pieza||'').trim().toLowerCase()}||${(r.conjunto||'').trim().toLowerCase()}`;
+        if (claves.has(clave)) { compOmitidos++; continue; }
+        claves.add(clave);
+
         await client.query(
           `INSERT INTO componente (pieza, categoria, uso, cantidad, unidad, material,
               conjunto, marca, tipo_componente, id_listado, ingresa)
@@ -97,12 +224,24 @@ export const import_ldm = async (req, res) => {
             usuario,
           ]
         );
+        compInsertados++;
       }
     }
 
     if (pernos.length > 0) {
       const id_listado = await getOrCreateListado('perno');
+      const { rows: existentes } = await client.query(
+        `SELECT LOWER(TRIM(COALESCE(descripcion,''))) || '||' || LOWER(TRIM(COALESCE(tipo,''))) || '||' || LOWER(TRIM(COALESCE(calidad,''))) as clave
+         FROM pernos WHERE id_listado = $1`,
+        [id_listado]
+      );
+      const claves = new Set(existentes.map(e => e.clave));
+
       for (const r of pernos) {
+        const clave = `${(r.descripcion||'').trim().toLowerCase()}||${(r.tipo||'').trim().toLowerCase()}||${(r.calidad||'').trim().toLowerCase()}`;
+        if (claves.has(clave)) { perOmitidos++; continue; }
+        claves.add(clave);
+
         await client.query(
           `INSERT INTO pernos (descripcion, tipo, longitud, cantidad, calidad, conjunto, id_listado, ingresa)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
@@ -117,12 +256,24 @@ export const import_ldm = async (req, res) => {
             usuario,
           ]
         );
+        perInsertados++;
       }
     }
 
     if (planos.length > 0) {
       const id_listado = await getOrCreateListado('plano');
+      const { rows: existentes } = await client.query(
+        `SELECT LOWER(TRIM(COALESCE(plano,''))) || '||' || LOWER(TRIM(COALESCE(area,''))) as clave
+         FROM planos WHERE id_listado = $1`,
+        [id_listado]
+      );
+      const claves = new Set(existentes.map(e => e.clave));
+
       for (const r of planos) {
+        const clave = `${(r.plano||'').trim().toLowerCase()}||${(r.area||'').trim().toLowerCase()}`;
+        if (claves.has(clave)) { plaOmitidos++; continue; }
+        claves.add(clave);
+
         await client.query(
           `INSERT INTO planos (plano, area, componente, conjunto, descripcion, id_listado, ingresa)
            VALUES ($1,$2,$3,$4,$5,$6,$7)`,
@@ -136,6 +287,7 @@ export const import_ldm = async (req, res) => {
             usuario,
           ]
         );
+        plaInsertados++;
       }
     }
 
@@ -145,12 +297,17 @@ export const import_ldm = async (req, res) => {
         [JSON.stringify(arbol), id_equipo]
       );
     }
+    await reconstruirArbol(client, id_equipo);
 
     await client.query("COMMIT");
-    res.status(200).send(
-      `Importación exitosa: ${pmt.length} PMT, ${componentes.length} componentes, ` +
-      `${pernos.length} pernos, ${planos.length} planos.`
-    );
+
+    const totalOmitidos = pmtOmitidos + compOmitidos + perOmitidos + plaOmitidos;
+    const resumen = {
+      insertados: { pmt: pmtInsertados, componentes: compInsertados, pernos: perInsertados, planos: plaInsertados },
+      omitidos:   { pmt: pmtOmitidos,   componentes: compOmitidos,   pernos: perOmitidos,   planos: plaOmitidos   },
+      totalOmitidos,
+    };
+    res.status(200).json(resumen);
   } catch (err) {
     await client.query("ROLLBACK");
     console.error("Error import_ldm:", err.message, err.detail || '');
@@ -177,10 +334,55 @@ export const get_arbol_equipo = async (req, res) => {
 };
 
 const ESTADOS_BLOQUEADOS = ['compra incompleta', 'comprado', 'recibido parcial', 'recibido completo'];
+const ESTADO_COTIZACION  = 'en cotización';
+
+export const bulk_delete_preview = async (req, res) => {
+  const { tipo, id_equipo } = req.params;
+
+  const config = {
+    pmt:        { table: 'pmt',        listTipo: 'pmt',        hasEstado: true  },
+    componente: { table: 'componente', listTipo: 'componente', hasEstado: true,  extraWhere: "AND COALESCE(tipo_componente, 'material') = 'material'" },
+    electrico:  { table: 'componente', listTipo: 'electrico',  hasEstado: true,  extraWhere: "AND tipo_componente = 'electrico'" },
+    perno:      { table: 'pernos',     listTipo: 'perno',      hasEstado: true  },
+    plano:      { table: 'planos',     listTipo: 'plano',      hasEstado: false },
+  };
+
+  const cfg = config[tipo];
+  if (!cfg) return res.status(400).send("Tipo inválido");
+
+  try {
+    const listResult = await pool.query(
+      `SELECT id_listado FROM listado WHERE id_equipo = $1 AND tipo = $2 LIMIT 1`,
+      [id_equipo, cfg.listTipo]
+    );
+    if (listResult.rows.length === 0) {
+      return res.status(200).json({ enCotizacion: 0 });
+    }
+    const id_listado = listResult.rows[0].id_listado;
+
+    let enCotizacion = 0;
+    if (cfg.hasEstado) {
+      const countCotiz = await pool.query(
+        `SELECT COUNT(*) as n FROM ${cfg.table}
+         WHERE id_listado = $1
+         AND LOWER(TRIM(COALESCE(estado_compra, ''))) = $2
+         ${cfg.extraWhere || ''}`,
+        [id_listado, ESTADO_COTIZACION]
+      );
+      enCotizacion = parseInt(countCotiz.rows[0].n);
+    }
+
+    res.status(200).json({ enCotizacion });
+  } catch (err) {
+    console.error("Error bulk_delete_preview:", err);
+    res.status(500).send("Error al consultar preview");
+  }
+};
 
 
 export const bulk_delete = async (req, res) => {
   const { tipo, id_equipo } = req.params;
+  const incluirCotizacion = req.query.incluirCotizacion === 'true';
 
   const config = {
     pmt:        { table: 'pmt',        idCol: 'id_pmt',        listTipo: 'pmt',        hasEstado: true  },
@@ -203,12 +405,13 @@ export const bulk_delete = async (req, res) => {
     );
     if (listResult.rows.length === 0) {
       await client.query("COMMIT");
-      return res.status(200).json({ eliminados: 0, bloqueados: 0 });
+      return res.status(200).json({ eliminados: 0, bloqueados: 0, enCotizacion: 0 });
     }
     const id_listado = listResult.rows[0].id_listado;
 
     let eliminados = 0;
     let bloqueados = 0;
+    let enCotizacion = 0;
 
     if (cfg.hasEstado) {
       const countBlocked = await client.query(
@@ -220,14 +423,35 @@ export const bulk_delete = async (req, res) => {
       );
       bloqueados = parseInt(countBlocked.rows[0].n);
 
+      const countCotiz = await client.query(
+        `SELECT COUNT(*) as n FROM ${cfg.table}
+         WHERE id_listado = $1
+         AND LOWER(TRIM(COALESCE(estado_compra, ''))) = $2
+         ${cfg.extraWhere || ''}`,
+        [id_listado, ESTADO_COTIZACION]
+      );
+      enCotizacion = parseInt(countCotiz.rows[0].n);
+
       const delResult = await client.query(
         `DELETE FROM ${cfg.table}
          WHERE id_listado = $1
-         AND (estado_compra IS NULL OR LOWER(TRIM(estado_compra)) NOT IN ($2,$3,$4,$5))
+         AND (estado_compra IS NULL OR LOWER(TRIM(estado_compra)) NOT IN ($2,$3,$4,$5,$6))
          ${cfg.extraWhere || ''}`,
-        [id_listado, ...ESTADOS_BLOQUEADOS]
+        [id_listado, ...ESTADOS_BLOQUEADOS, ESTADO_COTIZACION]
       );
       eliminados = delResult.rowCount;
+
+      if (incluirCotizacion && enCotizacion > 0) {
+        const delCotiz = await client.query(
+          `DELETE FROM ${cfg.table}
+           WHERE id_listado = $1
+           AND LOWER(TRIM(COALESCE(estado_compra, ''))) = $2
+           ${cfg.extraWhere || ''}`,
+          [id_listado, ESTADO_COTIZACION]
+        );
+        eliminados += delCotiz.rowCount;
+        enCotizacion = 0;
+      }
     } else {
       const delResult = await client.query(
         `DELETE FROM ${cfg.table} WHERE id_listado = $1`,
@@ -236,8 +460,10 @@ export const bulk_delete = async (req, res) => {
       eliminados = delResult.rowCount;
     }
 
+    await reconstruirArbol(client, id_equipo);
+
     await client.query("COMMIT");
-    res.status(200).json({ eliminados, bloqueados });
+    res.status(200).json({ eliminados, bloqueados, enCotizacion });
   } catch (err) {
     await client.query("ROLLBACK");
     console.error("Error bulk_delete:", err);
@@ -248,8 +474,48 @@ export const bulk_delete = async (req, res) => {
 };
 
 
+export const delete_arbol_preview = async (req, res) => {
+  const { id_equipo } = req.params;
+
+  try {
+    const { rows: listados } = await pool.query(
+      `SELECT id_listado, tipo FROM listado WHERE id_equipo = $1`,
+      [id_equipo]
+    );
+
+    let totalEnCotizacion = 0;
+    const tablas = {
+      pmt:        { table: 'pmt',        hasEstado: true  },
+      componente: { table: 'componente', hasEstado: true  },
+      electrico:  { table: 'componente', hasEstado: true  },
+      perno:      { table: 'pernos',     hasEstado: true  },
+      plano:      { table: 'planos',     hasEstado: false },
+    };
+
+    for (const { id_listado, tipo } of listados) {
+      const cfg = tablas[tipo];
+      if (!cfg || !cfg.hasEstado) continue;
+
+      const countCotiz = await pool.query(
+        `SELECT COUNT(*) as n FROM ${cfg.table}
+         WHERE id_listado = $1
+         AND LOWER(TRIM(COALESCE(estado_compra, ''))) = $2`,
+        [id_listado, ESTADO_COTIZACION]
+      );
+      totalEnCotizacion += parseInt(countCotiz.rows[0].n);
+    }
+
+    res.status(200).json({ enCotizacion: totalEnCotizacion });
+  } catch (err) {
+    console.error("Error delete_arbol_preview:", err);
+    res.status(500).send("Error al consultar preview");
+  }
+};
+
+
 export const delete_arbol_y_listados = async (req, res) => {
   const { id_equipo } = req.params;
+  const incluirCotizacion = req.query.incluirCotizacion === 'true';
 
   const client = await pool.connect();
   try {
@@ -262,6 +528,7 @@ export const delete_arbol_y_listados = async (req, res) => {
 
     let totalEliminados = 0;
     let totalBloqueados = 0;
+    let totalEnCotizacion = 0;
 
     for (const { id_listado, tipo } of listados) {
       const tablas = {
@@ -283,13 +550,31 @@ export const delete_arbol_y_listados = async (req, res) => {
         );
         totalBloqueados += parseInt(countBlocked.rows[0].n);
 
+        const countCotiz = await client.query(
+          `SELECT COUNT(*) as n FROM ${cfg.table}
+           WHERE id_listado = $1
+           AND LOWER(TRIM(COALESCE(estado_compra, ''))) = $2`,
+          [id_listado, ESTADO_COTIZACION]
+        );
+        totalEnCotizacion += parseInt(countCotiz.rows[0].n);
+
         const del = await client.query(
           `DELETE FROM ${cfg.table}
            WHERE id_listado = $1
-           AND (estado_compra IS NULL OR LOWER(TRIM(estado_compra)) NOT IN ($2,$3,$4,$5))`,
-          [id_listado, ...ESTADOS_BLOQUEADOS]
+           AND (estado_compra IS NULL OR LOWER(TRIM(estado_compra)) NOT IN ($2,$3,$4,$5,$6))`,
+          [id_listado, ...ESTADOS_BLOQUEADOS, ESTADO_COTIZACION]
         );
         totalEliminados += del.rowCount;
+
+        if (incluirCotizacion) {
+          const delCotiz = await client.query(
+            `DELETE FROM ${cfg.table}
+             WHERE id_listado = $1
+             AND LOWER(TRIM(COALESCE(estado_compra, ''))) = $2`,
+            [id_listado, ESTADO_COTIZACION]
+          );
+          totalEliminados += delCotiz.rowCount;
+        }
       } else {
         const del = await client.query(
           `DELETE FROM ${cfg.table} WHERE id_listado = $1`,
@@ -307,18 +592,23 @@ export const delete_arbol_y_listados = async (req, res) => {
       }
     }
 
-    await client.query(
-      `UPDATE equipo SET arbol = NULL WHERE id_equipo = $1`,
+    const { rows: remainingListados } = await client.query(
+      `SELECT id_listado FROM listado WHERE id_equipo = $1 LIMIT 1`,
       [id_equipo]
     );
+    if (remainingListados.length > 0) {
+      await reconstruirArbol(client, id_equipo);
+    } else {
+      await client.query(
+        `UPDATE equipo SET arbol = NULL WHERE id_equipo = $1`,
+        [id_equipo]
+      );
+    }
 
     await client.query("COMMIT");
 
-    let msg = `Árbol eliminado. ${totalEliminados} registros eliminados.`;
-    if (totalBloqueados > 0) {
-      msg += ` ${totalBloqueados} ítems comprados fueron conservados.`;
-    }
-    res.status(200).json({ message: msg, eliminados: totalEliminados, bloqueados: totalBloqueados });
+    const enCotizacion = incluirCotizacion ? 0 : totalEnCotizacion;
+    res.status(200).json({ eliminados: totalEliminados, bloqueados: totalBloqueados, enCotizacion });
   } catch (err) {
     await client.query("ROLLBACK");
     console.error("Error delete_arbol_y_listados:", err);
@@ -327,7 +617,6 @@ export const delete_arbol_y_listados = async (req, res) => {
     client.release();
   }
 };
-
 
 
 export async function reconstruirArbol(clientOrPool, id_equipo) {
@@ -365,21 +654,8 @@ export async function reconstruirArbol(clientOrPool, id_equipo) {
     `, [id_equipo]),
   ]);
 
-  if (arbolExistente) {
-    const arbolActualizado = patchArbol(
-      arbolExistente,
-      pmtRows.rows,
-      compRows.rows,
-      pernoRows.rows,
-      planoRows.rows
-    );
-    await db.query(
-      `UPDATE equipo SET arbol = $1 WHERE id_equipo = $2`,
-      [JSON.stringify(arbolActualizado), id_equipo]
-    );
-    return arbolActualizado;
-  }
-
+  // Siempre reconstruir el árbol completo desde la DB para reflejar
+  // cualquier cambio (edición de conjunto, eliminación, agregado, etc.)
   const arbol = construirArbolDesdeDB(
     pmtRows.rows, compRows.rows, pernoRows.rows, planoRows.rows
   );

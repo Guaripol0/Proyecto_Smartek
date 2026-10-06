@@ -310,27 +310,47 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
     };
     const tipo = tipoMap[pestanaActiva];
     if (!tipo) return;
+    const eqId = estadoRegistro.equipoSeleccionado.id_equipo;
 
     const r = await Swal.fire({
       icon: 'warning',
-      title: `¿Eliminar todos los ${pestanaActiva}?`,
-      html: 'Se eliminarán todos los registros <b>no comprados</b> de esta pestaña.<br>Los ítems comprados o en recepción serán conservados.',
+      title: `¿Vaciar ${pestanaActiva}?`,
+      html: 'Se eliminarán los registros del listado.<br>Los ítems <b>comprados</b> serán conservados.',
       showCancelButton: true,
       confirmButtonColor: '#d33',
-      confirmButtonText: 'Sí, eliminar todo',
+      confirmButtonText: 'Sí, vaciar',
       cancelButtonText: 'Cancelar'
     });
     if (!r.isConfirmed) return;
 
     try {
-      const res = await api.delete(`/listado/bulk-delete/${tipo}/${estadoRegistro.equipoSeleccionado.id_equipo}`);
-      const { eliminados, bloqueados } = res.data;
-      Swal.fire({
-        icon: 'success',
-        title: 'Eliminación completada',
-        html: `${eliminados} registros eliminados.${bloqueados > 0 ? `<br>${bloqueados} ítems comprados fueron conservados.` : ''}`,
-        timer: 2500,
-      });
+      const preCheck = await api.get(`/listado/bulk-delete/${tipo}/${eqId}/preview`);
+      const { enCotizacion: cotizCount } = preCheck.data;
+
+      let incluirCotizacion = true;
+      if (cotizCount > 0) {
+        const r2 = await Swal.fire({
+          icon: 'question',
+          title: `${cotizCount} ítem(s) en cotización`,
+          html: `Hay <b>${cotizCount}</b> registro(s) en estado <b>"En cotización"</b>.<br>¿Desea incluirlos en la eliminación?`,
+          showCancelButton: true,
+          confirmButtonColor: '#d33',
+          confirmButtonText: 'Sí, incluir cotizados',
+          cancelButtonText: 'No, conservarlos'
+        });
+        incluirCotizacion = r2.isConfirmed;
+      }
+
+      const url = incluirCotizacion
+        ? `/listado/bulk-delete/${tipo}/${eqId}?incluirCotizacion=true`
+        : `/listado/bulk-delete/${tipo}/${eqId}`;
+      const res = await api.delete(url);
+      const { eliminados, bloqueados, enCotizacion } = res.data;
+
+      let html = `${eliminados} registros eliminados.`;
+      if (bloqueados > 0) html += `<br>${bloqueados} ítems comprados conservados.`;
+      if (enCotizacion > 0) html += `<br>${enCotizacion} ítems en cotización conservados.`;
+      Swal.fire({ icon: 'success', title: 'Eliminación completada', html, timer: 3000 });
       onRefreshData();
     } catch (err) {
       Swal.fire({ icon: 'error', title: 'Error', text: err.response?.data || 'Error de conexión' });
@@ -339,26 +359,47 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
 
   const eliminarArbolYListados = async () => {
     if (!estadoRegistro.equipoSeleccionado) return;
+    const eqId = estadoRegistro.equipoSeleccionado.id_equipo;
 
     const r = await Swal.fire({
       icon: 'warning',
       title: '¿Eliminar árbol LDM y todos los listados?',
-      html: 'Esta acción eliminará el árbol y <b>todos los registros</b> de PMT, componentes, pernos y planos.<br>Los ítems comprados o en recepción serán conservados.',
+      html: 'Se eliminarán los registros de todas las pestañas y el árbol.<br>Los ítems <b>comprados</b> serán conservados.',
       showCancelButton: true,
       confirmButtonColor: '#d33',
-      confirmButtonText: 'Sí, eliminar todo',
+      confirmButtonText: 'Sí, eliminar',
       cancelButtonText: 'Cancelar'
     });
     if (!r.isConfirmed) return;
 
     try {
-      const res = await api.delete(`/listado/arbol/${estadoRegistro.equipoSeleccionado.id_equipo}`);
-      const { eliminados, bloqueados } = res.data;
-      Swal.fire({
-        icon: 'success',
-        title: 'Eliminación completada',
-        html: `Árbol eliminado. ${eliminados} registros eliminados.${bloqueados > 0 ? `<br>${bloqueados} ítems comprados fueron conservados.` : ''}`,
-      });
+      const preCheck = await api.get(`/listado/arbol/${eqId}/preview`);
+      const { enCotizacion: cotizCount } = preCheck.data;
+
+      let incluirCotizacion = true;
+      if (cotizCount > 0) {
+        const r2 = await Swal.fire({
+          icon: 'question',
+          title: `${cotizCount} ítem(s) en cotización`,
+          html: `Hay <b>${cotizCount}</b> registro(s) en estado <b>"En cotización"</b> en distintas pestañas.<br>¿Desea incluirlos en la eliminación?`,
+          showCancelButton: true,
+          confirmButtonColor: '#d33',
+          confirmButtonText: 'Sí, incluir cotizados',
+          cancelButtonText: 'No, conservarlos'
+        });
+        incluirCotizacion = r2.isConfirmed;
+      }
+
+      const url = incluirCotizacion
+        ? `/listado/arbol/${eqId}?incluirCotizacion=true`
+        : `/listado/arbol/${eqId}`;
+      const res = await api.delete(url);
+      const { eliminados, bloqueados, enCotizacion } = res.data;
+
+      let html = `${eliminados} registros eliminados.`;
+      if (bloqueados > 0) html += `<br>${bloqueados} ítems comprados conservados.`;
+      if (enCotizacion > 0) html += `<br>${enCotizacion} ítems en cotización conservados.`;
+      Swal.fire({ icon: 'success', title: 'Eliminación completada', html });
       onRefreshData();
     } catch (err) {
       Swal.fire({ icon: 'error', title: 'Error', text: err.response?.data || 'Error de conexión' });
@@ -381,7 +422,6 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
       .catch(() => setArbolEquipo(null));
   }, [estadoRegistro.equipoSeleccionado]);
 
-  // Parsear arbol: puede venir como string JSON o como array/objeto
   const arbolParseado = useMemo(() => {
     if (!arbolEquipo?.arbol) return null;
     let arbol = arbolEquipo.arbol;
@@ -635,13 +675,15 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                 pmtPaginados={pmtFiltrados}
                 eliminarPMT={acciones.eliminarPMT}
                 onDeleteSuccess={onRefreshData}
+                onUpdateSuccess={onRefreshData}
               />
             )}
             {pestanaActiva === "pernos" && (
               <TablaPernos
                 pernosPaginados={pernosFiltrados}
-                eliminarPernos={acciones.eliminarPernos}
+                eliminarPerno={acciones.eliminarPerno}
                 onDeleteSuccess={onRefreshData}
+                onUpdateSuccess={onRefreshData}
               />
             )}
             {pestanaActiva === "planos" && (

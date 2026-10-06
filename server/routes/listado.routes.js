@@ -49,7 +49,9 @@ router.put("/planos/update-estado/:id_plano", planosController.update_estado_pla
 router.get("/import/validar-equipo", ldmController.validar_equipo_ldm);
 router.post("/import/ldm",           ldmController.import_ldm);
 router.get("/arbol/:id_equipo",      ldmController.get_arbol_equipo);
-
+router.get('/bulk-delete/:tipo/:id_equipo/preview', ldmController.bulk_delete_preview);
+router.get('/arbol/:id_equipo/preview', ldmController.delete_arbol_preview);
+router.post('/import/ldm/preview', ldmController.preview_import_ldm);
 router.delete("/bulk-delete/:tipo/:id_equipo", ldmController.bulk_delete);
 router.delete("/arbol/:id_equipo",             ldmController.delete_arbol_y_listados);
 

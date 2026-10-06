@@ -57,8 +57,8 @@ function TablaPrevComponentes({ rows }) {
 function TablaPrevPernos({ rows }) {
   return (
     <table className="table table-bordered table-sm mb-0">
-      <thead className="table-light sticky-top"><tr><TH>Descripción</TH><TH>Tipo</TH><TH>Longitud</TH><TH>Cantidad</TH><TH>Calidad</TH></tr></thead>
-      <tbody>{rows.map((r, i) => <tr key={i}><TD>{r.descripcion}</TD><TD>{r.tipo}</TD><TD>{r.longitud}</TD><TD>{r.cantidad}</TD><TD>{r.calidad}</TD></tr>)}</tbody>
+      <thead className="table-light sticky-top"><tr><TH>Descripción</TH><TH>Tipo</TH><TH>Longitud</TH><TH>Cantidad</TH><TH>Calidad</TH><TH>Conjunto</TH></tr></thead>
+      <tbody>{rows.map((r, i) => <tr key={i}><TD>{r.descripcion}</TD><TD>{r.tipo}</TD><TD>{r.longitud}</TD><TD>{r.cantidad}</TD><TD>{r.calidad}</TD><TD>{r.conjunto}</TD></tr>)}</tbody>
     </table>
   );
 }
@@ -315,13 +315,54 @@ const ImportarLDM = ({ onImportSuccess }) => {
     setImportando(true);
     try {
       const { arbol, codigo_ot: _ot, codigo_equipo: _eq, ...datos } = preview;
-      await api.post('/listado/import/ldm', {
-        ...datos,
-        arbol,
-        id_equipo: equipoInfo.id_equipo,
-      });
-      Swal.fire({ icon: 'success', title: 'Importación exitosa',
-        text: `${preview.pmt.length} PMT, ${preview.componentes.length} componentes, ${preview.pernos.length} pernos, ${preview.planos.length} planos importados.` });
+      const payload = { ...datos, arbol, id_equipo: equipoInfo.id_equipo };
+
+      const previewRes = await api.post('/listado/import/ldm/preview', payload);
+      const { totalNuevos, totalExcel, nuevos } = previewRes.data;
+
+      if (totalNuevos === 0 && totalExcel > 0) {
+        setImportando(false);
+        const r = await Swal.fire({
+          icon: 'info',
+          title: 'Sin registros nuevos',
+          html: `Todos los <b>${totalExcel}</b> registros del archivo ya existen en el listado.<br><br>Es posible que esté subiendo el mismo archivo sin modificaciones.`,
+          showCancelButton: true,
+          confirmButtonText: 'Importar de todas formas',
+          cancelButtonText: 'Cancelar',
+        });
+        if (!r.isConfirmed) return;
+        setImportando(true);
+      } else if (totalNuevos < totalExcel) {
+        setImportando(false);
+        const omitidos = totalExcel - totalNuevos;
+        const n = nuevos || {};
+        let detalle = '';
+        if (n.pmt > 0) detalle += `${n.pmt} PMT, `;
+        if (n.componentes > 0) detalle += `${n.componentes} componentes, `;
+        if (n.pernos > 0) detalle += `${n.pernos} pernos, `;
+        if (n.planos > 0) detalle += `${n.planos} planos, `;
+        detalle = detalle.replace(/, $/, '');
+
+        const r = await Swal.fire({
+          icon: 'question',
+          title: 'Registros parcialmente nuevos',
+          html: `De <b>${totalExcel}</b> registros en el archivo, solo <b>${totalNuevos}</b> son nuevos (${detalle}).<br><b>${omitidos}</b> serán omitidos por ya existir.<br><br>¿Desea continuar?`,
+          showCancelButton: true,
+          confirmButtonText: 'Sí, importar nuevos',
+          cancelButtonText: 'Cancelar',
+        });
+        if (!r.isConfirmed) return;
+        setImportando(true);
+      }
+
+      const res = await api.post('/listado/import/ldm', payload);
+      const { insertados, totalOmitidos } = res.data;
+      const ins = insertados || {};
+      let html = `${ins.pmt || 0} PMT, ${ins.componentes || 0} componentes, ${ins.pernos || 0} pernos, ${ins.planos || 0} planos importados.`;
+      if (totalOmitidos > 0) {
+        html += `<br><br><small class="text-muted">${totalOmitidos} registro(s) omitido(s) por ya existir en el listado.</small>`;
+      }
+      Swal.fire({ icon: 'success', title: 'Importación exitosa', html });
       cerrarModal();
       if (onImportSuccess) onImportSuccess();
     } catch (err) {

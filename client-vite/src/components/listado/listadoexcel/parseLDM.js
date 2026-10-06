@@ -230,6 +230,7 @@ export function parseLDM(rows, filename) {
         longitud: longitud ?? '',
         cantidad: cantTotal,
         calidad:  material ?? '',
+        conjunto: conjunto || 'A0',
       });
       return;
     }
