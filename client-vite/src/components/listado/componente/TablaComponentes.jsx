@@ -21,9 +21,11 @@ const TablaComponentes = ({ componentesPaginados, eliminarComponente, onDeleteSu
 	const [editandoId, setEditandoId] = useState(null);
 	const [datosEdicion, setDatosEdicion] = useState({});
 	const [guardando, setGuardando] = useState(false);
+	const [editandoBloqueado, setEditandoBloqueado] = useState(false);
 
-	const iniciarEdicion = (comp) => {
+	const iniciarEdicion = (comp, bloqueado = false) => {
 		setEditandoId(comp.id_componente);
+		setEditandoBloqueado(bloqueado);
 		setDatosEdicion({
 			pieza: comp.pieza || '', categoria: comp.categoria || '', uso: comp.uso || '',
 			cantidad: comp.cantidad || '', unidad: comp.unidad || '', material: comp.material || '',
@@ -31,16 +33,19 @@ const TablaComponentes = ({ componentesPaginados, eliminarComponente, onDeleteSu
 		});
 	};
 
-	const cancelarEdicion = () => { setEditandoId(null); setDatosEdicion({}); };
+	const cancelarEdicion = () => { setEditandoId(null); setDatosEdicion({}); setEditandoBloqueado(false); };
 
 	const actualizarCampo = (campo, valor) => setDatosEdicion(prev => ({ ...prev, [campo]: valor }));
 
 	const guardarEdicion = async () => {
 		setGuardando(true);
 		try {
-			await api.put(`/listado/componente/update/${editandoId}`, datosEdicion);
+			const payload = editandoBloqueado
+				? { conjunto: datosEdicion.conjunto }
+				: datosEdicion;
+			await api.put(`/listado/componente/update/${editandoId}`, payload);
 			Swal.fire({ icon: 'success', title: 'Componente actualizado', timer: 1200, showConfirmButton: false });
-			setEditandoId(null); setDatosEdicion({});
+			setEditandoId(null); setDatosEdicion({}); setEditandoBloqueado(false);
 			if (onDeleteSuccess) onDeleteSuccess();
 		} catch (error) {
 			Swal.fire({ icon: 'error', title: 'Error al actualizar', text: error.response?.data || 'Error de conexión' });
@@ -96,13 +101,13 @@ const TablaComponentes = ({ componentesPaginados, eliminarComponente, onDeleteSu
 						<tr key={comp.id_componente ?? i} className={getRowClass(comp, editandoId, 'id_componente')}>
 							{editandoId === comp.id_componente ? (
 								<>
-									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.pieza} onChange={(e) => actualizarCampo('pieza', e.target.value)} onKeyDown={handleKeyDown} /></td>
-									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.categoria} onChange={(e) => actualizarCampo('categoria', e.target.value)} onKeyDown={handleKeyDown} /></td>
-									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.uso} onChange={(e) => actualizarCampo('uso', e.target.value)} onKeyDown={handleKeyDown} /></td>
-									<td><input type="number" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.cantidad} onChange={(e) => actualizarCampo('cantidad', e.target.value)} onKeyDown={handleKeyDown} /></td>
-									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.unidad} onChange={(e) => actualizarCampo('unidad', e.target.value)} onKeyDown={handleKeyDown} /></td>
-									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.material} onChange={(e) => actualizarCampo('material', e.target.value)} onKeyDown={handleKeyDown} /></td>
-									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.marca} onChange={(e) => actualizarCampo('marca', e.target.value)} onKeyDown={handleKeyDown} /></td>
+									<td>{editandoBloqueado ? comp.pieza : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.pieza} onChange={(e) => actualizarCampo('pieza', e.target.value)} onKeyDown={handleKeyDown} />}</td>
+									<td>{editandoBloqueado ? comp.categoria : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.categoria} onChange={(e) => actualizarCampo('categoria', e.target.value)} onKeyDown={handleKeyDown} />}</td>
+									<td>{editandoBloqueado ? comp.uso : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.uso} onChange={(e) => actualizarCampo('uso', e.target.value)} onKeyDown={handleKeyDown} />}</td>
+									<td>{editandoBloqueado ? comp.cantidad : <input type="number" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.cantidad} onChange={(e) => actualizarCampo('cantidad', e.target.value)} onKeyDown={handleKeyDown} />}</td>
+									<td>{editandoBloqueado ? comp.unidad : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.unidad} onChange={(e) => actualizarCampo('unidad', e.target.value)} onKeyDown={handleKeyDown} />}</td>
+									<td>{editandoBloqueado ? comp.material : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.material} onChange={(e) => actualizarCampo('material', e.target.value)} onKeyDown={handleKeyDown} />}</td>
+									<td>{editandoBloqueado ? comp.marca : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.marca} onChange={(e) => actualizarCampo('marca', e.target.value)} onKeyDown={handleKeyDown} />}</td>
 									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.conjunto} onChange={(e) => actualizarCampo('conjunto', e.target.value)} onKeyDown={handleKeyDown} /></td>
 									<td>{comp.fecha_ingreso?.split("T")[0]}</td>
 									<td>{comp.ingresa_iniciales || comp.ingresa}</td>
@@ -128,11 +133,17 @@ const TablaComponentes = ({ componentesPaginados, eliminarComponente, onDeleteSu
 									<td className="col-acciones">
 										<div className="btn-group-h">
 											<button className="btn btn-info btn-sm btn-icon" title="Editar"
-												disabled={editandoId !== null || estaBloqueado(comp)}
+												disabled={editandoId !== null}
 												onClick={async () => {
 													if (estaEnCotizacion(comp)) {
 														const r = await Swal.fire({ icon:"info", title:"Ítem en cotización", html:`Este ítem está siendo cotizado.<br>Si necesita editarlo, <b>notifique al supervisor</b> antes de continuar.`, showCancelButton:true, confirmButtonText:"Sí, editar", cancelButtonText:"Cancelar" });
 														if (!r.isConfirmed) return;
+													}
+													if (estaBloqueado(comp)) {
+														const r = await Swal.fire({ icon:"warning", title:"Ítem comprado", html:`Este ítem ya fue comprado.<br>Solo se permite modificar el <b>conjunto</b>.`, showCancelButton:true, confirmButtonText:"Sí, editar conjunto", cancelButtonText:"Cancelar" });
+														if (!r.isConfirmed) return;
+														iniciarEdicion(comp, true);
+														return;
 													}
 													iniciarEdicion(comp);
 												}}
