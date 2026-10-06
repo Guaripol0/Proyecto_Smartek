@@ -1,8 +1,8 @@
-import { api } from '../../../context/api';
-import Swal from 'sweetalert2';
+import { api } from "../../../context/api";
+import Swal from "sweetalert2";
 
 export const registroVacio = {
-  descripcion: "", tipo: "", longitud: "", cantidad: "", calidad: ""
+  descripcion: "", tipo: "", longitud: "", cantidad: "", calidad: "", conjunto: ""
 };
 
 export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, registroVacio) => {
@@ -17,7 +17,8 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, r
       tipo: cols[1]?.trim() || "",
       longitud: cols[2]?.trim() || "",
       cantidad: cols[3]?.trim() || "",
-      calidad: cols[4]?.trim() || ""
+      calidad: cols[4]?.trim() || "",
+      conjunto: cols[5]?.trim() || ""
     };
   });
   if (filas.length > 1) setMasivo(true);
@@ -25,7 +26,7 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, r
   setRegistros(prev => {
     const actualizados = [...prev];
     while (actualizados.length < startIndex + nuevos.length) {
-      actualizados.push(registroVacio);
+      actualizados.push({ ...registroVacio });
     }
     for (let i = 0; i < nuevos.length; i++) {
       actualizados[startIndex + i] = nuevos[i];
@@ -41,7 +42,7 @@ export const registrar = async ({ registros, equipoSeleccionado, setRegistros, s
       id_equipo: equipoSeleccionado.id_equipo
     });
 
-    Swal.fire({ icon: 'success', title: 'Pernos registrados', text: res.data });
+    Swal.fire({ icon: 'success', title: 'Perno registrado', text: res.data });
     setRegistros([registroVacio]);
     setMasivo(false);
     if (onRegistroExitoso) onRegistroExitoso();
@@ -50,22 +51,22 @@ export const registrar = async ({ registros, equipoSeleccionado, setRegistros, s
   }
 };
 
-export const eliminarPernos = (id_pernos, onDeletesuccess) => {
+export const eliminarPerno = (id_pernos, onDeleteSuccess) => {
   Swal.fire({
     title: '¿Estás seguro?',
-    text: 'Esta acción no se puede deshacer',
+    text: "Esta acción no se puede deshacer",
     icon: 'warning',
     showCancelButton: true,
     confirmButtonColor: '#d33',
     cancelButtonColor: '#3085d6',
-    confirmButtonText: 'Sí, eliminar'
+    confirmButtonText: 'Sí, eliminar',
   }).then(async (result) => {
     if (result.isConfirmed) {
       try {
         await api.delete(`/listado/pernos/delete/${id_pernos}`);
         Swal.fire('Eliminado', 'El registro ha sido eliminado.', 'success');
-        if (onDeletesuccess) onDeletesuccess();
-      } catch (error) {
+        if (onDeleteSuccess) onDeleteSuccess();
+      } catch (err) {
         Swal.fire('Error', 'No se pudo eliminar el registro.', 'error');
       }
     }

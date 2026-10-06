@@ -6,7 +6,8 @@ const camposConfig = [
   { key: 'tipo', label: 'Tipo', flex: 1 },
   { key: 'longitud', label: 'Longitud', flex: 0.8, type: 'number' },
   { key: 'cantidad', label: 'Cantidad', flex: 0.8, type: 'number' },
-  { key: 'calidad', label: 'Calidad', flex: 1 }
+  { key: 'calidad', label: 'Calidad', flex: 1 },
+  { key: 'conjunto', label: 'Conjunto', flex: 0.8 }
 ];
 
 const FormularioPernos = ({
@@ -77,7 +78,7 @@ const FormularioPernos = ({
   const handleKeyDown = (e, index, campo) => {
     lastFocused.current = { index, campo };
     handleArrowNavigation(e, index, campo);
-    
+
     if (e.key === "Enter") {
       e.preventDefault();
       if (!masivo) setMasivo(true);

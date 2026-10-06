@@ -1,10 +1,12 @@
 import pool from "../../db.js";
+import { reconstruirArbol } from './Ldm.controller.js';
+
 
 const getInicialesQuery = () => `
   COALESCE(
-    CASE 
+    CASE
       WHEN POSITION(' ' IN u.nombre_usuario) > 0 THEN
-        UPPER(LEFT(u.nombre_usuario, 1)) || 
+        UPPER(LEFT(u.nombre_usuario, 1)) ||
         UPPER(LEFT(SUBSTRING(u.nombre_usuario FROM POSITION(' ' IN u.nombre_usuario) + 1), 1))
       ELSE
         UPPER(LEFT(u.nombre_usuario, 2))
@@ -12,6 +14,16 @@ const getInicialesQuery = () => `
     ''
   ) AS ingresa_iniciales
 `;
+
+async function getEquipoIdFromListado(db, table, idCol, idValue) {
+  const { rows } = await db.query(
+    `SELECT l.id_equipo FROM ${table} t
+     JOIN listado l ON t.id_listado = l.id_listado
+     WHERE t.${idCol} = $1 LIMIT 1`,
+    [idValue]
+  );
+  return rows[0]?.id_equipo || null;
+}
 
 export const create_pmt = async (req, res) => {
   const { registros, id_equipo } = req.body;
@@ -49,6 +61,8 @@ export const create_pmt = async (req, res) => {
         ]
       );
     }
+
+    await reconstruirArbol(client, id_equipo);
 
     await client.query("COMMIT");
     res.status(200).send("PMT registrado correctamente");
@@ -100,13 +114,28 @@ export const get_pmtByEquipoIdAll = async (req, res) => {
 export const delete_pmt = async (req, res) => {
   const { id_pmt } = req.params;
 
+  const client = await pool.connect();
   try {
-    const result = await pool.query("DELETE FROM pmt WHERE id_pmt = $1", [id_pmt]);
-    if (result.rowCount === 0) return res.status(404).send("PMT no encontrado");
+    await client.query("BEGIN");
+
+    const id_equipo = await getEquipoIdFromListado(client, 'pmt', 'id_pmt', id_pmt);
+
+    const result = await client.query("DELETE FROM pmt WHERE id_pmt = $1", [id_pmt]);
+    if (result.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).send("PMT no encontrado");
+    }
+
+    if (id_equipo) await reconstruirArbol(client, id_equipo);
+
+    await client.query("COMMIT");
     res.status(200).send("PMT eliminado exitosamente");
   } catch (err) {
+    await client.query("ROLLBACK");
     console.error(err);
     res.status(500).send("Error al eliminar PMT");
+  } finally {
+    client.release();
   }
 };
 
@@ -129,40 +158,38 @@ export const update_pmt = async (req, res) => {
     pesoNorm = Number.isFinite(parsed) ? parsed : null;
   }
 
-  const setClauses = [];
-  const valores = [];
-
-  const agregar = (campo, valor) => {
-    valores.push(valor);
-    setClauses.push(`${campo} = $${valores.length}`);
-  };
-
-  if (marca      !== undefined) agregar("marca",          marca);
-  if (conjunto   !== undefined) agregar("conjunto",       conjunto);
-  if (plano      !== undefined) agregar("plano",          plano);
-  if (material   !== undefined) agregar("material",       material);
-  if (proceso    !== undefined) agregar("proceso",        proceso);
-  if (caracteristicas !== undefined) agregar("caracteristicas", caracteristicas);
-  if (largo      !== undefined) agregar("largo",          largo);
-  if (requerido  !== undefined) agregar("requerido",      requerido);
-  if (comentario !== undefined) agregar("comentario",     comentarioNorm);
-  if (peso       !== undefined) agregar("peso",           pesoNorm);
-  if (cortado    !== undefined) agregar("cortado",        cortado);
-  if (listo      !== undefined) agregar("listo",          listo);
-
-  if (setClauses.length === 0) {
-    return res.status(400).send("No se enviaron campos para actualizar");
-  }
-
-  valores.push(id_pmt);
-  const query = `UPDATE pmt SET ${setClauses.join(", ")} WHERE id_pmt = $${valores.length}`;
-
+  const client = await pool.connect();
   try {
-    await pool.query(query, valores);
+    await client.query("BEGIN");
+
+    await client.query(
+      `UPDATE pmt
+         SET marca = $1, conjunto = $2, plano = $3, material = $4, proceso = $5,
+             caracteristicas = $6, largo = $7, requerido = $8,
+             comentario = $9, peso = $10,
+             cortado = COALESCE($11, cortado),
+             listo   = COALESCE($12,  listo)
+       WHERE id_pmt = $13`,
+      [
+        marca, conjunto, plano, material, proceso,
+        caracteristicas, largo, requerido,
+        comentarioNorm, pesoNorm,
+        cortado, listo,
+        id_pmt
+      ]
+    );
+
+    const id_equipo = await getEquipoIdFromListado(client, 'pmt', 'id_pmt', id_pmt);
+    if (id_equipo) await reconstruirArbol(client, id_equipo);
+
+    await client.query("COMMIT");
     res.status(200).send("PMT actualizado exitosamente");
   } catch (err) {
+    await client.query("ROLLBACK");
     console.error(err);
     res.status(500).send("Error al actualizar PMT");
+  } finally {
+    client.release();
   }
 };
 
@@ -185,14 +212,14 @@ export const get_conjuntosUnicosByEquipo = async (req, res) => {
     }
 
     const result = await pool.query(
-      `SELECT DISTINCT 
-        CASE 
+      `SELECT DISTINCT
+        CASE
           WHEN p.conjunto IS NULL OR TRIM(p.conjunto) = '' THEN 'SIN CONJUNTO'
           ELSE TRIM(p.conjunto)
         END as conjunto
        FROM pmt p
        JOIN listado l ON p.id_listado = l.id_listado
-       WHERE l.id_equipo = $1 
+       WHERE l.id_equipo = $1
          AND l.tipo = $2
          ${filtroMaterial}
        ORDER BY conjunto`,
@@ -232,7 +259,7 @@ export const get_avance_pmt_por_ot = async (req, res) => {
   const { id_ot } = req.params;
   try {
     const q = `
-      SELECT 
+      SELECT
         e.id_equipo,
         COALESCE(
           ROUND(
@@ -248,7 +275,7 @@ export const get_avance_pmt_por_ot = async (req, res) => {
       ORDER BY e.id_equipo;
     `;
     const { rows } = await pool.query(q, [id_ot]);
-    res.status(200).json(rows); 
+    res.status(200).json(rows);
   } catch (err) {
     console.error(err);
     res.status(500).send("Error al calcular avance PMT");

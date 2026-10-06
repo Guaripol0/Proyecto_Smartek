@@ -1,10 +1,12 @@
 import pool from "../../db.js";
+import { reconstruirArbol } from './Ldm.controller.js';
+
 
 const getInicialesQuery = () => `
   COALESCE(
-    CASE 
+    CASE
       WHEN POSITION(' ' IN u.nombre_usuario) > 0 THEN
-        UPPER(LEFT(u.nombre_usuario, 1)) || 
+        UPPER(LEFT(u.nombre_usuario, 1)) ||
         UPPER(LEFT(SUBSTRING(u.nombre_usuario FROM POSITION(' ' IN u.nombre_usuario) + 1), 1))
       ELSE
         UPPER(LEFT(u.nombre_usuario, 2))
@@ -12,6 +14,16 @@ const getInicialesQuery = () => `
     ''
   ) AS ingresa_iniciales
 `;
+
+async function getEquipoIdFromListado(db, table, idCol, idValue) {
+  const { rows } = await db.query(
+    `SELECT l.id_equipo FROM ${table} t
+     JOIN listado l ON t.id_listado = l.id_listado
+     WHERE t.${idCol} = $1 LIMIT 1`,
+    [idValue]
+  );
+  return rows[0]?.id_equipo || null;
+}
 
 export const create_componente = async (req, res) => {
   const { registros, id_equipo, tipo_componente = 'material' } = req.body;
@@ -45,6 +57,8 @@ export const create_componente = async (req, res) => {
         [r.pieza, r.categoria, r.uso, r.cantidad, r.unidad, r.material, r.conjunto, r.marca || null, tipo_componente, id_listado, usuario]
       );
     }
+
+    await reconstruirArbol(client, id_equipo);
 
     await client.query("COMMIT");
     res.status(200).send(`${tipo_componente === 'electrico' ? 'Componentes eléctricos' : 'Componentes'} registrados correctamente`);
@@ -107,13 +121,28 @@ export const get_electricosByEquipoIdAll = async (req, res) => {
 export const delete_componente = async (req, res) => {
   const { id_componente } = req.params;
 
+  const client = await pool.connect();
   try {
-    const result = await pool.query("DELETE FROM componente WHERE id_componente = $1", [id_componente]);
-    if (result.rowCount === 0) return res.status(404).send("Componente no encontrado");
+    await client.query("BEGIN");
+
+    const id_equipo = await getEquipoIdFromListado(client, 'componente', 'id_componente', id_componente);
+
+    const result = await client.query("DELETE FROM componente WHERE id_componente = $1", [id_componente]);
+    if (result.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).send("Componente no encontrado");
+    }
+
+    if (id_equipo) await reconstruirArbol(client, id_equipo);
+
+    await client.query("COMMIT");
     res.status(200).send("Componente eliminado correctamente");
   } catch (err) {
+    await client.query("ROLLBACK");
     console.error(err);
     res.status(500).send("Error al eliminar componente");
+  } finally {
+    client.release();
   }
 };
 
@@ -121,36 +150,26 @@ export const update_componente = async (req, res) => {
   const { id_componente } = req.params;
   const { pieza, categoria, uso, cantidad, unidad, material, conjunto, marca } = req.body;
 
-  const setClauses = [];
-  const valores = [];
-
-  const agregar = (campo, valor) => {
-    valores.push(valor);
-    setClauses.push(`${campo} = $${valores.length}`);
-  };
-
-  if (pieza      !== undefined) agregar("pieza",      pieza);
-  if (categoria  !== undefined) agregar("categoria",  categoria);
-  if (uso        !== undefined) agregar("uso",        uso);
-  if (cantidad   !== undefined) agregar("cantidad",   cantidad);
-  if (unidad     !== undefined) agregar("unidad",     unidad);
-  if (material   !== undefined) agregar("material",   material);
-  if (conjunto   !== undefined) agregar("conjunto",   conjunto);
-  if (marca      !== undefined) agregar("marca",      marca || null);
-
-  if (setClauses.length === 0) {
-    return res.status(400).send("No se enviaron campos para actualizar");
-  }
-
-  valores.push(id_componente);
-  const query = `UPDATE componente SET ${setClauses.join(", ")} WHERE id_componente = $${valores.length}`;
-
+  const client = await pool.connect();
   try {
-    await pool.query(query, valores);
+    await client.query("BEGIN");
+
+    await client.query(
+      `UPDATE componente SET pieza = $1, categoria = $2, uso = $3, cantidad = $4, unidad = $5, material = $6, conjunto = $7, marca = $8 WHERE id_componente = $9`,
+      [pieza, categoria, uso, cantidad, unidad, material, conjunto, marca || null, id_componente]
+    );
+
+    const id_equipo = await getEquipoIdFromListado(client, 'componente', 'id_componente', id_componente);
+    if (id_equipo) await reconstruirArbol(client, id_equipo);
+
+    await client.query("COMMIT");
     res.status(200).send("Componente actualizado correctamente");
   } catch (err) {
+    await client.query("ROLLBACK");
     console.error(err);
     res.status(500).send("Error al actualizar componente");
+  } finally {
+    client.release();
   }
 };
 

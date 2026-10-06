@@ -1,10 +1,12 @@
 import pool from "../../db.js";
+import { reconstruirArbol } from './Ldm.controller.js';
+
 
 const getInicialesQuery = () => `
   COALESCE(
-    CASE 
+    CASE
       WHEN POSITION(' ' IN u.nombre_usuario) > 0 THEN
-        UPPER(LEFT(u.nombre_usuario, 1)) || 
+        UPPER(LEFT(u.nombre_usuario, 1)) ||
         UPPER(LEFT(SUBSTRING(u.nombre_usuario FROM POSITION(' ' IN u.nombre_usuario) + 1), 1))
       ELSE
         UPPER(LEFT(u.nombre_usuario, 2))
@@ -12,6 +14,16 @@ const getInicialesQuery = () => `
     ''
   ) AS ingresa_iniciales
 `;
+
+async function getEquipoIdFromListado(db, table, idCol, idValue) {
+  const { rows } = await db.query(
+    `SELECT l.id_equipo FROM ${table} t
+     JOIN listado l ON t.id_listado = l.id_listado
+     WHERE t.${idCol} = $1 LIMIT 1`,
+    [idValue]
+  );
+  return rows[0]?.id_equipo || null;
+}
 
 export const create_pernos = async (req, res) => {
   const { registros, id_equipo } = req.body;
@@ -40,11 +52,13 @@ export const create_pernos = async (req, res) => {
 
     for (const r of registros) {
       await client.query(
-        `INSERT INTO pernos (descripcion, tipo, longitud, cantidad, calidad, id_listado, ingresa)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [r.descripcion, r.tipo, r.longitud, r.cantidad, r.calidad, id_listado, usuario]
+        `INSERT INTO pernos (descripcion, tipo, longitud, cantidad, calidad, conjunto, id_listado, ingresa)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [r.descripcion, r.tipo, r.longitud, r.cantidad, r.calidad, r.conjunto || null, id_listado, usuario]
       );
     }
+
+    await reconstruirArbol(client, id_equipo);
 
     await client.query("COMMIT");
     res.status(200).send("Pernos registrados correctamente");
@@ -83,30 +97,56 @@ export const get_pernosByEquipoIdAll = async (req, res) => {
 export const delete_perno = async (req, res) => {
   const { id_pernos } = req.params;
 
+  const client = await pool.connect();
   try {
-    const result = await pool.query("DELETE FROM pernos WHERE id_pernos = $1", [id_pernos]);
-    if (result.rowCount === 0) return res.status(404).send("Perno no encontrado");
+    await client.query("BEGIN");
+
+    const id_equipo = await getEquipoIdFromListado(client, 'pernos', 'id_pernos', id_pernos);
+
+    const result = await client.query("DELETE FROM pernos WHERE id_pernos = $1", [id_pernos]);
+    if (result.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).send("Perno no encontrado");
+    }
+
+    if (id_equipo) await reconstruirArbol(client, id_equipo);
+
+    await client.query("COMMIT");
     res.status(200).send("Perno eliminado correctamente");
   } catch (err) {
+    await client.query("ROLLBACK");
     console.error(err);
     res.status(500).send("Error al eliminar perno");
+  } finally {
+    client.release();
   }
 };
 
 export const update_perno = async (req, res) => {
   const { id_pernos } = req.params;
-  const { descripcion, tipo, longitud, cantidad, calidad } = req.body;
+  const { descripcion, tipo, longitud, cantidad, calidad, conjunto } = req.body;
 
+  const client = await pool.connect();
   try {
-    await pool.query(
-      `UPDATE pernos SET descripcion = $1, tipo = $2, longitud = $3, cantidad = $4, calidad = $5
-       WHERE id_pernos = $6`,
-      [descripcion, tipo, longitud, cantidad, calidad, id_pernos]
+    await client.query("BEGIN");
+
+    await client.query(
+      `UPDATE pernos SET descripcion = $1, tipo = $2, longitud = $3, cantidad = $4, calidad = $5, conjunto = $6
+       WHERE id_pernos = $7`,
+      [descripcion, tipo, longitud, cantidad, calidad, conjunto || null, id_pernos]
     );
+
+    const id_equipo = await getEquipoIdFromListado(client, 'pernos', 'id_pernos', id_pernos);
+    if (id_equipo) await reconstruirArbol(client, id_equipo);
+
+    await client.query("COMMIT");
     res.status(200).send("Perno actualizado exitosamente");
   } catch (err) {
+    await client.query("ROLLBACK");
     console.error(err);
     res.status(500).send("Error al actualizar perno");
+  } finally {
+    client.release();
   }
 };
 

@@ -50,4 +50,7 @@ router.get("/import/validar-equipo", ldmController.validar_equipo_ldm);
 router.post("/import/ldm",           ldmController.import_ldm);
 router.get("/arbol/:id_equipo",      ldmController.get_arbol_equipo);
 
+router.delete("/bulk-delete/:tipo/:id_equipo", ldmController.bulk_delete);
+router.delete("/arbol/:id_equipo",             ldmController.delete_arbol_y_listados);
+
 export default router;
