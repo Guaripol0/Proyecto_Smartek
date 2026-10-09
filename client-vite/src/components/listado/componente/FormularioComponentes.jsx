@@ -9,7 +9,8 @@ const camposConfig = [
   { key: 'unidad', label: 'Unidad', flex: 0.6 },
   { key: 'material', label: 'Material/Caract.', flex: 1.3 },
   { key: 'marca', label: 'Marca', flex: 0.8 },
-  { key: 'conjunto', label: 'Conjunto', flex: 0.8 }
+  { key: 'conjunto', label: 'Conjunto', flex: 0.8 },
+  { key: 'plano', label: 'Plano', flex: 0.8 }
 ];
 
 const FormularioComponentes = ({ 

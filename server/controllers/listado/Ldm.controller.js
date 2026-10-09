@@ -51,12 +51,10 @@ export const preview_import_ldm = async (req, res) => {
          FROM pmt WHERE id_listado = $1`, [idPmt]
       );
       const claves = new Set(existentes.map(e => e.clave));
-      const clavesVistas = new Set();
       let nuevos = 0;
       for (const r of pmt) {
         const clave = `${(r.marca||'').trim().toLowerCase()}||${(r.conjunto||'').trim().toLowerCase()}||${(r.material||'').trim().toLowerCase()}`;
-        if (!claves.has(clave) && !clavesVistas.has(clave)) nuevos++;
-        clavesVistas.add(clave);
+        if (!claves.has(clave)) nuevos++;
       }
       pmtNuevos = nuevos;
     }
@@ -68,12 +66,10 @@ export const preview_import_ldm = async (req, res) => {
          FROM componente WHERE id_listado = $1`, [idComp]
       );
       const claves = new Set(existentes.map(e => e.clave));
-      const clavesVistas = new Set();
       let nuevos = 0;
       for (const r of componentes) {
         const clave = `${(r.pieza||'').trim().toLowerCase()}||${(r.conjunto||'').trim().toLowerCase()}`;
-        if (!claves.has(clave) && !clavesVistas.has(clave)) nuevos++;
-        clavesVistas.add(clave);
+        if (!claves.has(clave)) nuevos++;
       }
       compNuevos = nuevos;
     }
@@ -85,12 +81,10 @@ export const preview_import_ldm = async (req, res) => {
          FROM pernos WHERE id_listado = $1`, [idPer]
       );
       const claves = new Set(existentes.map(e => e.clave));
-      const clavesVistas = new Set();
       let nuevos = 0;
       for (const r of pernos) {
         const clave = `${(r.descripcion||'').trim().toLowerCase()}||${(r.tipo||'').trim().toLowerCase()}||${(r.calidad||'').trim().toLowerCase()}`;
-        if (!claves.has(clave) && !clavesVistas.has(clave)) nuevos++;
-        clavesVistas.add(clave);
+        if (!claves.has(clave)) nuevos++;
       }
       perNuevos = nuevos;
     }
@@ -102,12 +96,10 @@ export const preview_import_ldm = async (req, res) => {
          FROM planos WHERE id_listado = $1`, [idPla]
       );
       const claves = new Set(existentes.map(e => e.clave));
-      const clavesVistas = new Set();
       let nuevos = 0;
       for (const r of planos) {
         const clave = `${(r.plano||'').trim().toLowerCase()}||${(r.area||'').trim().toLowerCase()}`;
-        if (!claves.has(clave) && !clavesVistas.has(clave)) nuevos++;
-        clavesVistas.add(clave);
+        if (!claves.has(clave)) nuevos++;
       }
       plaNuevos = nuevos;
     }
@@ -167,7 +159,6 @@ export const import_ldm = async (req, res) => {
       for (const r of pmt) {
         const clave = `${(r.marca||'').trim().toLowerCase()}||${(r.conjunto||'').trim().toLowerCase()}||${(r.material||'').trim().toLowerCase()}`;
         if (claves.has(clave)) { pmtOmitidos++; continue; }
-        claves.add(clave);
 
         await client.query(
           `INSERT INTO pmt (marca, conjunto, plano, material, proceso, caracteristicas,
@@ -204,12 +195,11 @@ export const import_ldm = async (req, res) => {
       for (const r of componentes) {
         const clave = `${(r.pieza||'').trim().toLowerCase()}||${(r.conjunto||'').trim().toLowerCase()}`;
         if (claves.has(clave)) { compOmitidos++; continue; }
-        claves.add(clave);
 
         await client.query(
           `INSERT INTO componente (pieza, categoria, uso, cantidad, unidad, material,
-              conjunto, marca, tipo_componente, id_listado, ingresa)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+              conjunto, marca, tipo_componente, plano, id_listado, ingresa)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
           [
             r.pieza      || null,
             r.categoria  || null,
@@ -220,6 +210,7 @@ export const import_ldm = async (req, res) => {
             r.conjunto   || null,
             r.marca      || null,
             'material',
+            r.plano      || null,
             id_listado,
             usuario,
           ]
@@ -240,7 +231,6 @@ export const import_ldm = async (req, res) => {
       for (const r of pernos) {
         const clave = `${(r.descripcion||'').trim().toLowerCase()}||${(r.tipo||'').trim().toLowerCase()}||${(r.calidad||'').trim().toLowerCase()}`;
         if (claves.has(clave)) { perOmitidos++; continue; }
-        claves.add(clave);
 
         await client.query(
           `INSERT INTO pernos (descripcion, tipo, longitud, cantidad, calidad, conjunto, id_listado, ingresa)
@@ -272,7 +262,6 @@ export const import_ldm = async (req, res) => {
       for (const r of planos) {
         const clave = `${(r.plano||'').trim().toLowerCase()}||${(r.area||'').trim().toLowerCase()}`;
         if (claves.has(clave)) { plaOmitidos++; continue; }
-        claves.add(clave);
 
         await client.query(
           `INSERT INTO planos (plano, area, componente, conjunto, descripcion, id_listado, ingresa)
@@ -326,7 +315,11 @@ export const get_arbol_equipo = async (req, res) => {
       [id_equipo]
     );
     if (result.rows.length === 0) return res.status(404).send("Equipo no encontrado");
-    res.status(200).json(result.rows[0]);
+    const row = result.rows[0];
+    if (row.arbol && !Array.isArray(row.arbol) && row.arbol.nodos) {
+      row.arbol = row.arbol.nodos;
+    }
+    res.status(200).json(row);
   } catch (err) {
     console.error("Error get_arbol_equipo:", err);
     res.status(500).send("Error al obtener árbol");
@@ -619,6 +612,122 @@ export const delete_arbol_y_listados = async (req, res) => {
 };
 
 
+function esEnsamblajeSufijo(sufijo) {
+  if (!sufijo) return false;
+  return /^[AaEe]\d+$/.test(sufijo);
+}
+
+function extraerEsqueleto(nodos) {
+  if (!Array.isArray(nodos)) return [];
+  const resultado = [];
+  for (const nodo of nodos) {
+    if (nodo.esEnsamblaje || esEnsamblajeSufijo(nodo.sufijo)) {
+      resultado.push({
+        label:         nodo.label,
+        sufijo:        nodo.sufijo,
+        marcaCompleta: nodo.marcaCompleta || nodo.sufijo,
+        descripcion:   nodo.descripcion || `Conjunto ${nodo.sufijo}`,
+        esEnsamblaje:  true,
+        children:      extraerEsqueleto(nodo.children || []),
+      });
+    }
+  }
+  return resultado;
+}
+
+function agruparMaterialesPorConjunto(pmts, componentes, pernos) {
+  const mapa = new Map();
+  const getList = (conj) => {
+    const key = conj || 'A0';
+    if (!mapa.has(key)) mapa.set(key, []);
+    return mapa.get(key);
+  };
+
+  for (const p of pmts) {
+    const sufijo      = p.marca || '—';
+    const descripcion = p.caracteristicas || p.material || '';
+    getList(p.conjunto).push({
+      label:         sufijo + (descripcion ? ' - ' + descripcion : ''),
+      marcaCompleta: sufijo,
+      sufijo,
+      mat:           p.material,
+      descripcion,
+      tipo:          'pmt',
+      children:      [],
+    });
+  }
+
+  for (const c of componentes) {
+    const tipo      = c.tipo_componente === 'electrico' ? 'electrico' : 'componente';
+    const sufijo    = c.pieza || '—';
+    const descripcion = c.material || c.pieza || '';
+    getList(c.conjunto).push({
+      label:         sufijo + (descripcion ? ' - ' + descripcion : ''),
+      marcaCompleta: c.marca || c.pieza || '—',
+      sufijo,
+      mat:           c.categoria,
+      descripcion,
+      tipo,
+      children:      [],
+    });
+  }
+
+  for (const pe of pernos) {
+    const sufijo      = pe.tipo || '—';
+    const descripcion = `${pe.descripcion || ''} ${pe.tipo || ''}`.trim();
+    getList(pe.conjunto || 'Pernería').push({
+      label:         sufijo + (descripcion ? ' - ' + descripcion : ''),
+      marcaCompleta: pe.descripcion || '—',
+      sufijo,
+      mat:           'Pernos',
+      descripcion,
+      tipo:          'perno',
+      children:      [],
+    });
+  }
+
+  return mapa;
+}
+
+function poblarEsqueleto(esqueleto, materialesPorConjunto) {
+  const conjuntosUsados = new Set();
+
+  function poblar(nodos) {
+    for (const nodo of nodos) {
+      const subEnsamblajes = (nodo.children || []).filter(
+        c => c.esEnsamblaje || esEnsamblajeSufijo(c.sufijo)
+      );
+      poblar(subEnsamblajes);
+
+      const materiales = materialesPorConjunto.get(nodo.sufijo) || [];
+      conjuntosUsados.add(nodo.sufijo);
+
+      nodo.children = [...subEnsamblajes, ...materiales];
+    }
+  }
+
+  poblar(esqueleto);
+
+  for (const [nombre, materiales] of materialesPorConjunto) {
+    if (!conjuntosUsados.has(nombre) && materiales.length > 0) {
+      if (nombre === 'A0') {
+        esqueleto.push(...materiales);
+      } else {
+        esqueleto.push({
+          label:         nombre,
+          marcaCompleta: nombre,
+          sufijo:        nombre,
+          descripcion:   `Conjunto ${nombre}`,
+          esEnsamblaje:  true,
+          children:      materiales,
+        });
+      }
+    }
+  }
+
+  return esqueleto;
+}
+
 export async function reconstruirArbol(clientOrPool, id_equipo) {
   const db = clientOrPool || pool;
 
@@ -629,7 +738,18 @@ export async function reconstruirArbol(clientOrPool, id_equipo) {
   if (typeof arbolExistente === 'string') {
     try { arbolExistente = JSON.parse(arbolExistente); } catch { arbolExistente = null; }
   }
-  if (arbolExistente && !Array.isArray(arbolExistente)) arbolExistente = null;
+
+  let esqueleto = null;
+  if (arbolExistente) {
+    if (arbolExistente._esqueleto) {
+      esqueleto = arbolExistente._esqueleto;
+    } else if (!Array.isArray(arbolExistente) && arbolExistente.children) {
+      esqueleto = extraerEsqueleto(arbolExistente.children);
+    } else if (Array.isArray(arbolExistente)) {
+      const extracted = extraerEsqueleto(arbolExistente);
+      if (extracted.length > 0) esqueleto = extracted;
+    }
+  }
 
   const [pmtRows, compRows, pernoRows, planoRows] = await Promise.all([
     db.query(`
@@ -654,16 +774,28 @@ export async function reconstruirArbol(clientOrPool, id_equipo) {
     `, [id_equipo]),
   ]);
 
-  // Siempre reconstruir el árbol completo desde la DB para reflejar
-  // cualquier cambio (edición de conjunto, eliminación, agregado, etc.)
-  const arbol = construirArbolDesdeDB(
-    pmtRows.rows, compRows.rows, pernoRows.rows, planoRows.rows
-  );
+  let nodos;
+  if (esqueleto && esqueleto.length > 0) {
+    const esqClone = JSON.parse(JSON.stringify(esqueleto));
+    const materialesPorConjunto = agruparMaterialesPorConjunto(
+      pmtRows.rows, compRows.rows, pernoRows.rows
+    );
+    nodos = poblarEsqueleto(esqClone, materialesPorConjunto);
+  } else {
+    nodos = construirArbolDesdeDB(
+      pmtRows.rows, compRows.rows, pernoRows.rows, planoRows.rows
+    );
+  }
+
+  const arbolGuardar = esqueleto && esqueleto.length > 0
+    ? { _esqueleto: esqueleto, nodos }
+    : nodos;
+
   await db.query(
     `UPDATE equipo SET arbol = $1 WHERE id_equipo = $2`,
-    [JSON.stringify(arbol), id_equipo]
+    [JSON.stringify(arbolGuardar), id_equipo]
   );
-  return arbol;
+  return nodos;
 }
 
 function construirArbolDesdeDB(pmts, componentes, pernos, planos) {

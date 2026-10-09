@@ -2,7 +2,7 @@ import { api } from '../../../context/api';
 import Swal from "sweetalert2";
 
 export const registroVacio = {
-  pieza: "", categoria: "", uso: "", cantidad: "", unidad: "", material: "", conjunto: ""
+  pieza: "", categoria: "", uso: "", cantidad: "", unidad: "", material: "", conjunto: "", plano: ""
 };
 
 export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, registroVacio) => {
@@ -14,7 +14,7 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, r
     let cols = fila.split("\t").map(c => c.trim());
 
     if (cols.length === 5) cols.unshift("");
-    while (cols.length < 7) cols.push("");
+    while (cols.length < 8) cols.push("");
 
     return {
       pieza: cols[0] || "",
@@ -23,7 +23,8 @@ export const handlePasteEnCampo = (e, startIndex = 0, setMasivo, setRegistros, r
       cantidad: cols[3] || "",
       unidad: cols[4] || "",
       material: cols[5] || "",
-      conjunto: cols[6] || ""
+      conjunto: cols[6] || "",
+      plano: cols[7] || ""
     };
   });
 

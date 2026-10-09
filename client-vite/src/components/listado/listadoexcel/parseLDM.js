@@ -99,6 +99,33 @@ function mapearArea(procesos, marcaSufijo) {
   return null;
 }
 
+function resolverColisionesElementos(elementos) {
+  const stack = [];     
+  const childCounters = {}; 
+
+  for (const el of elementos) {
+    const depth = el.num.split('.').length - 1;
+
+    while (stack.length > depth) {
+      stack.pop();
+    }
+
+    const parentFixed = stack.length > 0
+      ? stack[stack.length - 1].fixedNum
+      : '';
+
+    if (childCounters[parentFixed] === undefined) childCounters[parentFixed] = 0;
+    childCounters[parentFixed]++;
+
+    const fixedNum = parentFixed
+      ? `${parentFixed}.${childCounters[parentFixed]}`
+      : `${childCounters[parentFixed]}`;
+
+    el.num = fixedNum;
+    stack.push({ depth: depth + 1, fixedNum });
+  }
+}
+
 
 export function buildTree(elementos) {
   const nodes = {};
@@ -129,7 +156,24 @@ export function buildTree(elementos) {
   return { label: 'A0', sufijo: 'A0', mat: null, children: roots };
 }
 
-
+function expandirNodosSplit(node, splitMap) {
+  if (!node.children) return;
+  for (const child of node.children) {
+    if (splitMap.has(child.sufijo) && (!child.children || child.children.length === 0)) {
+      const subItems = splitMap.get(child.sufijo);
+      child.children = subItems.map(item => ({
+        num:      '',
+        label:    `${item.marca} - ${item.caracteristicas} (largo: ${item.largo})`,
+        sufijo:   item.marca,
+        mat:      item.material,
+        children: [],
+      }));
+      child.mat = null;
+    } else {
+      expandirNodosSplit(child, splitMap);
+    }
+  }
+}
 
 export function parseLDM(rows, filename) {
   const { codigo_ot, codigo_equipo } = extraerCodigosDeArchivo(filename);
@@ -150,8 +194,10 @@ export function parseLDM(rows, filename) {
       comentarios:   normalizar(r[9]),
       material:      normalizar(r[10]),
     }))
-    .filter(el => el.num)                             
-    .filter(el => el.marcaCompleta || el.mat);        
+    .filter(el => el.num)
+    .filter(el => el.marcaCompleta || el.mat);
+
+  resolverColisionesElementos(elementos);
 
 	const elementMap = {};
   elementos.forEach(el => { elementMap[el.num] = el; });
@@ -194,18 +240,47 @@ export function parseLDM(rows, filename) {
         ? parseFloat((peso * cantTotal).toFixed(3))
         : null;
 
-      pmt.push({
-        marca:           sufijo,
-        conjunto:        conjunto || 'A0',   
-        plano:           planoNum ?? '',
-        material:        mat,
-        proceso:         procesos,
-        caracteristicas: descripcion,
-        largo:           longitud ?? '',
-        requerido:       cantTotal,
-        comentario:      comentarios,
-        peso:            pesoTotal,
-      });
+      const longRaw = (longitud ?? '').toString().trim();
+      const partesSplit = longRaw.includes('/')
+        ? longRaw.split('/').map(l => l.trim()).filter(l => l)
+        : [];
+
+      if (partesSplit.length > 1) {
+        const longNums = partesSplit.map(l => parseFloat(l) || 0);
+        const totalLong = longNums.reduce((s, l) => s + l, 0);
+
+        partesSplit.forEach((largo, idx) => {
+          const pesoProporcion = (pesoTotal !== null && totalLong > 0)
+            ? parseFloat((longNums[idx] / totalLong * pesoTotal).toFixed(3))
+            : null;
+
+          pmt.push({
+            marca:           `${sufijo}.${idx + 1}`,
+            conjunto:        conjunto || 'A0',
+            plano:           planoNum ?? '',
+            material:        mat,
+            proceso:         procesos,
+            caracteristicas: descripcion,
+            largo,
+            requerido:       cantTotal,
+            comentario:      comentarios,
+            peso:            pesoProporcion,
+          });
+        });
+      } else {
+        pmt.push({
+          marca:           sufijo,
+          conjunto:        conjunto || 'A0',
+          plano:           planoNum ?? '',
+          material:        mat,
+          proceso:         procesos,
+          caracteristicas: descripcion,
+          largo:           longitud ?? '',
+          requerido:       cantTotal,
+          comentario:      comentarios,
+          peso:            pesoTotal,
+        });
+      }
 
       if (planoNum) {
         const area = mapearArea(procesos, sufijo);
@@ -237,17 +312,33 @@ export function parseLDM(rows, filename) {
 
     if (mat && !esEnsamblaje(sufijo)) {
       componentes.push({
-        pieza:     sufijo,        
+        pieza:     sufijo,
         categoria: mat,
         uso:       '',
         cantidad:  cantTotal,
         unidad:    'c/u',
-        material:  descripcion,   
+        material:  descripcion,
         marca:     '',
         conjunto,
+        plano:     planoNum ?? '',
       });
     }
   });
+
+  const arbol = buildTree(elementos);
+
+  const splitMap = new Map();
+  for (const item of pmt) {
+    const dotIdx = item.marca.indexOf('.');
+    if (dotIdx > 0) {
+      const base = item.marca.substring(0, dotIdx);
+      if (!splitMap.has(base)) splitMap.set(base, []);
+      splitMap.get(base).push(item);
+    }
+  }
+  if (splitMap.size > 0) {
+    expandirNodosSplit(arbol, splitMap);
+  }
 
   return {
     codigo_ot,
@@ -256,6 +347,6 @@ export function parseLDM(rows, filename) {
     componentes,
     pernos,
     planos,
-    arbol: buildTree(elementos),
+    arbol,
   };
 }
