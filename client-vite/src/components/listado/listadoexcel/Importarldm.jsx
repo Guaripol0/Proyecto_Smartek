@@ -11,6 +11,19 @@ const MAT_COLOR = {
 };
 const PERNERIA = new Set(['Pernos', 'Tuercas', 'Golillas']);
 
+const DEPTH_COLORS = [
+  '#0d6efd', 
+  '#495057', 
+  '#0d6efd', 
+  '#0e8a6a', 
+  '#7c3aed', 
+  '#c2410c', 
+  '#0891b2', 
+];
+function getDepthColor(depth) {
+  return DEPTH_COLORS[depth % DEPTH_COLORS.length];
+}
+
 const TH = ({ children, style }) => (
   <th style={{ fontSize: '0.7rem', padding: '3px 5px', whiteSpace: 'nowrap', ...style }}>{children}</th>
 );
@@ -77,7 +90,6 @@ export function TreeNode({ node, depth }) {
   const matColor = MAT_COLOR[node.mat];
   const esPerneria = PERNERIA.has(node.mat);
 
-  // Generar label si no existe (compatibilidad con árboles reconstruidos desde DB)
   const displayLabel = node.label
     || (node.sufijo
       ? `${node.sufijo}${node.descripcion ? ' - ' + node.descripcion : ''}`
@@ -87,14 +99,20 @@ export function TreeNode({ node, depth }) {
     ? (matColor?.bg || (esPerneria ? '#dc3545' : '#6c757d'))
     : '#adb5bd';
 
+  const depthColor = getDepthColor(depth);
+  const accentColor = hasChildren ? depthColor : leafDotColor;
+  const childLineColor = hasChildren ? depthColor : '#e9ecef';
+  const bgAlpha = depth <= 1 ? '0a' : '08';
+  const bgColor = hasChildren ? `${depthColor}${bgAlpha}` : 'transparent';
+
   if (depth === 0) {
     return (
       <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-          <span style={{ color: '#0d6efd', fontSize: '0.9rem' }}>◉</span>
-          <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0d6efd' }}>{displayLabel}</span>
+          <span style={{ color: depthColor, fontSize: '0.9rem' }}>◉</span>
+          <span style={{ fontSize: '0.9rem', fontWeight: 700, color: depthColor }}>{displayLabel}</span>
         </div>
-        <div style={{ marginLeft: 12, borderLeft: '2px solid #0d6efd', paddingLeft: 8 }}>
+        <div style={{ marginLeft: 12, borderLeft: `2px solid ${depthColor}`, paddingLeft: 8 }}>
           {node.children.map((child, i) => <TreeNode key={i} node={child} depth={1} />)}
         </div>
       </div>
@@ -102,7 +120,6 @@ export function TreeNode({ node, depth }) {
   }
 
   if (depth === 1) {
-    const accentColor = hasChildren ? '#495057' : leafDotColor;
     return (
       <div style={{ marginTop: 10 }}>
         <div style={{ borderTop: '1px solid #dee2e6', marginBottom: 6 }} />
@@ -111,14 +128,12 @@ export function TreeNode({ node, depth }) {
           display: 'flex', alignItems: 'center', gap: 6,
           padding: '4px 8px',
           borderLeft: `3px solid ${accentColor}`,
-          backgroundColor: hasChildren ? '#f8f9fa' : 'transparent',
+          backgroundColor: bgColor,
           borderRadius: '0 4px 4px 0',
           userSelect: 'none',
         }}>
           {hasChildren ? (
-            <button
-              onClick={() => setOpen(o => !o)}
-              title={open ? 'Colapsar' : 'Expandir'}
+            <button onClick={() => setOpen(o => !o)} title={open ? 'Colapsar' : 'Expandir'}
               style={{
                 flexShrink: 0, width: 18, height: 18,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -126,23 +141,13 @@ export function TreeNode({ node, depth }) {
                 backgroundColor: open ? accentColor : '#fff',
                 color: open ? '#fff' : accentColor,
                 fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', padding: 0,
-              }}
-            >
-              {open ? '−' : '+'}
-            </button>
+              }}>{open ? '−' : '+'}</button>
           ) : (
             <span style={{ color: leafDotColor, fontSize: '0.8rem', flexShrink: 0, width: 18, textAlign: 'center' }}>⬤</span>
           )}
 
-          <span
-            onClick={() => hasChildren && setOpen(o => !o)}
-            style={{
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              color: '#212529',
-              cursor: hasChildren ? 'pointer' : 'default',
-            }}
-          >
+          <span onClick={() => hasChildren && setOpen(o => !o)}
+            style={{ fontSize: '0.85rem', fontWeight: 600, color: '#212529', cursor: hasChildren ? 'pointer' : 'default' }}>
             {displayLabel}
           </span>
 
@@ -153,7 +158,6 @@ export function TreeNode({ node, depth }) {
               : <span style={{ backgroundColor: '#6c757d', color: '#fff', borderRadius: 3, padding: '1px 5px', fontSize: '0.65rem' }}>{node.mat}</span>
           )}
 
-
           {hasChildren && !open && (
             <span style={{ backgroundColor: '#e9ecef', color: '#6c757d', borderRadius: 10, padding: '0 6px', fontSize: '0.68rem' }}>
               {node.children.length} {node.children.length === 1 ? 'hijo' : 'hijos'}
@@ -162,7 +166,7 @@ export function TreeNode({ node, depth }) {
         </div>
 
         {open && hasChildren && (
-          <div style={{ marginLeft: 20, borderLeft: '2px solid #dee2e6', paddingLeft: 6, marginTop: 2 }}>
+          <div style={{ marginLeft: 20, borderLeft: `2px solid ${childLineColor}40`, paddingLeft: 6, marginTop: 2 }}>
             {node.children.map((child, i) => <TreeNode key={i} node={child} depth={2} />)}
           </div>
         )}
@@ -171,37 +175,36 @@ export function TreeNode({ node, depth }) {
   }
 
   return (
-    <div style={{ marginTop: 1 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '2px 4px', userSelect: 'none' }}>
+    <div style={{ marginTop: hasChildren ? 4 : 1 }}>
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 6,
+        padding: hasChildren ? '3px 6px' : '2px 4px',
+        borderLeft: hasChildren ? `2px solid ${accentColor}` : 'none',
+        backgroundColor: bgColor,
+        borderRadius: hasChildren ? '0 3px 3px 0' : 0,
+        userSelect: 'none',
+      }}>
         {hasChildren ? (
-          <button
-            onClick={() => setOpen(o => !o)}
-            title={open ? 'Colapsar' : 'Expandir'}
+          <button onClick={() => setOpen(o => !o)} title={open ? 'Colapsar' : 'Expandir'}
             style={{
               flexShrink: 0, width: 16, height: 16,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              border: '1.5px solid #0d6efd', borderRadius: 3,
-              backgroundColor: open ? '#0d6efd' : '#fff',
-              color: open ? '#fff' : '#0d6efd',
+              border: `1.5px solid ${depthColor}`, borderRadius: 3,
+              backgroundColor: open ? depthColor : '#fff',
+              color: open ? '#fff' : depthColor,
               fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', padding: 0,
-            }}
-          >
-            {open ? '−' : '+'}
-          </button>
+            }}>{open ? '−' : '+'}</button>
         ) : (
           <span style={{ color: leafDotColor, fontSize: '0.55rem', flexShrink: 0, width: 16, textAlign: 'center' }}>⬤</span>
         )}
 
-        <span
-          onClick={() => hasChildren && setOpen(o => !o)}
+        <span onClick={() => hasChildren && setOpen(o => !o)}
           style={{
             fontSize: '0.78rem',
             fontWeight: hasChildren ? 600 : 400,
-            fontStyle: hasChildren ? 'normal' : 'normal',
-            color: hasChildren ? '#212529' : '#495057',
+            color: hasChildren ? depthColor : '#495057',
             cursor: hasChildren ? 'pointer' : 'default',
-          }}
-        >
+          }}>
           {displayLabel}
         </span>
 
@@ -220,7 +223,7 @@ export function TreeNode({ node, depth }) {
       </div>
 
       {open && hasChildren && (
-        <div style={{ marginLeft: 18, borderLeft: '2px solid #e9ecef', paddingLeft: 6 }}>
+        <div style={{ marginLeft: 18, borderLeft: `2px solid ${childLineColor}40`, paddingLeft: 6 }}>
           {node.children.map((child, i) => <TreeNode key={i} node={child} depth={depth + 1} />)}
         </div>
       )}
@@ -316,7 +319,6 @@ const ImportarLDM = ({ onImportSuccess }) => {
     try {
       const { arbol, codigo_ot: _ot, codigo_equipo: _eq, ...datos } = preview;
       const payload = { ...datos, arbol, id_equipo: equipoInfo.id_equipo };
-
       const previewRes = await api.post('/listado/import/ldm/preview', payload);
       const { totalNuevos, totalExcel, nuevos } = previewRes.data;
 

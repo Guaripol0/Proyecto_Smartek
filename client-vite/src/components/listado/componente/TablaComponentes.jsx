@@ -29,7 +29,7 @@ const TablaComponentes = ({ componentesPaginados, eliminarComponente, onDeleteSu
 		setDatosEdicion({
 			pieza: comp.pieza || '', categoria: comp.categoria || '', uso: comp.uso || '',
 			cantidad: comp.cantidad || '', unidad: comp.unidad || '', material: comp.material || '',
-			marca: comp.marca || '', conjunto: comp.conjunto || ''
+			marca: comp.marca || '', conjunto: comp.conjunto || '', plano: comp.plano || ''
 		});
 	};
 
@@ -60,8 +60,8 @@ const TablaComponentes = ({ componentesPaginados, eliminarComponente, onDeleteSu
 	const inputStyle = { padding: '2px 4px', fontSize: '0.75rem', minWidth: '30px' };
 
 	const colWidths = {
-		pieza: '5%', categoria: '10%', uso: '10%', cantidad: '35px', unidad: '35px',
-		material: '28%', marca: '9%', conjunto: '5%', fecha: '55px', ingresa: '30px', acciones: '48px'
+		pieza: '5%', categoria: '10%', uso: '9%', cantidad: '35px', unidad: '35px',
+		material: '25%', marca: '8%', conjunto: '5%', plano: '5%', fecha: '55px', ingresa: '30px', acciones: '48px'
 	};
 
 	return (
@@ -89,6 +89,7 @@ const TablaComponentes = ({ componentesPaginados, eliminarComponente, onDeleteSu
 						<th style={{width: colWidths.material}}>Material/Caract.</th>
 						<th style={{width: colWidths.marca}}>Marca</th>
 						<th style={{width: colWidths.conjunto}}>Conj.</th>
+						<th style={{width: colWidths.plano}}>Plano</th>
 						<th style={{width: colWidths.fecha}}>Fecha</th>
 						<th style={{width: colWidths.ingresa}}>Ing.</th>
 						<th style={{width: colWidths.acciones}} className="col-acciones">Acc.</th>
@@ -96,7 +97,7 @@ const TablaComponentes = ({ componentesPaginados, eliminarComponente, onDeleteSu
 				</thead>
 				<tbody>
 					{componentesPaginados.length === 0 ? (
-						<tr><td colSpan="11" className="text-center">No hay datos</td></tr>
+						<tr><td colSpan="12" className="text-center">No hay datos</td></tr>
 					) : componentesPaginados.map((comp, i) => (
 						<tr key={comp.id_componente ?? i} className={getRowClass(comp, editandoId, 'id_componente')}>
 							{editandoId === comp.id_componente ? (
@@ -109,6 +110,7 @@ const TablaComponentes = ({ componentesPaginados, eliminarComponente, onDeleteSu
 									<td>{editandoBloqueado ? comp.material : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.material} onChange={(e) => actualizarCampo('material', e.target.value)} onKeyDown={handleKeyDown} />}</td>
 									<td>{editandoBloqueado ? comp.marca : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.marca} onChange={(e) => actualizarCampo('marca', e.target.value)} onKeyDown={handleKeyDown} />}</td>
 									<td><input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.conjunto} onChange={(e) => actualizarCampo('conjunto', e.target.value)} onKeyDown={handleKeyDown} /></td>
+									<td>{editandoBloqueado ? comp.plano : <input type="text" className="form-control form-control-sm" style={inputStyle} value={datosEdicion.plano} onChange={(e) => actualizarCampo('plano', e.target.value)} onKeyDown={handleKeyDown} />}</td>
 									<td>{comp.fecha_ingreso?.split("T")[0]}</td>
 									<td>{comp.ingresa_iniciales || comp.ingresa}</td>
 									<td className="col-acciones">
@@ -128,6 +130,7 @@ const TablaComponentes = ({ componentesPaginados, eliminarComponente, onDeleteSu
 									<td>{comp.material}</td>
 									<td>{comp.marca}</td>
 									<td>{comp.conjunto}</td>
+									<td>{comp.plano}</td>
 									<td>{comp.fecha_ingreso?.split("T")[0]}</td>
 									<td>{comp.ingresa_iniciales || comp.ingresa}</td>
 									<td className="col-acciones">
