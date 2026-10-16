@@ -1189,7 +1189,27 @@ export async function listarOCs(req, res) {
       add("EXISTS (SELECT 1 FROM oc_detalle d3 WHERE d3.id_oc = o.id_oc AND d3.categoria = $?)", req.query.categoria);
     }
 
-    const W = where.length ? `WHERE ${where.join(' AND ')}` : "";
+    if (req.query.material) {
+      const matSearch = String(req.query.material).trim();
+      add("EXISTS (SELECT 1 FROM oc_detalle d5 WHERE d5.id_oc = o.id_oc AND d5.mat_o_caract ILIKE $?)", `%${matSearch}%`);
+    }
+
+    const whereRecepcion = [];
+    if (req.query.estado_recepcion) {
+      const er = String(req.query.estado_recepcion).trim();
+      if (er === 'recibido_completo') {
+        whereRecepcion.push("COALESCE(o.estado,'') <> 'Anulada' AND rs.total_recibido IS NOT NULL AND rs.total_recibido >= rs.total_ordenado AND rs.total_ordenado > 0");
+      } else if (er === 'recibido_parcial') {
+        whereRecepcion.push("COALESCE(o.estado,'') <> 'Anulada' AND rs.total_recibido IS NOT NULL AND rs.total_recibido > 0 AND rs.total_recibido < rs.total_ordenado");
+      } else if (er === 'sin_recibir') {
+        whereRecepcion.push("COALESCE(o.estado,'') <> 'Anulada' AND (rs.total_recibido IS NULL OR rs.total_recibido = 0)");
+      } else if (er === 'retrasada') {
+        whereRecepcion.push("COALESCE(o.estado,'') <> 'Anulada' AND (rs.total_recibido IS NULL OR rs.total_recibido = 0) AND o.fecha_entrega IS NOT NULL AND o.fecha_entrega < CURRENT_DATE");
+      }
+    }
+
+    const allWhere = [...where, ...whereRecepcion];
+    const W = allWhere.length ? `WHERE ${allWhere.join(' AND ')}` : "";
 
     const rowsQ = `
       WITH recepcion_status AS (
@@ -1220,7 +1240,13 @@ export async function listarOCs(req, res) {
       LIMIT $${params.push(limit)} OFFSET $${params.push(off)}
     `;
 
-    const cntQ = `SELECT COUNT(*)::int AS c FROM oc o ${W}`;
+    const cntQ = whereRecepcion.length
+      ? `WITH recepcion_status AS (
+          SELECT d.id_oc, SUM(d.cantidad) AS total_ordenado,
+            COALESCE(SUM(COALESCE(r.cantidad_barras, (SELECT SUM(ri.cantidad) FROM oc_recepcion_item ri WHERE ri.id_recep = r.id_recep))), 0) AS total_recibido
+          FROM oc_detalle d LEFT JOIN oc_recepcion r ON r.id_detalle = d.id_detalle GROUP BY d.id_oc
+        ) SELECT COUNT(*)::int AS c FROM oc o LEFT JOIN recepcion_status rs ON rs.id_oc = o.id_oc ${W}`
+      : `SELECT COUNT(*)::int AS c FROM oc o ${W}`;
 
     const [{ rows }, { rows: [c] }] = await Promise.all([
       client.query(rowsQ, params),
