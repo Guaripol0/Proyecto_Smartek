@@ -33,7 +33,10 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
   const [registros, setRegistros] = useState([]);
   const [busqueda, setBusqueda] = useState("");
   const [filtroConjunto, setFiltroConjunto] = useState("");
+  const [filtroMaterial, setFiltroMaterial] = useState("");
+  const [filtroListo, setFiltroListo] = useState("todos");
   const permiteFiltrarConjunto = ["componentes", "electrico", "pmt", "planos"].includes(pestanaActiva);
+  const permiteFiltrarMaterial = ["componentes", "pmt", "pernos"].includes(pestanaActiva);
   const [conjuntosDisponibles, setConjuntosDisponibles] = useState([]);
   const [componentesTodos, setComponentesTodos] = useState([]);
   const [electricosTodos, setElectricosTodos] = useState([]);
@@ -96,6 +99,8 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
           ) {
             actualizarEquipo(equipoSeleccionadoFinal);
             setFiltroConjunto("");
+            setFiltroMaterial("");
+            setFiltroListo("todos");
           }
         })
         .catch(err => console.error("Error al cargar equipos", err));
@@ -109,6 +114,8 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
   useEffect(() => {
     setRegistros([acciones.registroVacio]);
     setMasivo(false);
+    setFiltroMaterial("");
+    setFiltroListo("todos");
   }, [pestanaActiva, acciones.registroVacio]);
 
 
@@ -174,6 +181,10 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
       datos = datos.filter(c => c.conjunto?.toLowerCase().includes(filtroConjunto.toLowerCase()));
     }
 
+    if (filtroMaterial) {
+      datos = datos.filter(c => c.material?.trim() === filtroMaterial);
+    }
+
     if (busqueda.trim()) {
       const termino = busqueda.toLowerCase();
       datos = datos.filter(c =>
@@ -187,7 +198,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
     }
 
     return datos;
-  }, [componentesTodos, filtroConjunto, busqueda]);
+  }, [componentesTodos, filtroConjunto, filtroMaterial, busqueda]);
 
   const electricosFiltrados = useMemo(() => {
     let datos = electricosTodos;
@@ -219,6 +230,16 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
       datos = datos.filter(p => p.conjunto?.toLowerCase().includes(filtroConjunto.toLowerCase()));
     }
 
+    if (filtroMaterial) {
+      datos = datos.filter(p => p.caracteristicas?.trim() === filtroMaterial);
+    }
+
+    if (filtroListo === "listo") {
+      datos = datos.filter(p => p.listo === true);
+    } else if (filtroListo === "pendiente") {
+      datos = datos.filter(p => !p.listo);
+    }
+
     if (busqueda.trim()) {
       const termino = busqueda.toLowerCase();
       datos = datos.filter(p =>
@@ -232,10 +253,14 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
     }
 
     return datos;
-  }, [pmtTodos, filtroConjunto, busqueda]);
+  }, [pmtTodos, filtroConjunto, filtroMaterial, filtroListo, busqueda]);
 
   const pernosFiltrados = useMemo(() => {
     let datos = pernosTodos;
+
+    if (filtroMaterial) {
+      datos = datos.filter(p => p.descripcion?.trim() === filtroMaterial);
+    }
 
     if (busqueda.trim()) {
       const termino = busqueda.toLowerCase();
@@ -247,7 +272,7 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
     }
 
     return datos;
-  }, [pernosTodos, busqueda]);
+  }, [pernosTodos, filtroMaterial, busqueda]);
 
   const planosFiltrados = useMemo(() => {
     let datos = planosTodos;
@@ -269,6 +294,18 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
 
     return datos;
   }, [planosTodos, filtroConjunto, busqueda]);
+
+  const materialesDisponibles = useMemo(() => {
+    let valores = [];
+    if (pestanaActiva === "componentes") {
+      valores = componentesTodos.map(c => c.material?.trim()).filter(Boolean);
+    } else if (pestanaActiva === "pmt") {
+      valores = pmtTodos.map(p => p.caracteristicas?.trim()).filter(Boolean);
+    } else if (pestanaActiva === "pernos") {
+      valores = pernosTodos.map(p => p.descripcion?.trim()).filter(Boolean);
+    }
+    return [...new Set(valores)].sort((a, b) => a.localeCompare(b, 'es'));
+  }, [pestanaActiva, componentesTodos, pmtTodos, pernosTodos]);
 
   const getDatosFiltrados = () => {
     switch (pestanaActiva) {
@@ -517,6 +554,56 @@ const RegistroListado = ({ estadoRegistro, setEstadoRegistro }) => {
                         </button>
                       </li>
                     ))}
+                  </ul>
+                </div>
+              )}
+
+              {permiteFiltrarMaterial && (
+                <div className="dropdown">
+                  <button
+                    className="btn btn-secondary dropdown-toggle btn-sm"
+                    type="button"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false"
+                    disabled={!estadoRegistro.equipoSeleccionado}
+                  >
+                    {filtroMaterial
+                      ? filtroMaterial
+                      : pestanaActiva === "pernos" ? "Descripción: Todos" : pestanaActiva === "pmt" ? "Características: Todos" : "Material: Todos"}
+                  </button>
+                  <ul className="dropdown-menu" style={{ maxHeight: '300px', overflowY: 'auto', fontSize: '0.8rem' }}>
+                    <li>
+                      <button className="dropdown-item" onClick={() => setFiltroMaterial("")}>
+                        {pestanaActiva === "pernos" ? "Descripción: Todos" : pestanaActiva === "pmt" ? "Características: Todos" : "Material: Todos"}
+                      </button>
+                    </li>
+                    {materialesDisponibles.length > 0 && <li><hr className="dropdown-divider" /></li>}
+                    {materialesDisponibles.map((val) => (
+                      <li key={val}>
+                        <button className="dropdown-item" onClick={() => setFiltroMaterial(val)}>
+                          {val}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {pestanaActiva === "pmt" && (
+                <div className="dropdown">
+                  <button
+                    className="btn btn-secondary dropdown-toggle btn-sm"
+                    type="button"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false"
+                    disabled={!estadoRegistro.equipoSeleccionado}
+                  >
+                    {filtroListo === "todos" ? "Listo: Todos" : filtroListo === "listo" ? "✓ Listos" : "✕ Pendientes"}
+                  </button>
+                  <ul className="dropdown-menu">
+                    <li><button className="dropdown-item" onClick={() => setFiltroListo("todos")}>Todos</button></li>
+                    <li><button className="dropdown-item" onClick={() => setFiltroListo("listo")}>✓ Listos</button></li>
+                    <li><button className="dropdown-item" onClick={() => setFiltroListo("pendiente")}>✕ Pendientes</button></li>
                   </ul>
                 </div>
               )}
