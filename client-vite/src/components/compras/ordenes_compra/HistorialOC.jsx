@@ -52,6 +52,8 @@ const HistorialOC = ({ proveedores, abrirOcId = null, onOcAbierta = null, otFilt
 	const [equipoFilter, setEquipoFilter] = useState("");
 	const [tipoOC, setTipoOC] = useState("");
 	const [tipoMaterial, setTipoMaterial] = useState("");
+	const [estadoRecepcion, setEstadoRecepcion] = useState("");
+	const [materialSearch, setMaterialSearch] = useState("");
 	const [page, setPage] = useState(1);
 	const [rows, setRows] = useState([]);
 	const [totalPages, setTotalPages] = useState(1);
@@ -151,9 +153,11 @@ const HistorialOC = ({ proveedores, abrirOcId = null, onOcAbierta = null, otFilt
 					estado: estado || undefined,
 					tipo: tipoOC || undefined,
 					ot: otFilter || undefined,
-					equipo: equipoFilter || undefined, 
+					equipo: equipoFilter || undefined,
 					categoria: tipoMaterial || undefined,
-					page, 
+					estado_recepcion: estadoRecepcion || undefined,
+					material: materialSearch || undefined,
+					page,
 					limit: 25
 				}
 			});
@@ -166,7 +170,7 @@ const HistorialOC = ({ proveedores, abrirOcId = null, onOcAbierta = null, otFilt
 
 	useEffect(() => { 
 		load(); 
-	}, [provId, estado, tipoOC, tipoMaterial, otFilter, equipoFilter, page]);
+	}, [provId, estado, tipoOC, tipoMaterial, estadoRecepcion, otFilter, equipoFilter, page]);
 
 	useEffect(() => {
 		if (!abrirOcId) return;
@@ -244,13 +248,15 @@ const HistorialOC = ({ proveedores, abrirOcId = null, onOcAbierta = null, otFilt
 		setEstado("");
 		setTipoOC("");
 		setTipoMaterial("");
+		setEstadoRecepcion("");
+		setMaterialSearch("");
 		setOtFilter("");
 		setEquipoFilter("");
 		setSearch("");
 		setPage(1);
 	};
 
-	const filtrosActivos = [provId, estado, tipoOC, tipoMaterial, otFilter, equipoFilter, search].filter(Boolean).length;
+	const filtrosActivos = [provId, estado, tipoOC, tipoMaterial, estadoRecepcion, materialSearch, otFilter, equipoFilter, search].filter(Boolean).length;
 
 	const colWidths = {
 		nroOC: '80px',
@@ -299,14 +305,34 @@ const HistorialOC = ({ proveedores, abrirOcId = null, onOcAbierta = null, otFilt
 						{TIPOS_MATERIAL.map(t => <option key={t} value={t}>{t}</option>)}
 					</select>
 				</div>
+				<div className="col-6 col-md-2">
+					<label className="form-label mb-1 small">Estado Recepción</label>
+					<select className="form-select form-select-sm" value={estadoRecepcion} onChange={e => { setEstadoRecepcion(e.target.value); setPage(1); }}>
+						<option value="">Todos</option>
+						<option value="recibido_completo">Recibido Completo</option>
+						<option value="recibido_parcial">Recibido Parcial</option>
+						<option value="sin_recibir">Sin recibir</option>
+						<option value="retrasada">Retrasada</option>
+					</select>
+				</div>
+				<div className="col-6 col-md-2">
+					<label className="form-label mb-1 small">Material</label>
+					<input
+						className="form-control form-control-sm"
+						placeholder="Ej: pletina 10x50"
+						value={materialSearch}
+						onChange={e => setMaterialSearch(e.target.value)}
+						onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); load(); } }}
+					/>
+				</div>
 				<div className="col-4 col-md-1">
 					<label className="form-label mb-1 small">OT</label>
-					<input 
-						className="form-control form-control-sm" 
+					<input
+						className="form-control form-control-sm"
 						placeholder="Ej: 123"
-						value={otFilter} 
-						onChange={e => setOtFilter(e.target.value)} 
-						onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); load(); } }} 
+						value={otFilter}
+						onChange={e => setOtFilter(e.target.value)}
+						onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); load(); } }}
 					/>
 				</div>
 				<div className="col-4 col-md-1">
